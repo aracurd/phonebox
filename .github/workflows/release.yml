@@ -1,5 +1,6 @@
 name: release
 
+# Fork build: only the APK and the win-x64 agent, and no package manifests.
 # Builds every release artifact on GitHub's runners and publishes them with checksums as a GitHub release.
 # scripts/release.ps1 dispatches this workflow. Start it from Actions › release › Run workflow after bumping the version.
 #
@@ -86,11 +87,6 @@ jobs:
       matrix:
         include:
           - { os: windows-latest, rid: win-x64, tfm: net10.0-windows10.0.19041.0 }
-          - { os: windows-11-arm, rid: win-arm64, tfm: net10.0-windows10.0.19041.0 }
-          - { os: ubuntu-latest, rid: linux-x64, tfm: net10.0 }
-          - { os: ubuntu-24.04-arm, rid: linux-arm64, tfm: net10.0 }
-          - { os: macos-latest, rid: osx-arm64, tfm: net10.0 }
-          - { os: macos-15-intel, rid: osx-x64, tfm: net10.0 }
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -197,7 +193,6 @@ jobs:
           subject-path: |
             dist/*.apk
             dist/*.zip
-            dist/*.dmg
             dist/*.exe
       - name: Save the provenance bundle
         env:
@@ -206,10 +201,8 @@ jobs:
       - name: Checksums
         working-directory: dist
         run: |
-          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 11
-          test "$(find . -maxdepth 1 -type f -name '*.zip' | wc -l)" -eq 6
-          test -f "PhoneBoxAgent-${{ needs.version.outputs.version }}-win-arm64.zip"
-          test "$(find . -maxdepth 1 -type f -name '*.dmg' | wc -l)" -eq 2
+          test "$(find . -maxdepth 1 -type f | wc -l)" -eq 4
+          test "$(find . -maxdepth 1 -type f -name '*.zip' | wc -l)" -eq 1
           test "$(find . -maxdepth 1 -type f -name '*-setup.exe' | wc -l)" -eq 1
           test "$(find . -maxdepth 1 -type f -name '*.apk' | wc -l)" -eq 1
           sha256sum * > "SHA256SUMS-${{ needs.version.outputs.version }}.txt"
@@ -233,32 +226,3 @@ jobs:
         run: |
           v="${{ needs.version.outputs.version }}"
           gh release create "v$v" dist/* --title "PhoneBox $v" --notes-file notes.md --target "${{ github.sha }}" ${{ inputs.draft && '--draft' || '' }}
-      # a draft's downloads are not public yet, so the package manifests follow only published releases
-      - name: Update the Scoop bucket and the winget manifests
-        if: ${{ !inputs.draft }}
-        run: |
-          v="${{ needs.version.outputs.version }}"
-          sha=$(sha256sum "dist/PhoneBoxAgent-$v-win-x64.zip" | cut -d' ' -f1)
-          python3 - "$v" "$sha" <<'PY'
-          import json, sys
-          v, sha = sys.argv[1], sys.argv[2]
-          p = 'bucket/phonebox.json'
-          m = json.load(open(p, encoding='utf-8'))
-          m['version'] = v
-          m['architecture']['64bit']['url'] = f'https://github.com/ersinkoc/phonebox/releases/download/v{v}/PhoneBoxAgent-{v}-win-x64.zip'
-          m['architecture']['64bit']['hash'] = sha
-          # the agent is self-contained since 0.9.7: no .NET runtime to suggest
-          m.get('suggest', {}).pop('.NET Desktop Runtime 10', None)
-          open(p, 'w', encoding='utf-8').write(json.dumps(m, indent=4, ensure_ascii=False) + '\n')
-          PY
-          python3 packaging/winget/make-manifests.py "$v" "$sha"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add bucket/phonebox.json packaging/winget/manifests
-          git commit -m "Scoop and winget manifests for $v"
-          # main may have moved on while the release ran (0.9.28): put the commit on top of it, then push
-          for attempt in 1 2 3; do
-            git pull --rebase origin main && git push origin HEAD:main && exit 0
-            sleep 10
-          done
-          exit 1

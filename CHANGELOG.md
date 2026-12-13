@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.11.3 — 2026-12-13
+
+- **GameManager widget**: latest added and continue playing rows, with tap to play or open the game on the PC.
+  Fork build on top of 0.11.2.
+
+## 0.11.2 — 2026-12-13
+
 - **Plugins, groundwork (#40)**: the agent can read, check and keep plugins (a folder with `plugin.json`, HTML, CSS,
   JavaScript, an icon and translations) under `plugins/` next to `config.json`, with the user's approval of each
   plugin's exact files recorded in `config.json` and nothing switched on by itself. There is no Settings screen and no
@@ -18,6 +25,15 @@
   release at another one, so a value hovering around the limit does not flap: *above 35, release at 32*. The editor
   marks a release value on the wrong side of the threshold, and settings refuse it. This completes #242 (the "no
   update for N seconds" condition and `>=` / `<=` came in 0.9.21). Asked in #242 by [menes97](https://github.com/menes97).
+- **Browser panel (#41)**: the panel in any browser, without the app: an iPhone or iPad in Safari, an old tablet, a
+  desktop browser. Turn on **Settings › General › Wi-Fi & Tailscale › Browser panel** (off by default), click **Add a
+  browser** and open the address it shows on the other device, then type the one-time code (once, 5 minutes). Each
+  browser gets a key of its own in an HttpOnly, Secure, SameSite=Strict cookie, listed in Settings with **Revoke**;
+  the agent keeps only its hash. Requests must come from the panel's own origin and name one of this computer's
+  addresses (or a name you add, such as the Tailscale name for `tailscale serve`), and a browser reaches fewer paths
+  than the phone (no terminal, trackpad, dictation, clipboard, webhooks or pairing). The panel can be added to the
+  home screen (web app manifest, Apple tags) and keeps the screen on while shown. A Web page widget on the panel's
+  own address is not shown in a browser. See the [guide](docs/GUIDE.md#browser-panel-any-phone-tablet-or-computer).
 - **Windows: follow the computer lock, sleep and resume (#997)**: a new Kiosk option, **Follow the computer lock, sleep
   and resume** (off by default), over adb on the phone chosen in **Phone to use** only. Locking Windows puts the phone to
   sleep and unlocking wakes it and brings the panel forward; suspending sends one best-effort sleep key, and resuming
@@ -25,6 +41,15 @@
   password lock screen is never passed, and nothing is started once Windows is ending the session (#179), so shutdown
   stays with Power standby. With Power standby on, a locked session also makes the panel let go of its screen hold until
   you unlock (for the phone Power standby acts on). Asked in #997 by [snipeTR](https://github.com/snipeTR).
+- **Now playing on a Mac, Chrome (#1660, [S-Zicari](https://github.com/S-Zicari))**: while a video plays in Chrome, the
+  cover on the phone no longer blinks to the placeholder about once a second (Chrome publishes a new item id every
+  second or two).
+- **Listen to PC audio: keep playing on other pages (#1364, [tznOG](https://github.com/tznOG))**: a new widget option,
+  **Keep playing on other pages** (off by default), on Listen to PC audio and on Now playing with **Listen to PC audio**
+  on. The sound keeps coming out of the phone when another page is shown, a 🎧 sign stays on the panel while it plays
+  (tap it to stop), and a hidden panel still stops it. The agent's checks are unchanged.
+- **GPU details (#1648, [metergames](https://github.com/metergames))**: readings no longer clip and the meters no longer
+  overlap in small cards; larger cards wrap the temperatures onto separate lines.
 
 ## 0.11.1 — 2026-12-12
 
