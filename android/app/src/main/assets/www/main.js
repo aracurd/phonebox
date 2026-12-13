@@ -35,6 +35,7 @@ import './widgets/bambu.js';
 import './widgets/octoprint.js';
 import './widgets/websites.js';
 import './widgets/jellyfin.js';
+import './widgets/gamemanager.js';
 import './widgets/computer-time.js';
 import './widgets/pet.js';
 import './widgets/phoneapps.js';
@@ -2447,7 +2448,7 @@ export function handleEvent(e) {
   else if (e.kind === 'reload') location.reload();
 }
 
-export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
+export const WIDGET_ICONS = { equalizer: '🎚️', phoneapps: '📱', camera: '📹', dictate: '🎙️', spectrum: '📶', 'app-console': '🎛️', discord: '💬', 'discord-bar': '🔊', 'discord-chat': '🗨️', 'discord-pings': '📣', steam: '👥', 'steam-activity': '🔔', slack: '💼', bambu: '🖨️', klipper: '🖨️', octoprint: '🖨️', websites: '🌐', trello: '🗂️', mail: '✉️', jellyfin: '🎬', gamemanager: '🎮', rules: '⚡', chargecare: '🔋', nextup: '⏭️', moon: '🌙', wordclock: '🔤', clock: '🕒', weather: '⛅', forecast: '🌦️', media: '🎵', clipboard: '📋', 'computer-time': '⌛', lyrics: '🎤', stat: '📈', gauge: '⏲️', chart: '📊', meters: '💾', gpu: '🎮', quotas: '✳️', sessions: '🤖', 'llama-swap': '🦙', 'hermes-office': '☿',
   github: '🐙', gitea: '🍵', 'github-stars': '⭐', processes: '⚙️', shortcuts: '🎛️', button: '🔘', worldclock: '🌍', calendar: '📅', pomodoro: '🍅', focushistory: '📈', countdown: '⏳', note: '📝', command: '💻', 'ha-voice': '🎙️',
   push: '📡', mqtt: '🛰️', inbox: '📬', label: '🔤', analog: '🕰️', progress: '📆', stopwatch: '⏱️', timer: '⏲️', alarm: '⏰', counter: '🔢', pet: '💧', breathe: '🫁', quote: '💬',
   checklist: '✅', battery: '🔋', topprocs: '🔥', quotaring: '🎯', volume: '🔊', sun: '🌅', air: '🍃', 'prayer-times': '🕌', hackernews: '📰', hadash: '🏡', feeds: '🗞️', photos: '🖼️', exchange: '💱', crypto: '🪙', image: '🖼️', pcswitch: '🖥️', pagebuttons: '🧭', 'plex-queue': '🎛️', 'phone-queue': '🎛️', 'plex-playlists': '🎶', 'spotify-library': '🎶' };
@@ -3672,7 +3673,7 @@ pager.addEventListener('touchstart', (e) => {
   if (e.touches.length !== 1 || pages.length < 2) return;
   // Dragging a slider, the volume bar, a list or the station carousel must never flip (or wrap) the page.
   // The position bar and the volume's cover let a quick swipe through (#881); a held drag on them is caught below.
-  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .ac-dial')
+  if (volDragging || e.target.closest?.('input, textarea, select, [contenteditable], .s-list, .vb, .radio-carousel-track, .gm-strip, .ac-dial')
     || !swipeTurnsPage(e.target)) return;
   swipeStartX = e.touches[0].clientX;
   swipeStartY = e.touches[0].clientY;

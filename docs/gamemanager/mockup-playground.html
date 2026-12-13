@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhoneBox · GameManager widget playground</title>
+<style>
+  :root { --bg:#0f1115; --panel:#171a21; --line:#262b36; --text:#e6e8ee; --muted:#8b93a7; --accent:#6ea8ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:13px/1.4 system-ui,-apple-system,Segoe UI,sans-serif; display:grid; grid-template-columns:320px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); overflow:auto; padding:14px 16px; }
+  main { display:grid; grid-template-rows:1fr auto; overflow:hidden; }
+  h1 { font-size:14px; margin:0 0 10px; }
+  h2 { font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:18px 0 8px; }
+  label.row { display:flex; justify-content:space-between; align-items:center; gap:8px; margin:6px 0; }
+  label.row span.v { font-family:ui-monospace,Consolas,monospace; color:var(--muted); min-width:34px; text-align:right; }
+  input[type=range] { flex:1; }
+  input[type=text], select { background:#0c0e12; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 6px; width:170px; font:inherit; }
+  .presets { display:flex; flex-wrap:wrap; gap:6px; }
+  .presets button, .copy { background:#202533; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:5px 9px; cursor:pointer; font:inherit; }
+  .presets button:hover, .copy:hover { border-color:var(--accent); }
+  .stage { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; overflow:auto; padding:20px; }
+  .ctx { color:var(--muted); font-size:12px; }
+  /* phone in landscape, 780x360 like the PhoneBox demo server */
+  .phone { width:780px; height:360px; border-radius:26px; padding:12px; background:#000; box-shadow:0 0 0 2px #2a2f3a, 0 20px 50px rgba(0,0,0,.5); position:relative; }
+  .grid { width:100%; height:100%; display:grid; grid-template-columns:repeat(12,1fr); grid-template-rows:repeat(6,1fr); gap:6px; }
+  .other { background:#14171d; border-radius:14px; display:flex; align-items:center; justify-content:center; color:#4a5263; font-size:11px; }
+  .w { border-radius:14px; overflow:hidden; display:flex; flex-direction:column; padding:10px 12px; gap:6px; min-height:0; }
+  .w .title { display:flex; justify-content:space-between; align-items:baseline; font-weight:600; }
+  .w .title small { font-weight:400; opacity:.6; font-size:10px; }
+  .sec { display:flex; flex-direction:column; gap:4px; min-height:0; flex:1; }
+  .sec .cap { font-size:10px; text-transform:uppercase; letter-spacing:.08em; opacity:.65; }
+  .strip { display:flex; gap:8px; overflow-x:auto; overflow-y:hidden; flex:1; min-height:0; scrollbar-width:none; }
+  .tile { flex:0 0 auto; height:100%; position:relative; border-radius:10px; overflow:hidden; cursor:pointer; transition:transform .12s; }
+  .tile:active { transform:scale(.96); }
+  .tile .art { position:absolute; inset:0; }
+  .tile .meta { position:absolute; left:0; right:0; bottom:0; padding:14px 7px 5px; background:linear-gradient(transparent,rgba(0,0,0,.85)); font-size:11px; line-height:1.2; }
+  .tile .meta b { display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile .meta i { font-style:normal; opacity:.7; font-size:10px; }
+  .tile .play { position:absolute; top:6px; right:6px; width:22px; height:22px; border-radius:50%; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; font-size:10px; }
+  .tile .prog { position:absolute; left:0; bottom:0; height:3px; background:var(--accent); }
+  .tile .badge { position:absolute; top:6px; left:6px; background:var(--accent); color:#000; font-size:9px; font-weight:700; padding:1px 5px; border-radius:4px; }
+  .tabs { display:flex; gap:6px; }
+  .tabs span { font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(255,255,255,.07); cursor:pointer; }
+  .tabs span.on { background:var(--accent); color:#000; }
+  .toast { position:absolute; left:50%; bottom:18px; transform:translateX(-50%); background:#222a3a; border:1px solid var(--accent); padding:6px 12px; border-radius:8px; font-family:ui-monospace,Consolas,monospace; font-size:11px; opacity:0; transition:opacity .2s; pointer-events:none; white-space:nowrap; }
+  .toast.show { opacity:1; }
+  footer { border-top:1px solid var(--line); padding:12px 16px; display:grid; grid-template-columns:1fr auto; gap:12px; align-items:start; background:var(--panel); }
+  #prompt { font-family:ui-monospace,Consolas,monospace; font-size:12px; white-space:pre-wrap; margin:0; max-height:150px; overflow:auto; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>GameManager widget</h1>
+  <h2>Presets</h2>
+  <div class="presets" id="presets"></div>
+
+  <h2>Content</h2>
+  <label class="row">Rows <select id="rows"><option value="both">Both, stacked</option><option value="tabs">Both, as tabs</option><option value="continue">Continue playing only</option><option value="latest">Latest added only</option></select></label>
+  <label class="row">Row order <select id="order"><option value="continue">Continue first</option><option value="latest">Latest first</option></select></label>
+  <label class="row">Items per row <input type="range" id="count" min="3" max="20"><span class="v" id="count_v"></span></label>
+  <label class="row">Title <input type="text" id="title"></label>
+  <label class="row">Show title <input type="checkbox" id="showTitle"></label>
+
+  <h2>Tiles</h2>
+  <label class="row">Cover shape <select id="shape"><option value="banner">Banner (16:9)</option><option value="poster">Poster (2:3)</option><option value="square">Square</option></select></label>
+  <label class="row">Show name <input type="checkbox" id="showName"></label>
+  <label class="row">Subtitle (continue) <select id="subC"><option value="lastPlayed">Last played</option><option value="playTime">Play time</option><option value="version">Version</option><option value="none">None</option></select></label>
+  <label class="row">Subtitle (latest) <select id="subL"><option value="addedAt">Added date</option><option value="developer">Developer</option><option value="engine">Engine</option><option value="none">None</option></select></label>
+  <label class="row">Play icon on continue <input type="checkbox" id="playIcon"></label>
+  <label class="row">"NEW" badge on latest <input type="checkbox" id="newBadge"></label>
+  <label class="row">Corner radius <input type="range" id="radius" min="0" max="18"><span class="v" id="radius_v"></span></label>
+
+  <h2>Behaviour</h2>
+  <label class="row">Tap continue tile <select id="tapC"><option value="play">Launch game</option><option value="open">Open in GameManager</option></select></label>
+  <label class="row">Tap latest tile <select id="tapL"><option value="open">Open in GameManager</option><option value="play">Launch game</option><option value="none">Nothing</option></select></label>
+  <label class="row">Confirm before launch <input type="checkbox" id="confirm"></label>
+  <label class="row">Refresh every <input type="range" id="refresh" min="1" max="60"><span class="v" id="refresh_v"></span></label>
+
+  <h2>Placement &amp; look</h2>
+  <label class="row">Width (cols of 12) <input type="range" id="cols" min="4" max="12"><span class="v" id="cols_v"></span></label>
+  <label class="row">Height (rows of 6) <input type="range" id="hrows" min="2" max="6"><span class="v" id="hrows_v"></span></label>
+  <label class="row">Background <select id="bg"><option value="card">Card</option><option value="glass">Blurred cover</option><option value="none">Transparent</option></select></label>
+  <label class="row">Accent hue <input type="range" id="hue" min="0" max="360"><span class="v" id="hue_v"></span></label>
+</aside>
+
+<main>
+  <div class="stage">
+    <div class="ctx">Phone in landscape, 780 × 360, 12 × 6 grid. Tap a tile to see the command it sends.</div>
+    <div class="phone"><div class="grid" id="grid"></div><div class="toast" id="toast"></div></div>
+  </div>
+  <footer>
+    <pre id="prompt"></pre>
+    <button class="copy" id="copy">Copy prompt</button>
+  </footer>
+</main>
+
+<script>
+const GAMES = [
+  ["Starfall Academy","Ren'Py","Nebula Works"],["Iron Lantern","Unity","Copperhead"],["Moss & Marrow","RPGM","Fernlight"],
+  ["Neon Ledger","Ren'Py","Tidal Byte"],["Hollow Crown","Unreal","Kestrel"],["Paper Moon Café","Ren'Py","Lumen"],
+  ["Driftwood","Godot","Saltbox"],["Ember Protocol","Unity","Arclight"],["Quiet Harbor","RPGM","Low Tide"],
+  ["Velvet Static","Ren'Py","Ninefold"],["Glass Orchard","HTML","Pollen"],["Ashen Rails","Unity","Slagworks"],
+  ["Cinder Bloom","Godot","Firefly"],["Northbound","Ren'Py","Polaris"],["Lucky Number","RPGM","Dice Room"],
+  ["Silt","Unreal","Delta"],["Tin Soldier","Unity","Brass Ox"],["Bluebell Lane","Ren'Py","Meadow"],
+  ["Overgrowth","Godot","Vineyard"],["Last Signal","HTML","Relay"]
+].map(([name,engine,dev],i)=>({ id:crypto.randomUUID(), name, engine, dev, hue:(i*47)%360,
+  lastPlayed:["2 h ago","Yesterday","3 days ago","Last week"][i%4], playTime:`${(i*3+2)%40} h`, version:`v0.${(i%9)+1}.${i%4}`,
+  added:["Today","Today","Yesterday","Dec 10","Dec 8"][i%5], progress:(i*23)%100 }));
+const CONT = GAMES.slice(0,20), LATEST = [...GAMES].reverse();
+
+const DEFAULTS = { rows:"both", order:"continue", count:8, title:"Games", showTitle:true, shape:"banner", showName:true,
+  subC:"lastPlayed", subL:"addedAt", playIcon:true, newBadge:true, radius:10, tapC:"play", tapL:"open", confirm:false,
+  refresh:5, cols:12, hrows:4, bg:"card", hue:215 };
+const PRESETS = {
+  "Default": {},
+  "Compact strip": { rows:"tabs", cols:8, hrows:2, showTitle:false, subC:"none", subL:"none", shape:"banner", count:10 },
+  "Continue only": { rows:"continue", hrows:3, cols:8, title:"Continue playing", shape:"poster", subC:"playTime" },
+  "Big posters": { rows:"both", shape:"poster", cols:12, hrows:6, bg:"glass", radius:14 },
+  "Minimal": { showTitle:false, showName:false, playIcon:false, newBadge:false, subC:"none", subL:"none", bg:"none", radius:6 },
+};
+const state = { ...DEFAULTS };
+let activeTab = "continue";
+
+const $ = id => document.getElementById(id);
+const ids = Object.keys(DEFAULTS);
+ids.forEach(k => { const el = $(k); el.addEventListener("input", () => { state[k] = el.type==="checkbox" ? el.checked : el.type==="range" ? +el.value : el.value; updateAll(); }); });
+function syncControls(){ ids.forEach(k => { const el=$(k); if(el.type==="checkbox") el.checked=state[k]; else el.value=state[k]; const v=$(k+"_v"); if(v) v.textContent = k==="refresh" ? state[k]+" min" : state[k]; }); }
+Object.entries(PRESETS).forEach(([n,p]) => { const b=document.createElement("button"); b.textContent=n; b.onclick=()=>{ Object.assign(state,DEFAULTS,p); syncControls(); updateAll(); }; $("presets").appendChild(b); });
+
+const art = g => `linear-gradient(135deg,hsl(${g.hue} 55% 42%),hsl(${(g.hue+60)%360} 60% 22%))`;
+const ratio = { banner:16/9, poster:2/3, square:1 };
+function sub(g, kind){ const m={ lastPlayed:g.lastPlayed, playTime:g.playTime, version:g.version, addedAt:"Added "+g.added, developer:g.dev, engine:g.engine }; return m[kind]||""; }
+
+function tile(g, kind, h){
+  const accent = `hsl(${state.hue} 90% 65%)`;
+  const s = kind==="continue" ? state.subC : state.subL;
+  const w = Math.round(h * ratio[state.shape]);
+  return `<div class="tile" style="width:${w}px;border-radius:${state.radius}px" data-id="${g.id}" data-kind="${kind}" data-name="${g.name}">
+    <div class="art" style="background:${art(g)}"></div>
+    ${kind==="latest" && state.newBadge && g.added==="Today" ? `<span class="badge" style="background:${accent}">NEW</span>`:""}
+    ${kind==="continue" && state.playIcon ? `<span class="play">▶</span>`:""}
+    ${(state.showName || s!=="none") ? `<div class="meta">${state.showName?`<b>${g.name}</b>`:""}${s!=="none"?`<i>${sub(g,s)}</i>`:""}</div>`:""}
+    ${kind==="continue" ? `<div class="prog" style="width:${g.progress}%;background:${accent}"></div>`:""}
+  </div>`;
+}
+
+function renderPreview(){
+  const grid = $("grid"); grid.innerHTML = "";
+  const w = document.createElement("div"); w.className = "w";
+  w.style.gridColumn = `1 / span ${state.cols}`; w.style.gridRow = `1 / span ${state.hrows}`;
+  w.style.background = state.bg==="card" ? "#1a1e27" : state.bg==="glass" ? `linear-gradient(rgba(10,12,16,.6),rgba(10,12,16,.8)),${art(CONT[0])}` : "transparent";
+  document.documentElement.style.setProperty("--accent", `hsl(${state.hue} 90% 65%)`);
+
+  let secs = state.rows==="both" ? ["continue","latest"] : state.rows==="tabs" ? [activeTab] : [state.rows];
+  if (state.rows==="both" && state.order==="latest") secs.reverse();
+  const caps = { continue:"Continue playing", latest:"Latest added" };
+
+  let head = "";
+  if (state.rows==="tabs") {
+    const order = state.order==="latest" ? ["latest","continue"] : ["continue","latest"];
+    head = `<div class="title">${state.showTitle?state.title:""}<div class="tabs">${order.map(t=>`<span data-tab="${t}" class="${t===activeTab?"on":""}">${caps[t]}</span>`).join("")}</div></div>`;
+  } else if (state.showTitle) head = `<div class="title">${state.title}<small>updated just now</small></div>`;
+
+  // rough tile height from widget cell size so the mock scales like the real grid
+  const cellH = (336 - 5*6)/6, widgetH = state.hrows*cellH + (state.hrows-1)*6 - 20 - (head?22:0);
+  const capH = state.rows==="both" ? 16 : 0;
+  const h = Math.max(40, (widgetH - (secs.length-1)*6)/secs.length - capH);
+
+  w.innerHTML = head + secs.map(k => `<div class="sec">${state.rows==="both"?`<div class="cap">${caps[k]}</div>`:""}<div class="strip" style="height:${h}px;flex:none">${(k==="continue"?CONT:LATEST).slice(0,state.count).map(g=>tile(g,k,h)).join("")}</div></div>`).join("");
+  grid.appendChild(w);
+
+  // filler cells so the widget reads as part of a page
+  const freeCols = 12 - state.cols, freeRows = 6 - state.hrows;
+  if (freeCols) { const o=document.createElement("div"); o.className="other"; o.style.gridColumn=`${state.cols+1} / span ${freeCols}`; o.style.gridRow=`1 / span ${state.hrows}`; o.textContent="other widget"; grid.appendChild(o); }
+  if (freeRows) { const o=document.createElement("div"); o.className="other"; o.style.gridColumn="1 / span 12"; o.style.gridRow=`${state.hrows+1} / span ${freeRows}`; o.textContent="other widgets"; grid.appendChild(o); }
+}
+
+$("grid").addEventListener("click", e => {
+  const tab = e.target.closest("[data-tab]"); if (tab) { activeTab = tab.dataset.tab; renderPreview(); return; }
+  const t = e.target.closest(".tile"); if (!t) return;
+  const action = t.dataset.kind==="continue" ? state.tapC : state.tapL;
+  if (action==="none") return;
+  const cmd = action==="play" ? `gamemanager://play?id=${t.dataset.id.slice(0,8)}…` : `gamemanager://open?id=${t.dataset.id.slice(0,8)}…`;
+  toast((state.confirm && action==="play" ? `Confirm: launch ${t.dataset.name}? → ` : "Sent ") + cmd);
+});
+let tt; function toast(m){ const el=$("toast"); el.textContent=m; el.classList.add("show"); clearTimeout(tt); tt=setTimeout(()=>el.classList.remove("show"),1800); }
+
+function updatePrompt(){
+  const L = [];
+  const rowsTxt = { both:"both rows stacked", tabs:"both rows as tabs (one visible at a time)", continue:"only the Continue playing row", latest:"only the Latest added row" }[state.rows];
+  L.push(`Build a PhoneBox panel widget "gamemanager" for my GameManager app, configurable through widgets.json options like the official widgets.`);
+  L.push(`Data: GET {apiBase}/api/games/stats → RecentlyPlayed (Continue playing) and RecentlyAdded (Latest added); covers from GameDto.Banner with BannerFocus crop.`);
+  L.push(`Layout: ${rowsTxt}${state.rows!=="continue"&&state.rows!=="latest"?`, ${state.order==="continue"?"Continue playing":"Latest added"} first`:""}; up to ${state.count} games per row, scrolling horizontally; default size ${state.cols}×${state.hrows} grid cells.`);
+  const tiles = [`${state.shape} covers`, `${state.radius}px corners`];
+  if (!state.showName) tiles.push("no game names");
+  if (state.subC!=="none") tiles.push(`continue tiles show ${state.subC==="lastPlayed"?"last played time":state.subC==="playTime"?"play time":"installed version"} and a progress bar`);
+  if (state.subL!=="none") tiles.push(`latest tiles show ${state.subL==="addedAt"?"the added date":state.subL}`);
+  if (state.playIcon) tiles.push("a ▶ icon on continue tiles");
+  if (state.newBadge) tiles.push(`a "NEW" badge on games added today`);
+  L.push(`Tiles: ${tiles.join(", ")}.`);
+  const tap = { play:"launch the game", open:"open it in GameManager", none:"do nothing" };
+  L.push(`Tap: continue tile → ${tap[state.tapC]}${state.confirm?" (ask to confirm first)":""}; latest tile → ${tap[state.tapL]}. Launch goes through a new gamemanager://play?id=<gameId> link run by the PhoneBox agent, handled by GameManager's existing single-instance link pipe.`);
+  const look = [];
+  if (state.title!==DEFAULTS.title || !state.showTitle) look.push(state.showTitle?`title "${state.title}"`:"no title");
+  if (state.bg!=="card") look.push(state.bg==="glass"?"blurred cover background":"transparent background");
+  if (state.hue!==DEFAULTS.hue) look.push(`accent hue ${state.hue}`);
+  if (look.length) L.push(`Look: ${look.join(", ")}.`);
+  L.push(`Refresh every ${state.refresh} min. Expose all of the above as widget options with these values as defaults.`);
+  $("prompt").textContent = L.join("\n");
+}
+$("copy").onclick = () => navigator.clipboard.writeText($("prompt").textContent).then(()=>{ $("copy").textContent="Copied!"; setTimeout(()=>$("copy").textContent="Copy prompt",1200); });
+
+function updateAll(){ renderPreview(); updatePrompt(); }
+syncControls(); updateAll();
+</script>
+</body>
+</html>

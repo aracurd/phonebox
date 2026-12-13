@@ -119,6 +119,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
 builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
+builder.Services.AddSingleton<GameManagerMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
 builder.Services.AddSingleton<PushStore>();
@@ -524,6 +525,7 @@ app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res)
     GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
     MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
     JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
+    GameManagerConfig.Redact(settings); // and the GameManager API key, image proxy key and salt: "…Set" instead
     res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
@@ -566,6 +568,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
         return Results.BadRequest(new { error = siteError });
     if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
         return Results.BadRequest(new { error = jellyfinError });
+    if (GameManagerConfig.Invalid(proposed?.GameManager, current.GameManager) is { } gameManagerError)
+        return Results.BadRequest(new { error = gameManagerError });
     if (proposed?.MediaArtworkOrigin is { } artOrigin && !string.IsNullOrWhiteSpace(artOrigin)
         && ConfigStore.NormalizeMediaArtworkOrigin(artOrigin) is null)
         return Results.BadRequest(new { error = "Enter an HTTP(S) artwork server origin with only a scheme, host and optional port." });
@@ -1039,6 +1043,27 @@ app.MapGet("/api/jellyfin/poster", async (string? id, JellyfinMonitor jellyfin, 
 });
 app.MapPost("/api/jellyfin/test", async (JellyfinConfig body, JellyfinMonitor jellyfin, CancellationToken ct) =>
     Results.Json(await jellyfin.Test(body, ct)));
+// GameManager widget: the games played and added last, with names, cover ids, crop boxes, dates and developers; never an
+// address or a key. The API is asked only while an enabled page shows the widget (GameManagerMonitor).
+app.MapGet("/api/gamemanager", async (GameManagerMonitor games, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(await games.Snapshot(ct));
+});
+// A cover of a game in the answer above, by its id, through the signed image proxy; any other id is not found
+app.MapGet("/api/gamemanager/cover", async (string? id, GameManagerMonitor games, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    res.Headers.XContentTypeOptions = "nosniff";
+    return await games.Cover(id, ct) is { } img ? Results.File(img.Data, img.Type) : Results.NotFound();
+});
+// Starts or opens a game in GameManager on this computer (gamemanager://play|open?id=…) for the asking widget
+// ("widget=pageId/widgetId"), only for an id in the last answer and only as that widget's tap option for its row allows.
+foreach (var action in new[] { "play", "open" })
+    app.MapPost("/api/gamemanager/" + action, (string? id, string? widget, HttpRequest req, GameManagerMonitor games) =>
+        games.Launch(action, req.Headers["X-PhoneBox-Device"].ToString(), widget, id) is { } refused
+            ? Results.BadRequest(new { error = refused.Error, code = refused.Code })
+            : Results.Ok(new { ok = true }));
 // Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
 app.MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
 {

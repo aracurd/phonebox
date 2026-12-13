@@ -239,6 +239,9 @@ public static class Lan
         // the Jellyfin widget: titles, progress and who plays on what (read-only; never the address or the key), and a poster
         // by an id from that answer, so the phone never talks to the server itself; /api/jellyfin/test stays local
         || path == "/api/jellyfin" || path == "/api/jellyfin/poster"
+        // the GameManager widget: game names, cover ids and dates (never an address or a key), a cover by an id from that
+        // answer, and starting or opening one of those games on the PC as the asking widget's own tap option allows
+        || path == "/api/gamemanager" || path == "/api/gamemanager/cover" || path == "/api/gamemanager/play" || path == "/api/gamemanager/open"
         // the Computer time widget: the totals and the top apps' names that one widget shows (read-only; off unless switched
         // on in Settings). The list of all recorded apps and Clear, /api/computer-time/apps and /clear, stay local
         || path == "/api/computer-time"

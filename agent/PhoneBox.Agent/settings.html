@@ -81,7 +81,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .tone-row .btn:disabled { opacity: .55; }
 .ha-row { padding: 8px 0; border-bottom: 1px solid var(--line, rgba(255,255,255,.08)); }
 .ha-row input[type=text] { min-width: 0; }
-.klipper-printer input[type=password], .octoprint-printer input[type=password], #jellyfinKey { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
+.klipper-printer input[type=password], .octoprint-printer input[type=password], #jellyfinKey, #gameManagerCard input[type=password] { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; outline: none; }
 #mqttSubs input[aria-invalid="true"] { border-color: var(--danger); }
 
 /* switch */
@@ -1008,6 +1008,26 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
         <div class="field" style="max-width:420px"><label for="jellyfinUser" data-i18n="s.jellyfin.user">User for Continue watching and Latest additions</label><select id="jellyfinUser"></select></div>
       </div>
 
+      <div class="card" data-status="gameManager.enabled" data-area="connections" id="gameManagerCard">
+        <h3 data-i18n="s.gamemanager.title">GameManager</h3>
+        <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="gameManager.enabled" aria-labelledby="gameManagerEnabledLabel"><span></span></label> <span id="gameManagerEnabledLabel" data-i18n="s.gamemanager.enable">Read the GameManager library (for the GameManager widget)</span></div>
+        <p class="hint" style="margin:0 0 12px" data-i18n="s.gamemanager.hint">The API is asked only while an enabled page shows the widget, over https that this computer checks. The addresses, the API key and the image proxy key and salt stay on this computer and never reach the phone, and this page never shows the secrets again. Without the image proxy the widget shows initials instead of covers.</p>
+        <div class="grid2">
+          <div class="field"><label for="gameManagerUrl" data-i18n="s.gamemanager.url">API address</label><input id="gameManagerUrl" type="text" maxlength="2048" spellcheck="false" autocomplete="off" placeholder="https://api.example:8443"></div>
+          <div class="field"><label for="gameManagerApiKey" data-i18n="s.octoprint.key">API key</label><input id="gameManagerApiKey" type="password" maxlength="256" autocomplete="new-password" spellcheck="false">
+            <span class="hint" id="gameManagerApiKeyAgain" data-i18n="s.gamemanager.keyAgain" hidden>The address changed: enter the key for this address.</span>
+            <button class="btn sm" id="gameManagerApiKeyRemove" data-i18n="s.klipper.removeKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="gameManagerProxyUrl" data-i18n="s.gamemanager.proxyUrl">Image proxy address</label><input id="gameManagerProxyUrl" type="text" maxlength="2048" spellcheck="false" autocomplete="off" placeholder="https://img.example:8443"></div>
+          <div class="field"><label for="gameManagerBucket" data-i18n="s.gamemanager.bucket">Image bucket</label><input id="gameManagerBucket" type="text" maxlength="63" spellcheck="false" autocomplete="off" placeholder="m-images" data-bind="gameManager.imageBucket"></div>
+          <div class="field"><label for="gameManagerProxyKey" data-i18n="s.gamemanager.proxyKey">Image proxy key (hex)</label><input id="gameManagerProxyKey" type="password" maxlength="256" autocomplete="new-password" spellcheck="false">
+            <span class="hint" id="gameManagerProxyKeyAgain" data-i18n="s.gamemanager.keyAgain" hidden>The address changed: enter the key for this address.</span>
+            <button class="btn sm" id="gameManagerProxyKeyRemove" data-i18n="s.klipper.removeKey" hidden>Remove the saved key</button></div>
+          <div class="field"><label for="gameManagerProxySalt" data-i18n="s.gamemanager.proxySalt">Image proxy salt (hex)</label><input id="gameManagerProxySalt" type="password" maxlength="256" autocomplete="new-password" spellcheck="false">
+            <span class="hint" id="gameManagerProxySaltAgain" data-i18n="s.gamemanager.keyAgain" hidden>The address changed: enter the key for this address.</span>
+            <button class="btn sm" id="gameManagerProxySaltRemove" data-i18n="s.gamemanager.removeSalt" hidden>Remove the saved salt</button></div>
+        </div>
+      </div>
+
       <div class="card" data-status="computerTime.enabled" data-area="data" id="computerTimeCard">
         <h3 data-i18n="s.computerTime.title">Computer time</h3>
         <div class="row" style="margin-bottom:8px"><label class="switch"><input type="checkbox" data-bind="computerTime.enabled" aria-labelledby="computerTimeEnabledLabel"><span></span></label> <span id="computerTimeEnabledLabel" data-i18n="s.computerTime.enable">Record how long each app is in front (for the Computer time widget)</span></div>
@@ -1625,6 +1645,7 @@ body.solo #general > h2, body.solo #general > .lead { display: none; }
 <script src="../panel/locale-zz-gitea.js"></script>
 <script src="../panel/locale-zz-mail.js"></script>
 <script src="../panel/locale-zz-jellyfin.js"></script>
+<script src="../panel/locale-zz-gamemanager.js"></script>
 <script src="../panel/locale-zz-computertime.js"></script>
 <script src="../panel/locale-zz-pagepicture.js"></script>
 <script src="../panel/locale-zz-changelog.js"></script>
@@ -4580,6 +4601,42 @@ $('jellyfinConnect').onclick = async () => {
   $('jellyfinState').textContent = r.ok ? t('s.jellyfin.connected', { n: r.users.length }) : jellyfinError(r.errorKind);
 };
 
+// GameManager: the three secrets are write-only ("apiKeySet", "imageProxyKeySet", "imageProxySaltSet" instead), and the agent
+// keeps each only for the address it was saved for (the API key for the API, the proxy's key and salt for the proxy), so the
+// page says when a changed address needs its own. "Remove" sends an empty one.
+const GM_SECRETS = [['apiKey', 'url', 'gameManagerApiKey'], ['imageProxyKey', 'imageProxyUrl', 'gameManagerProxyKey'], ['imageProxySalt', 'imageProxyUrl', 'gameManagerProxySalt']];
+let gameManagerSaved = {}; // the addresses the saved secrets belong to
+const gmRemoving = (field) => 'removing' + field[0].toUpperCase() + field.slice(1);
+function renderGameManager() {
+  const g = cfg.gameManager;
+  if ($('gameManagerUrl').value.trim() !== (g.url ?? '')) $('gameManagerUrl').value = g.url ?? '';
+  if ($('gameManagerProxyUrl').value.trim() !== (g.imageProxyUrl ?? '')) $('gameManagerProxyUrl').value = g.imageProxyUrl ?? '';
+  for (const [field, address, id] of GM_SECRETS) {
+    const moved = jellyfinAddress(g[address]) !== jellyfinAddress(gameManagerSaved[address] || '');
+    const kept = !!g[field + 'Set'] && g[field] !== '';
+    $(id).value = typeof g[field] === 'string' ? g[field] : '';
+    $(id).placeholder = kept && !moved ? '••••••••' : '';
+    $(id + 'Again').hidden = !(kept && moved && !g[field]);
+    $(id + 'Remove').hidden = !kept || moved;
+  }
+}
+$('gameManagerUrl').oninput = () => { cfg.gameManager.url = $('gameManagerUrl').value.trim() || null; renderGameManager(); changed(); };
+$('gameManagerProxyUrl').oninput = () => { cfg.gameManager.imageProxyUrl = $('gameManagerProxyUrl').value.trim() || null; renderGameManager(); changed(); };
+for (const [field, , id] of GM_SECRETS) {
+  $(id).oninput = () => {
+    const g = cfg.gameManager, typed = $(id).value.trim();
+    if (typed) g[field] = typed;
+    // emptied again: the stored one stays, unless it was removed first, and then it stays removed
+    else if (g[gmRemoving(field)]) g[field] = '';
+    else delete g[field];
+    renderGameManager(); changed();
+  };
+  $(id + 'Remove').onclick = () => {
+    Object.defineProperty(cfg.gameManager, gmRemoving(field), { value: true, writable: true, configurable: true, enumerable: false });
+    cfg.gameManager[field] = ''; renderGameManager(); changed();
+  };
+}
+
 // Computer time: the recorded apps, longest first; a click adds one to the ignore list (recorded apps go when it is saved)
 let computerTimeApps = null, computerTimeWhy = 'w.loading', computerTimeShown = '', computerTimeAsked = 0; // null: not read, which is not "nothing recorded"
 function renderComputerTimeApps() {
@@ -6630,6 +6687,7 @@ function bindForm() {
   renderWebsites();
   renderMail();
   renderJellyfin();
+  renderGameManager();
   renderComputerTimeApps();
   renderSlack();
   renderTrello();
@@ -6828,6 +6886,7 @@ function fillDefaults() {
   cfg.octoPrint ??= { enabled: false, printers: [] };
   cfg.websites ??= { enabled: false, everySec: 60, sites: [] };
   cfg.jellyfin ??= { enabled: false };
+  cfg.gameManager ??= { enabled: false, imageBucket: 'm-images' };
   cfg.computerTime = { enabled: false, idleMin: 5, ignore: [], ...cfg.computerTime };
   cfg.stocks ??= [];
   cfg.workBuddy = { sessions: false, phoneApprovals: false, onlyWhenAway: false, timeoutSec: 90, alwaysAllow: false, alwaysCountdownSec: 10, showProgress: false, shareSessionTitles: false, progressDetail: 'off', showUsage: false, ...cfg.workBuddy };
@@ -6856,6 +6915,7 @@ async function load({ keepView = false } = {}) {
   forgetDeckPics(); // the settings were just re-read: an icon may have been uploaded or removed elsewhere
   forgetPagePics(); // and so may a page's own picture
   jellyfinSavedUrl = cfg.jellyfin.url || ''; // the address the saved key belongs to
+  gameManagerSaved = { url: cfg.gameManager.url, imageProxyUrl: cfg.gameManager.imageProxyUrl }; // and those of the GameManager secrets
   renderPages(); renderDeck(); renderRules(); renderCalendars(); renderFeeds(); renderCameras(); renderConsole(); renderNetAdapters(); renderCharge(); bindForm();
   // the editors fill in the sections and fields they own (feeds, cameras, an action's "enabled", ...), so the
   // baseline is taken after they ran: otherwise a freshly loaded page already counts as unsaved, and Revert can never

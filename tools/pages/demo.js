@@ -1162,6 +1162,23 @@
       return new Response(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="hsl(${hue} 45% 32%)"/><circle cx="${40 + hue / 3}" cy="95" r="60" fill="hsl(${hue + 40} 60% 55%)"/><path d="M0 300V210L70 150l60 60 70-50v140z" fill="hsl(${hue} 50% 18%)"/></svg>`,
         { headers: { 'Content-Type': 'image/svg+xml' } });
     }
+    // GameManager: made-up games in the shape the agent sends them (GameManagerMonitor), with no covers, so the widget
+    // shows initials. As in the agent, only an id from the answer can be started or opened
+    if (path === '/api/gamemanager' || path === '/api/gamemanager/play' || path === '/api/gamemanager/open') {
+      const c = await config(), g = c.gameManager || { enabled: true, url: 'https://api.example', apiKey: 'demo' };
+      const on = shownWidgets(c).some((w) => w.type === 'gamemanager');
+      const day = 86_400_000, game = (n, name, developer, ago) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+        name, cover: null, focus: null, addedAt: new Date(now() - ago * day).toISOString(), developer });
+      const s = !g.enabled || !on ? { state: 'off', errorKind: null, continue: [], latest: [] }
+        : !g.url || !g.apiKey ? { state: 'setup', errorKind: null, continue: [], latest: [] }
+        : { state: 'ok', errorKind: null,
+          continue: [game(1, 'Lantern Keep', 'Small Fire Games', 40), game(2, 'Orbit Garden', 'Quiet Moon', 90), game(3, 'Tidewater', 'North Pier', 12)],
+          latest: [game(4, 'Copper Trails', 'Ridge Works', 0), game(5, 'Paper Kingdoms', 'Fold Studio', 2), game(3, 'Tidewater', 'North Pier', 12), game(6, 'Night Signal', 'Static Hall', 5)] };
+      if (path === '/api/gamemanager') return json(s);
+      if (s.state === 'off') return json({ error: 'Turn on GameManager in Settings › General', code: 'off' }, 400);
+      return [...s.continue, ...s.latest].some((x) => x.id === q.get('id')) ? json({ ok: true }) : json({ error: "That game is not in the widget's lists", code: 'unknown' }, 400);
+    }
+    if (path === '/api/gamemanager/cover') return new Response('', { status: 404 });
     // Website status: the agent's last check of each site (made up; never an address). The third one is down
     if (path === '/api/websites/test' && method === 'POST') return json({ ok: true, code: 200, ms: 84, errorKind: null, fingerprint: null });
     // Task board: made-up Trello cards (an overdue one, one due today, one next week, one without a due date)
@@ -1643,6 +1660,7 @@
     if (path === '/api/settings') {
       if (method === 'PUT') {
         const old = (await config()).jellyfin || {}; // read first: nothing is waited for between the version check and the save
+        const oldGm = (await config()).gameManager || {};
         // a save over settings that changed since this page loaded them is refused, as by the agent (X-Config-Version)
         const loaded = headers.get('X-Config-Version');
         if (loaded && +loaded !== cfgVersion()) return json({ error: 'The settings were changed in another tab or window after this one loaded them. Reload the page to see them; the changes made here were not saved.' }, 409);
@@ -1659,12 +1677,20 @@
           if (!j.apiKey) delete j.apiKey;
           delete j.apiKeySet;
         }
+        if (c.gameManager) { // the secrets are write-only: left out they are kept, and "" removes them
+          for (const k of ['apiKey', 'imageProxyKey', 'imageProxySalt']) {
+            c.gameManager[k] = c.gameManager[k] ?? oldGm[k];
+            if (!c.gameManager[k]) delete c.gameManager[k];
+            delete c.gameManager[k + 'Set'];
+          }
+        }
         store.set('pb-demo-config', c);
         store.set('pb-demo-version', cfgVersion() + 1);
         return json({ version: cfgVersion() });
       }
       const shown = JSON.parse(JSON.stringify(await config()));
       if (shown.jellyfin) { shown.jellyfin.apiKeySet = !!shown.jellyfin.apiKey; delete shown.jellyfin.apiKey; }
+      for (const k of ['apiKey', 'imageProxyKey', 'imageProxySalt']) if (shown.gameManager) { shown.gameManager[k + 'Set'] = !!shown.gameManager[k]; delete shown.gameManager[k]; }
       return json(shown, 200, { 'X-Config-Version': String(cfgVersion()) });
     }
     if (path === '/api/info') return json({ version: VERSION, os: window.__demoOs || 'windows', sensors: { lhm: 'connected' }, configPath: 'browser storage (demo)', logPath: '—', adb: 'demo', connected: true, devices: ['DEMO0001'], appMissing: [], usbProblem: null, webviewProblem: null });

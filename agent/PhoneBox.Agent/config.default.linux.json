@@ -149,6 +149,10 @@
   // Jellyfin widget (off by default; Settings › General › Jellyfin, see docs/JELLYFIN.md): "url" (https, or http to a private
   // address), "apiKey" (write-only in Settings) and "userId", the user whose lists are shown. None of these go to the phone.
   "jellyfin": { "enabled": false, "url": null, "apiKey": null, "userId": null, "userName": null },
+  // GameManager widget (off by default; Settings › General › GameManager): "url" (the API, https only), "apiKey" (sent as
+  // X-Api-Key), and for covers "imageProxyUrl" (https), "imageProxyKey" and "imageProxySalt" (hex) and "imageBucket". The
+  // three secrets are write-only in Settings; none of these go to the phone. Games start on Windows through gamemanager:// links.
+  "gameManager": { "enabled": false, "url": null, "apiKey": null, "imageProxyUrl": null, "imageProxyKey": null, "imageProxySalt": null, "imageBucket": "m-images" },
   // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
   // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.
