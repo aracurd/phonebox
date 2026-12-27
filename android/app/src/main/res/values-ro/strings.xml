@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s nu a acceptat codul: funcționează o singură dată și doar 5 minute. Pornește din nou asocierea pe computer.</string>
     <string name="pair_failed_answer">%1$s a răspuns %2$d.</string>
     <string name="pair_failed_certificate">Computerul are alt certificat decât cel din codul QR. Pornește din nou asocierea.</string>
+    <string name="pair_paste">Lipește un link de asociere</string>
+    <string name="pair_paste_empty">Nu există niciun link de asociere în clipboard. Pe computer alege „Copiază linkul de asociere”, trimite linkul pe acest telefon, copiază-l aici și încearcă din nou.</string>
+    <string name="pair_paste_invalid">Clipboardul nu conține un link de asociere PhoneBox complet. Copiază din nou întregul link și încearcă din nou.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Panoul nu poate rula pe acest telefon: Android nu a putut porni WebView. Unele telefoane cu Android 5 nu pot rula versiunile de WebView de care are nevoie PhoneBox.</string>
     <string name="bridge_title">Punte cu telefonul</string>
@@ -32,6 +35,8 @@
     <string name="bridge_notifications_help">Apelurile, mesajele și notificările aplicațiilor apar pe Mac cu textul lor. Alege aplicații individuale sau activează Toate aplicațiile. Activează și notificările telefonului în setările Punte cu telefonul de pe Mac.</string>
     <string name="bridge_media_switch">Afișează muzica telefonului în „În redare”</string>
     <string name="bridge_media_help">Melodia redată pe acest telefon apare în widgetul „În redare” când computerul nu redă nimic, iar butoanele widgetului o controlează. Nu părăsește niciodată telefonul. Necesită acces la notificări.</string>
+    <string name="bridge_badges_switch">Afișează insigne de notificare în widgetul Aplicații</string>
+    <string name="bridge_badges_help">Fiecare aplicație din widgetul Aplicații își arată notificările în așteptare printr-un punct sau un număr, care dispare când le citești sau le ștergi. Sunt doar numărate: textul lor nu se păstrează, iar numerele nu părăsesc niciodată telefonul. Necesită acces la notificări. Apoi alege Punct sau Număr în opțiunea Insigne de notificare a widgetului.</string>
     <string name="bridge_access_missing">Accesul la notificări nu este permis încă. PhoneBox are nevoie de el ca să-ți vadă notificările.</string>
     <string name="bridge_access_idle">Accesul la notificări este permis, dar Android nu a pornit încă serviciul de ascultare. Deschide din nou acest ecran sau verifică setarea de baterie a aplicației PhoneBox.</string>
     <string name="bridge_access_granted">Accesul la notificări este permis.</string>
@@ -51,4 +56,16 @@
     <string name="bridge_pair_again">Mac-ul nu mai recunoaște acest telefon: conectează-l o dată prin USB sau asociază-l din nou.</string>
     <string name="bridge_send_unknown">Niciun răspuns de la Mac: textul poate să fi ajuns. Verifică pe Mac înainte de a-l trimite din nou.</string>
     <string name="no_clock_app">Nu s-a găsit nicio aplicație de ceas</string>
+    <string name="safe_graphics_on">PhoneBox s-a oprit brusc de două ori în 15 minute, probabil din cauza driverului grafic al acestui telefon. Acum folosește grafica sigură (fără estompare și efecte de sticlă). Poți schimba asta la Grafică, în prezentarea generală a paginilor.</string>
+    <string name="safe_graphics_software">PhoneBox desenează acum panoul prin software, ceea ce poate fi mai lent: s-a oprit brusc din nou cu efectele dezactivate, probabil din cauza driverului grafic al acestui telefon. Poți schimba asta la Grafică, în prezentarea generală a paginilor.</string>
+    <string name="conn_direct_wifi_standby">Permite stingerea ecranului când agentul nu mai răspunde prin Wi-Fi</string>
+    <string name="bridge_players_title">Ordinea playerelor</string>
+    <string name="bridge_players_help">Alege ordinea pictogramelor playerelor afișate în „În redare”. Poți și să ții apăsat și să tragi o pictogramă direct pe panou.</string>
+    <string name="bridge_players_empty">Nu s-au găsit playere media pe acest telefon.</string>
+    <string name="bridge_players_reset">Resetează ordinea</string>
+    <string name="bridge_players_up">Mută %1$s mai sus</string>
+    <string name="bridge_players_down">Mută %1$s mai jos</string>
+    <string name="conn_local_weather">Vremea în funcție de locația telefonului</string>
+    <string name="conn_local_weather_hint">Cât timp panoul este deschis, locația aproximativă este trimisă la Open-Meteo. Dacă lipsește, se folosește orașul salvat.</string>
+    <string name="weather_here">Locația actuală</string>
 </resources>

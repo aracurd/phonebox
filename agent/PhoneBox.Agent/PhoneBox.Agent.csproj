@@ -13,7 +13,7 @@
     <Product>PhoneBox</Product>
     <Company>PhoneBox</Company>
     <Description>PhoneBox desktop agent: feeds the PhoneBox Android desk panel over USB or Wi-Fi.</Description>
-    <Version>0.11.3</Version>
+    <Version>0.13.3</Version>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- a background app on a desktop: the Web SDK's server GC keeps a heap per core, gigabytes on a 10-core Mac (#1048) -->
     <ServerGarbageCollection>false</ServerGarbageCollection>
@@ -48,11 +48,13 @@
 
   <ItemGroup>
     <!-- QR codes for pairing a phone over Wi-Fi (settings page) -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
-    <PackageReference Include="QRCoder" Version="1.9.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <PackageReference Include="QRCoder" Version="1.10.0" />
     <!-- the MQTT client (Settings › General › MQTT); exact version, the broker package is test-only -->
     <PackageReference Include="MQTTnet" Version="[5.2.0.1603]" />
     <PackageReference Include="MailKitLite" Version="[4.18.1]" />
+    <!-- DSH writes its session logs as zstd frames and .NET has no built-in decoder; pure managed, MIT -->
+    <PackageReference Include="ZstdSharp.Port" Version="[0.8.6]" />
   </ItemGroup>
 
   <ItemGroup>
@@ -61,18 +63,29 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the DSH phone-bridge bundle the Settings page can install into a DeepSeek Harness profile -->
+    <EmbeddedResource Include="..\..\dsh-plugin\package.json" LogicalName="dsh-plugin/package.json" />
+    <EmbeddedResource Include="..\..\dsh-plugin\cordis.patch.yml" LogicalName="dsh-plugin/cordis.patch.yml" />
+    <EmbeddedResource Include="..\..\dsh-plugin\index.js" LogicalName="dsh-plugin/index.js" />
+    <EmbeddedResource Include="..\..\dsh-plugin\icon.svg" LogicalName="dsh-plugin/icon.svg" />
+    <EmbeddedResource Include="..\..\dsh-plugin\locale\*.json" LogicalName="dsh-plugin/locale/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\dsh-plugin\docs\DETAIL.md" LogicalName="dsh-plugin/docs/DETAIL.md" />
     <EmbeddedResource Include="config.default.json" LogicalName="config.default.json" />
     <EmbeddedResource Include="config.default.linux.json" LogicalName="config.default.linux.json" />
     <EmbeddedResource Include="config.default.macos.json" LogicalName="config.default.macos.json" />
     <EmbeddedResource Include="phonebox.ico" LogicalName="phonebox.ico" />
+    <!-- the same 32 px picture as a PNG: Safari shows no icon from an ICO whose entries are PNG (#2201) -->
+    <EmbeddedResource Include="favicon-32.png" LogicalName="favicon-32.png" />
     <EmbeddedResource Include="Unix/notifier.swift" LogicalName="notifier.swift" />
+    <EmbeddedResource Include="Unix/calendar.swift" LogicalName="calendar.swift" />
     <EmbeddedResource Include="settings.html" LogicalName="settings.html" />
+    <EmbeddedResource Include="phone-usb-reconnect.sh" LogicalName="phone-usb-reconnect.sh" />
     <EmbeddedResource Include="cast.html" LogicalName="cast.html" />
     <EmbeddedResource Include="widgets.json" LogicalName="widgets.json" />
     <EmbeddedResource Include="templates.json" LogicalName="templates.json" />
     <!-- the phone's panel, served at /panel/ for the live preview in the layout editor -->
     <EmbeddedResource Include="..\..\android\app\src\main\assets\www\*.*" LogicalName="www/%(Filename)%(Extension)" />
-    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\widgets\*.*" LogicalName="www/widgets/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\android\app\src\main\assets\www\widgets\**\*.*" LogicalName="www/widgets/$([System.String]::Copy('%(RecursiveDir)').Replace('\','/'))%(Filename)%(Extension)" />
     <EmbeddedResource Include="..\..\android\app\src\main\assets\www\fonts\*.*" LogicalName="www/fonts/%(Filename)%(Extension)" />
   </ItemGroup>
 

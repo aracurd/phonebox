@@ -7,6 +7,9 @@ ROOT = Path(__file__).resolve().parents[2]
 WWW = ROOT / 'android' / 'app' / 'src' / 'main' / 'assets' / 'www'
 AGENT = ROOT / 'agent' / 'PhoneBox.Agent'
 PAGES = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / 'tools'))
+sys.dont_write_bytecode = True  # importing it must not leave a __pycache__ in the repo
+import widget_catalog
 
 
 def version():
@@ -23,7 +26,7 @@ def landing_html():
     import json
     count = lambda name: len(json.loads((AGENT / name).read_text(encoding='utf-8')))
     html = (PAGES / 'index.html').read_text(encoding='utf-8')
-    for key, value in (('widgets', count('widgets.json')), ('templates', count('templates.json')), ('version', version())):
+    for key, value in (('widgets', len(widget_catalog.widgets())), ('templates', count('templates.json')), ('version', version())):
         assert '{{' + key + '}}' in html, key
         html = html.replace('{{' + key + '}}', str(value))
     assert '{{' not in html
@@ -43,7 +46,7 @@ def settings_html(relay=False):
     html = (AGENT / 'settings.html').read_text(encoding='utf-8')
     assert '<script>' in html
     return (html.replace('<script>', demo_tag(relay=relay) + '<script>', 1)
-            .replace('href="/favicon.ico"', 'href="../favicon.ico"').replace('src="/favicon.ico"', 'src="../favicon.ico"'))
+            .replace('href="/favicon-32.png"', 'href="../favicon-32.png"').replace('href="/favicon.ico"', 'href="../favicon.ico"').replace('src="/favicon.ico"', 'src="../favicon.ico"'))
 
 
 def build(out):
@@ -52,8 +55,10 @@ def build(out):
     (out / 'settings').mkdir()
     shutil.copy(PAGES / 'demo.js', out / 'demo.js')
     (out / 'index.html').write_text(landing_html(), encoding='utf-8')
-    for name in ('widgets.json', 'templates.json'): shutil.copy(AGENT / name, out / name)
+    (out / 'widgets.json').write_bytes(widget_catalog.widgets_json().encode())
+    shutil.copy(AGENT / 'templates.json', out / 'templates.json')
     shutil.copy(AGENT / 'phonebox.ico', out / 'favicon.ico')
+    shutil.copy(AGENT / 'favicon-32.png', out / 'favicon-32.png')
     shutil.copytree(WWW, out / 'panel', dirs_exist_ok=True, ignore=shutil.ignore_patterns('index.html'))
     (out / 'panel' / 'index.html').write_text(panel_html(), encoding='utf-8')
     (out / 'settings' / 'index.html').write_text(settings_html(), encoding='utf-8')

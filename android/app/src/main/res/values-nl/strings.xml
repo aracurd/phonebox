@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s heeft de code niet geaccepteerd: deze werkt eenmalig en voor 5 minuten, start het koppelen opnieuw op de computer.</string>
     <string name="pair_failed_answer">%1$s heeft geantwoord op %2$d .</string>
     <string name="pair_failed_certificate">De computer heeft een ander certificaat dan de code QR. Begin opnieuw met koppelen.</string>
+    <string name="pair_paste">Koppelingslink plakken</string>
+    <string name="pair_paste_empty">Er staat geen koppelingslink op het klembord. Kies op de computer “Kopieer de koppelingslink”, stuur de link naar deze telefoon, kopieer hem hier en probeer het opnieuw.</string>
+    <string name="pair_paste_invalid">Het klembord bevat geen volledige PhoneBox-koppelingslink. Kopieer de hele link opnieuw en probeer het nogmaals.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Het paneel kan niet op deze telefoon draaien: Android kon zijn WebView niet starten. Sommige Android 5-telefoons kunnen de WebView-versies die PhoneBox nodig heeft niet uitvoeren.</string>
     <string name="bridge_title">Telefoonbrug</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Oproepen, berichten en appmeldingen verschijnen met hun tekst op de Mac. Kies afzonderlijke apps of schakel Alle apps in. Schakel telefoonmeldingen ook in bij de instellingen van de telefoonbrug op de Mac.</string>
     <string name="bridge_media_switch">Muziek van de telefoon tonen in Nu aan het spelen</string>
     <string name="bridge_media_help">Het nummer dat op deze telefoon speelt, verschijnt in de widget Nu aan het spelen als de computer niets afspeelt, en de knoppen van de widget bedienen het. Het verlaat de telefoon nooit. Vereist toegang tot meldingen.</string>
+    <string name="bridge_badges_switch">Meldingsbadges tonen in de Apps-widget</string>
+    <string name="bridge_badges_help">Elke app in de Apps-widget toont zijn openstaande meldingen als stip of aantal; de badge verdwijnt wanneer je ze leest of wist. Ze worden alleen geteld: hun tekst wordt niet bewaard en de aantallen verlaten de telefoon nooit. Vereist toegang tot meldingen. Kies daarna Stip of Aantal in de optie Meldingsbadges van de widget.</string>
     <string name="bridge_access_missing">Toegang tot meldingen is nog niet toegestaan. PhoneBox heeft die nodig om je meldingen te zien.</string>
     <string name="bridge_access_granted">Toegang tot meldingen is toegestaan.</string>
     <string name="bridge_access_button">Toegang tot meldingen toestaan</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">De laatste melding kon de Mac niet bereiken; hij wordt twee minuten bewaard</string>
     <string name="bridge_access_idle">Toegang tot meldingen is toegestaan, maar Android heeft de listener nog niet gestart. Open dit scherm opnieuw of controleer de batterij-instelling van PhoneBox.</string>
     <string name="no_clock_app">Geen klok-app gevonden</string>
+    <string name="safe_graphics_on">PhoneBox is binnen 15 minuten twee keer gecrasht, waarschijnlijk door de grafische driver van deze telefoon. Het gebruikt nu veilige graphics (zonder vervaging en glaseffecten). Je kunt dit wijzigen onder Graphics in het paginaoverzicht.</string>
+    <string name="safe_graphics_software">PhoneBox tekent het paneel nu in software, wat trager kan zijn: het is opnieuw gecrasht met de effecten uitgeschakeld, waarschijnlijk door de grafische driver van deze telefoon. Je kunt dit wijzigen onder Graphics in het paginaoverzicht.</string>
+    <string name="conn_direct_wifi_standby">Scherm laten uitgaan als de agent niet meer reageert via wifi</string>
+    <string name="bridge_players_title">Volgorde van spelers</string>
+    <string name="bridge_players_help">Kies de volgorde van de spelerpictogrammen in Nu aan het spelen. Je kunt een pictogram ook ingedrukt houden en slepen op het paneel.</string>
+    <string name="bridge_players_empty">Geen mediaspelers gevonden op deze telefoon.</string>
+    <string name="bridge_players_reset">Volgorde herstellen</string>
+    <string name="bridge_players_up">%1$s omhoog verplaatsen</string>
+    <string name="bridge_players_down">%1$s omlaag verplaatsen</string>
+    <string name="conn_local_weather">Weer op de locatie van de telefoon</string>
+    <string name="conn_local_weather_hint">Terwijl het paneel open is, gaat de geschatte locatie naar Open-Meteo. Zonder locatie wordt de opgeslagen stad gebruikt.</string>
+    <string name="weather_here">Huidige locatie</string>
 </resources>

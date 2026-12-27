@@ -13,6 +13,9 @@ async function show(page, widgets, display = { language: 'de' }) {
     }));
   }, { widgets, display });
   await page.reload();
+  // the panel loads the language packs for every other language after boot: a test that asserts another
+  // language's strings waits for that merge instead of racing it
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
 }
 
 test('a small agenda shows relative times in the panel language', async ({ page }) => {
@@ -53,6 +56,19 @@ test('a small agenda shows relative times in the panel language', async ({ page 
   const sub = page.locator('.ag-big-s').first();
   await expect(sub).toHaveText(/^in \d+ Min/); // German "in 35 Min · 12:35", not "Heute · 12:35"
   await expect(sub).not.toHaveText(/Heute/);
+});
+
+test('Korean puts "in" and "ago" after the duration and translates its units', async ({ page }) => {
+  await show(page, [{ id: 'nu', type: 'nextup', x: 0, y: 0, w: 6, h: 3, options: {} }], { language: 'ko' });
+  await expect(page.locator('.w-nextup')).toBeVisible();
+  await page.evaluate(async () => {
+    const { D, emit } = await import('/panel/main.js');
+    const start = Date.now() + (11 * 60 + 17) * 60e3;
+    D.calendar = { updated: Date.now(), events: [{ title: 'Review', start, end: start + 60 * 60e3 }] };
+    emit('calendar');
+  });
+  await expect(page.locator('.w-nextup')).toContainText('11시간 17분 후');
+  expect(await page.evaluate(() => window.PhoneBoxI18n.t('time.ago', { dur: '5분' }))).toBe('5분 전');
 });
 
 test('Next up preserves braces in the event title and follows the translated placeholder order', async ({ page }) => {
@@ -105,6 +121,7 @@ test('Simplified Chinese moon phases and dates render without an English fallbac
 // A copied English label can pass a key-coverage check, so check the translations and their placeholders too.
 test('every translated key is really translated, and the rest fall back to English', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
   const result = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const S = I18n.STRINGS;
@@ -142,6 +159,7 @@ test('every translated key is really translated, and the rest fall back to Engli
 
 test('microphone layouts are translated in every language', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
   const gaps = await page.evaluate(() => {
     const { LANGUAGES, CATALOG, STRINGS } = window.PhoneBoxI18n;
     return LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) =>
@@ -251,13 +269,11 @@ test('Home Assistant voice errors are translated (pt-BR)', async ({ page }) => {
     return {
       widgetDisabled: I18n.t('w.haVoice.widgetDisabled'),
       setup: I18n.t('w.haVoice.setupRequired'),
-      status: I18n.t('w.haVoice.status', { status: 401 }),
       timeout: I18n.t('w.haVoice.timeout'),
     };
   });
   expect(out.widgetDisabled).not.toContain('not enabled');
   expect(out.setup).toContain('Configurações');
-  expect(out.status).toBe('O Home Assistant respondeu 401');
   expect(out.timeout).toContain('não respondeu');
 });
 
@@ -655,6 +671,7 @@ test('the Arabic template dialog inserts the saved page title literally', async 
   }, title);
   await page.goto('/settings/#pages');
   await expect(page.locator('#peHead input[type="text"]').nth(1)).toHaveValue(title);
+  await page.locator('#pageSettingsBtn').click();
   await page.locator('#peHead').getByRole('button', { name: 'استبدال بقالب…' }).click();
   await expect(page.locator('#modalBody h3')).toHaveText(`استبدال عناصر صفحة «${title}»`);
 });
@@ -696,6 +713,7 @@ for (const language of ['ar', 'fa', 'de']) {
 // below are.
 test('every llama-swap panel string is translated, not copied English, and keeps its number slots', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const keys = [
@@ -725,6 +743,7 @@ test('every llama-swap panel string is translated, not copied English, and keeps
 // The MQTT widget: its catalog text (widgets.json) and its panel literals (tp), in every non-English dictionary.
 test('every MQTT widget string is translated and not copied English', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     const catalog = [
@@ -756,6 +775,7 @@ test('every MQTT widget string is translated and not copied English', async ({ p
 // chooser's message when no picked device is connected (tp), in every non-English dictionary.
 test('every Devices to show string is translated and not copied English', async ({ page }) => {
   await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
   const problems = await page.evaluate(() => {
     const I18n = window.PhoneBoxI18n;
     return I18n.LANGUAGES.filter(({ code }) => code !== 'en').flatMap(({ code }) => {

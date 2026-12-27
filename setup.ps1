@@ -658,7 +658,11 @@ function Install-PhoneBox {
         }
 
         Write-Step 'Good to know'
-        if ($phoneDone) { Write-Info 'Keep the phone plugged in: PhoneBox wakes it and opens the panel.' }
+        if ($phoneDone) {
+            # the agent asks on this computer before it uses a phone on the cable (Settings > Phone connection > Trust)
+            Write-Info 'In the settings page that opens, click Trust for your phone. PhoneBox uses a USB phone only after that.'
+            Write-Info 'Then keep the phone plugged in: PhoneBox wakes it and opens the panel.'
+        }
         elseif (-not $NoPhone) {
             Write-Info "Phone app later: plug the phone in and use Settings > General > Install the phone app, or run setup again."
         }

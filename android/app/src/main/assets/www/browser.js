@@ -74,6 +74,13 @@ function pairingScreen(api, t) {
   code.focus();
 }
 
+/** Asks the agent whether this browser has a session and whether it is view only (window.__pbViewOnly); gives the status. */
+export async function refreshAccess(api, headers) {
+  const r = await fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers });
+  if (r.ok) { const j = await r.json(); window.__pbViewOnly = !!(j && j.viewOnly === true); }
+  return r.status;
+}
+
 /**
  * Starts the browser panel's own parts: the pairing screen when this browser has no session, and the wake lock.
  * @param {{ api: string, headers: Record<string, string>, t: (key: string) => string }} env
@@ -87,8 +94,8 @@ export function startBrowserPanel({ api, headers, t }) {
   // the pairing screen instead of "PC not connected" for good
   const check = () => {
     if (document.getElementById('browserPair') || document.hidden) return;
-    fetch(api + '/browser/session', { cache: 'no-store', credentials: 'same-origin', headers })
-      .then((r) => { if (r.status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t); })
+    refreshAccess(api, headers)
+      .then((status) => { if (status === 401 && !document.getElementById('browserPair')) pairingScreen(api, t); })
       .catch(() => { /* not reachable: the panel says "PC not connected" itself */ });
   };
   check();

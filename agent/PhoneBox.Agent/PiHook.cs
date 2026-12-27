@@ -196,7 +196,7 @@ export default function (pi: any) {
 
     /// <summary>
     /// One Pi tool call the extension sent. The phone shows it under Pi's or Gentle Shell's own label, and only a Deny
-    /// is answered: everything else (Allow, no phone, the time ran out, the switch off) leaves the call alone.
+    /// (or a request too long to show) is answered: everything else (Allow, no phone, the time ran out, the switch off) leaves the call alone.
     /// </summary>
     public static async Task<object?> HandleAsync(JsonElement input, ConfigStore cfg, ApprovalStore approvals,
         SessionMonitor sessions, CancellationToken aborted)
@@ -206,6 +206,12 @@ export default function (pi: any) {
         var c = cfg.Get();
         var on = source == GentleShellSource ? c.GentleShell.PhoneApprovals : c.Pi.PhoneApprovals;
         if (!on) { approvals.Skipped(source, "Ask on the phone is off"); return null; }
+        // Pi asks nobody by itself, so a request the phone cannot show whole is stopped instead of run unseen
+        if (ClaudeHook.TooLongForPhone(input))
+        {
+            approvals.Skipped(source, "the request is too long for the phone's card, so it was stopped");
+            return new { block = true, reason = "PhoneBox: this request is too long to be shown whole on the phone, so it was stopped. Split it into smaller steps." };
+        }
         var decision = await ClaudeHook.DecideAsync(input, cfg, approvals, sessions, aborted, source,
             sessionPrefix: null, allowQuestions: false, c.Claude.TimeoutSec);
         // allow, and every "no answer" case, leave the call as it was: this hook can stop a tool, never run one

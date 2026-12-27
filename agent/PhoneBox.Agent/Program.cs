@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.DataProtection;
 using System.Globalization;
 using System.Net;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using PhoneBox.Agent;
@@ -53,10 +55,23 @@ if (!firstInstance)
 // owns. A tree kill can leave a stopped child in it, and the kernel then sends SIGHUP to the whole group.
 using var hangupGuard = OperatingSystem.IsWindows() ? null : HangupGuard.Install(HangupGuard.HasTerminal());
 
+// before the defaults are written: only a file an earlier start left behind can say the install predates the trusted
+// USB phones (UsbTrust.Migrate)
+var configExisted = File.Exists(configPath);
+// and only one an earlier agent ran with (it writes the Wi-Fi key at every start) opens the short window after the update
+var configRanBefore = UsbTrust.RanBefore(configPath);
 if (!args.Contains("--config")) AppPaths.EnsureConfig();
 AppPaths.RestrictConfig(configPath);
 var configStore = new ConfigStore(configPath, ConfigStore.DefaultStatInterval);
+WorkBuddyHistory.ObserveSettings(configStore);
 configStore.PersistGenerated(); // keep the Wi-Fi token stable across restarts
+// People who do not use DSH should not get a DSH discovery file or an extracted bundle at every start. Existing
+// installs (a bundle folder) still refresh so a new PhoneBox build can update the files their profiles link to.
+if (DshPlugin.ShouldEnsureFiles(configStore.Get().Dsh.PhoneApprovals, DshPlugin.BundleDir))
+{
+    DshBridgeDiscovery.Write(configDir, Port);
+    DshPlugin.RefreshExtractedBundle();
+}
 var lanCfg = configStore.Get().Lan;
 // a port Windows reserves or another program holds would stop the whole agent when it starts listening: Wi-Fi stays off
 // instead, and Settings says why (/api/lan "portProblem")
@@ -73,6 +88,8 @@ var usb = new UsbLink(usbPort, Lan.Fingerprint(usbCert));
 usb.UseDevicesFile(Path.Combine(configDir, "usb-phones.json"));
 // USB serials of disconnected phones stay refused across restarts (Allow in Settings clears them)
 usb.UseBlockedFile(Path.Combine(configDir, "blocked-usb.json"), id => configStore.Get().IsPhoneBlocked(id));
+// a phone on the cable registers a key only once trusted on this computer (Settings › Phone connection › Trust, UsbTrust)
+usb.Trusted = serial => UsbTrust.IsTrusted(configStore.Get(), serial);
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -84,7 +101,10 @@ builder.WebHost.ConfigureKestrel(k =>
     // a dictation travels in the query (the phone's transport sends no request bodies): 1000 characters of any script,
     // percent-encoded, fit in 16 KB
     k.Limits.MaxRequestLineSize = 16 * 1024;
-    k.Listen(IPAddress.Loopback, Port);
+    // every account on this computer shares 127.0.0.1: a connection from another account's program is closed before
+    // any HTTP is read (LocalPeer)
+    k.Listen(IPAddress.Loopback, Port, l => l.Use(LocalPeer.Gate(
+        () => l.ApplicationServices.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.LocalPeer"))));
     // USB: the end of the phone's adb reverse tunnel, on a port of its own, over TLS the app pins, with the app's key
     k.Listen(IPAddress.Loopback, usb.Port, l => l.UseHttps(usbCert));
     // Wi-Fi / Tailscale: HTTPS with a pinned self-signed certificate, token required (see Lan.cs).
@@ -102,7 +122,9 @@ builder.Services.AddSingleton(usb);
 builder.Services.AddSingleton<AudioControl>();
 builder.Services.AddSingleton<AppCatalog>();
 builder.Services.AddSingleton(_ => new ShortcutIconUploads(Path.Combine(configDir, "icons")));
+builder.Services.AddSingleton(_ => new OutputIcons(Path.Combine(configDir, "icons", "outputs")));
 builder.Services.AddSingleton(_ => new SoundUploads(Path.Combine(configDir, "sounds")));
+builder.Services.AddSingleton(_ => new VoiceClips());
 builder.Services.AddSingleton(_ => new WallpaperStore(configDir));
 builder.Services.AddSingleton(_ => new FontStore(configDir));
 // installed plugins (#40, stage 1): <config dir>/plugins, approvals in config.json; a bad folder never stops the agent
@@ -117,9 +139,17 @@ builder.Services.AddSingleton(sp => new IosUsbBridge(
     sp.GetRequiredService<ILogger<IosUsbBridge>>()));
 builder.Services.AddHostedService(sp => sp.GetRequiredService<IosUsbBridge>());
 builder.Services.AddSingleton<SpotifyControl>();
+MicrosoftTodo.ConfigureProtection(builder.Services);
+builder.Services.AddSingleton(sp => new MicrosoftTodo(configPath + ".todo-read",
+    sp.GetRequiredService<IDataProtectionProvider>().CreateProtector("PhoneBox.MicrosoftTodo.Read"),
+    new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        { Timeout = TimeSpan.FromSeconds(15), MaxResponseContentBufferSize = 4 * 1024 * 1024 }, TimeProvider.System));
 builder.Services.AddSingleton<PlexControl>();
 builder.Services.AddSingleton<JellyfinMonitor>();
 builder.Services.AddSingleton<GameManagerMonitor>();
+builder.Services.AddSingleton<KodiMonitor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<KodiMonitor>());
+builder.Services.AddSingleton<FreeboxMonitor>();
 builder.Services.AddSingleton<ControlDeck>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ControlDeck>());
 builder.Services.AddSingleton<PushStore>();
@@ -143,6 +173,8 @@ if (OperatingSystem.IsMacOS())
     builder.Services.AddSingleton(sp => new NotificationBridge(sp.GetRequiredService<IMacNotifier>(), sp.GetRequiredService<ConfigStore>(),
         sp.GetService<ClipboardBridge>(), () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sp.GetRequiredService<ILogger<NotificationBridge>>()));
     builder.Services.AddHostedService(sp => sp.GetRequiredService<NotificationBridge>());
+    // this Mac's own calendars (Calendar app), read by a small helper app the agent builds on first use
+    builder.Services.AddSingleton<IMacCalendars>(_ => MacCalendars.Create(Path.Combine(configDir, "calendar-reader")));
 }
 #endif
 #if !WINDOWS
@@ -161,12 +193,15 @@ builder.Services.AddSingleton<ApprovalStore>();
 builder.Services.AddSingleton<CopilotApprovals>();
 builder.Services.AddSingleton<HomeAssistant>();
 builder.Services.AddSingleton<AppConsole>();
+builder.Services.AddSingleton<Numpad>();
 builder.Services.AddSingleton<Dictation>();
 builder.Services.AddSingleton<SpectrumAnalyzer>();
 AddMonitor<SystemMonitor>(builder.Services);
+AddMonitor<RtssMonitor>(builder.Services);
 AddMonitor<MediaMonitor>(builder.Services);
 AddMonitor<QuotaMonitor>(builder.Services);
 AddMonitor<LlamaSwapMonitor>(builder.Services);
+AddMonitor<BasaltMonitor>(builder.Services);
 AddMonitor<ProcessMonitor>(builder.Services);
 AddMonitor<SessionMonitor>(builder.Services);
 AddMonitor<OpenCodeApprovals>(builder.Services);
@@ -174,10 +209,15 @@ AddMonitor<VibeApprovals>(builder.Services);
 AddMonitor<FeedMonitor>(builder.Services);
 builder.Services.AddSingleton<PhotoFrame>();
 builder.Services.AddSingleton<CameraFeeds>();
+builder.Services.AddSingleton<ScreenVideo>();
+builder.Services.AddSingleton<GitHubHosts>();
 AddMonitor<GitHubMonitor>(builder.Services);
 AddMonitor<PingMonitor>(builder.Services);
 AddMonitor<ClipboardHistory>(builder.Services);
 builder.Services.AddSingleton<AdbAutoConnect>();
+builder.Services.AddSingleton<WifiAdbQr>();
+// which phones on the USB cable the agent may set up (Settings › Phone connection › Trust)
+builder.Services.AddSingleton<UsbTrust>();
 AddMonitor<AdbReverse>(builder.Services);
 AddMonitor<SessionLockMonitor>(builder.Services);
 AddMonitor<UpdateService>(builder.Services);
@@ -190,12 +230,16 @@ AddMonitor<SteamMonitor>(builder.Services);
 AddMonitor<SlackMonitor>(builder.Services);
 AddMonitor<MqttConnection>(builder.Services);
 AddMonitor<KlipperMonitor>(builder.Services);
+AddMonitor<LightsMonitor>(builder.Services);
 AddMonitor<GitHubStars>(builder.Services);
 AddMonitor<BambuMonitor>(builder.Services);
 builder.Services.AddSingleton<BambuCamera>();
 AddMonitor<OctoPrintMonitor>(builder.Services);
+AddMonitor<TrueNasMonitor>(builder.Services);
+AddMonitor<UnraidMonitor>(builder.Services);
 AddMonitor<WebsiteMonitor>(builder.Services);
 AddMonitor<TrelloMonitor>(builder.Services);
+AddMonitor<GitHubTaskLists>(builder.Services);
 AddMonitor<GiteaMonitor>(builder.Services);
 AddMonitor<MailMonitor>(builder.Services);
 AddMonitor<ComputerTime>(builder.Services);
@@ -207,6 +251,7 @@ builder.Services.AddSingleton<OtherGames>();
 builder.Services.AddSingleton(sp => new LyricsService(sp.GetRequiredService<ConfigStore>(), sp.GetRequiredService<ILogger<LyricsService>>()));
 AddMonitor<BatteryMonitor>(builder.Services);
 AddMonitor<RuleEngine>(builder.Services);
+AddMonitor<RuleScreenOff>(builder.Services);
 AddMonitor<ChargeGuard>(builder.Services);
 // the phone's microphone into a virtual cable (off by default)
 AddMonitor<PhoneMic>(builder.Services);
@@ -216,7 +261,17 @@ builder.Services.AddSingleton(sp => new HostFailure(() => sp.GetServices<IHosted
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HostFailure>());
 
 var app = builder.Build();
+StateParts.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.StateParts");
+DdcGuard.Log = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("PhoneBox.Agent.DdcGuard");
 
+// The first start of a version with trusted USB phones keeps the phones the agent already used, and, for a moment, those
+// on the cable now (see UsbTrust.Migrate); before any adb round can run
+if (UsbTrust.Migrate(configStore, configExisted, configRanBefore, usb.KnownSerials.Concat(UsbTrust.RememberedSerials(configDir)), usb.IsSerialBlocked,
+        app.Services.GetRequiredService<ILogger<UsbTrust>>()))
+    app.Services.GetRequiredService<UsbTrust>().StartGrace();
+
+// Now playing shows a Kodi on the local network too (#1278)
+app.Services.GetRequiredService<ControlDeck>().OtherPlayer = app.Services.GetRequiredService<KodiMonitor>().Peek;
 // Spectrum bars in Now playing mode follow the shown player's own sound (ControlDeck maps it to its processes or, on Linux, its streams)
 {
     var spectrumDeck = app.Services.GetRequiredService<ControlDeck>();
@@ -264,13 +319,20 @@ Shortcuts.OnLocked = cfgNow =>
     }
 };
 
+{
+    var settings = app.Services.GetRequiredService<ConfigStore>();
+    Shortcuts.NotifySoundOn = () => settings.Get().Display.NotifySound;
+    Shortcuts.SaveNotifySound = settings.SetNotifySound;
+}
+
 ControlDeck.MapState(app);
 ControlDeck.MapLevels(app);
 app.Services.GetRequiredService<ControlDeck>().RestoreEqualizer();
+app.Services.GetRequiredService<ControlDeck>().RecoverSilenceSink();
 app.MapPost("/api/controls/command/{kind}", async (string kind, string? id, string? op, int? value, bool? muted,
-    string? lease, ControlDeck deck, CancellationToken ct) => Results.Json(await deck.Act(kind, id, op, value, muted, lease, ct)));
-app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response, string? widget, ControlDeck deck, CancellationToken ct) =>
-    await deck.Listen(req.Headers["X-PhoneBox-Device"].ToString(), widget, response, ct));
+    string? lease, string? output, string? widget, HttpRequest req, ControlDeck deck, CancellationToken ct) =>
+    Results.Json(await deck.Act(kind, id, op, value, muted, lease, ct, output, widget,
+        req.Headers["X-PhoneBox-Device"].ToString())));
 app.MapPost("/api/controls/capture", (ControlDeck deck) => Results.Json(deck.CaptureProfile()));
 app.MapGet("/api/controls/task-output/{id}", (string id, ControlDeck deck) => Results.Text(deck.TaskOutput(id), "text/plain"));
 app.MapGet("/api/controls/radio-logo", async (string? id, ControlDeck deck, HttpContext ctx, CancellationToken ct) =>
@@ -303,11 +365,13 @@ app.MapPost("/api/controls/spotify/action/{action}", async (string action, strin
 app.MapGet("/api/controls/plex/state", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Snapshot(ct)));
 app.MapPost("/api/controls/plex/action/{action}", async (string action, string? id, PlexControl plex, ControlDeck deck, CancellationToken ct) =>
 {
-    var res = action is "play-queued" or "playlist"
+    var focus = action is "play-queued" or "playlist" or "play" or "next" or "prev";
+    // as for Spotify: pause waits behind a play that's still running, and doesn't stop the radios
+    var res = focus || action == "pause"
         ? await deck.RunWithMediaFocusAsync(async token =>
         {
             var result = await plex.Act(action, id, token);
-            if (result.Ok) deck.StopAllRadios();
+            if (result.Ok && focus) deck.StopAllRadios();
             return result;
         }, ct)
         : await plex.Act(action, id, ct);
@@ -316,6 +380,7 @@ app.MapPost("/api/controls/plex/action/{action}", async (string action, string? 
 // settings page only (not in Lan.AllowedOverLan, not gated): Check connection and the playlist picker
 app.MapGet("/api/controls/plex/check", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Check(ct)));
 app.MapGet("/api/controls/plex/playlists", async (PlexControl plex, CancellationToken ct) => Results.Json(await plex.Playlists(ct)));
+app.MapGet("/api/controls/streamerbot/actions", async (string? port, ControlDeck deck, CancellationToken ct) => Results.Json(await deck.StreamerBot.List(port, ct)));
 app.MapGet("/api/controls/spotify/connect", (SpotifyControl spotify) =>
 { try { return Results.Json(new { url = spotify.Begin(), redirectUri = spotify.RedirectUri }); } catch (InvalidOperationException ex) { return Results.BadRequest(new { error = ex.Message }); } });
 app.MapPost("/api/controls/spotify/disconnect", async (SpotifyControl spotify, CancellationToken ct) => { await spotify.Disconnect(ct); return Results.Ok(); });
@@ -324,7 +389,13 @@ app.MapGet("/api/controls/spotify/callback", async (string? state, string? code,
     try { return state is not null && code is not null && await spotify.Complete(state, code, ct)
         ? Results.Text("Spotify connected. Return to PhoneBox settings; this tab can be closed.", "text/plain")
         : Results.BadRequest("Spotify sign-in expired or was refused. Start again from desktop settings."); }
-    catch { return Results.BadRequest("Spotify sign-in failed. Start again from desktop settings."); }
+    catch (Exception ex) when (!ct.IsCancellationRequested)
+    {
+        // say why (#1887): Spotify's own error, or the network failure; never the code or a token
+        var reason = ex is IOException or HttpRequestException or TaskCanceledException or JsonException ? ex.Message : ex.GetType().Name;
+        app.Logger.LogWarning("Spotify sign-in failed: {Reason}", reason);
+        return Results.BadRequest($"Spotify sign-in failed: {reason}. Start again from desktop settings.");
+    }
 });
 app.MapGet("/api/controls/obs", async (ObsMonitor obs, CancellationToken ct) => Results.Json(await obs.DeckSnapshot(ct)));
 app.MapPost("/api/controls/obs/{action}", async (string action, string? id, int? value, bool? enabled, ObsMonitor obs, CancellationToken ct) =>
@@ -381,6 +452,14 @@ app.Use(async (ctx, next) =>
 });
 app.MapGet("/api/latency", () => Results.Json(timings.Summary()));
 
+// OpenCode chat send for the panel, gated by the OpenCode switches (off by default): sending needs OpenCode.Chat and
+// OpenCode.Sessions (the session must be one the monitor lists). The prompt rides a JSON body (about 16 KB), never the
+// URL; the reply is not streamed here — it shows in the conversation view (OpenCodeConversation) on its next refresh.
+// The POST answers one JSON: {ok:true} or {error:"code"} the panel translates. The body lives in OpenCodeChat so the
+// tests can drive it with a fake source and transport.
+app.MapPost("/api/opencode/chat", async (HttpContext ctx, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
+    await OpenCodeChat.ChatRoute(ctx, cfg, sessions.OpenCodeSource, ct));
+
 // Security: who may reach what, by the port a request came in on (local, the phone's USB tunnel, the optional Wi-Fi
 // port). See RequestGate.
 // The browser panel's paired browsers (browsers.json, see BrowserPanel.cs) and the names a browser may use for this
@@ -406,6 +485,13 @@ app.UseWebSockets();
 app.UseRouting();
 app.Use(gate.InvokeAsync);
 
+// How a phone's request came: the screen's Wi-Fi switch applies to everything a Camera widget does with the screen
+CameraRoute RouteOf(HttpRequest req)
+{
+    var port = req.HttpContext.Connection.LocalPort;
+    return CameraFeeds.RouteOf(port, usb.Port, Port, port == usb.Port ? usb.SerialsOf(req.Headers.Authorization) : []);
+}
+
 app.Map("/api/trackpad", (HttpContext ctx, IHostApplicationLifetime life) =>
 {
     var (port, https, method, path, origin, auth, deviceId) = (
@@ -413,7 +499,17 @@ app.Map("/api/trackpad", (HttpContext ctx, IHostApplicationLifetime life) =>
         ctx.Request.Headers.Origin.ToString(), ctx.Request.Headers.Authorization.ToString(),
         ctx.Request.Headers["X-PhoneBox-Device"].ToString());
     bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
-    return TrackpadHandler.HandleEndpoint(ctx, StillAuthorized, life.ApplicationStopping);
+    return TrackpadHandler.HandleEndpoint(ctx, StillAuthorized, life.ApplicationStopping, RouteOf(ctx.Request));
+});
+
+app.MapGet("/api/controls/listen", async (HttpRequest req, HttpResponse response, string? widget, ControlDeck deck, CancellationToken ct) =>
+{
+    // a long stream: the gate only saw the request start, so a key revoked or Wi-Fi access turned off meanwhile ends it
+    var (port, https, method, path, origin, auth, deviceId) = (
+        req.HttpContext.Connection.LocalPort, req.IsHttps, req.Method, req.Path,
+        req.Headers.Origin.ToString(), req.Headers.Authorization.ToString(), req.Headers["X-PhoneBox-Device"].ToString());
+    bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, deviceId);
+    await deck.Listen(deviceId, widget, response, ct, StillAuthorized);
 });
 
 // ---------------------------------------------------------------- Wi-Fi pairing (local / USB only)
@@ -458,12 +554,12 @@ app.MapPost("/api/pair/claim", (HttpRequest req, ConfigStore cfg, PairingCodes c
 // ---------------------------------------------------------------- browser panel (#41, see BrowserPanel.cs)
 // Settings › Wi-Fi & Tailscale › Add a browser: a short one-time code and the addresses to open (local only: not on any
 // phone list). The browser trades the code for its own key in a cookie at POST /api/pair/browser on the Wi-Fi port.
-app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
+app.MapPost("/api/browsers/start", (ConfigStore cfg, bool? viewOnly) =>
 {
     var lan = cfg.Get().Lan;
     if (!lan.Enabled || lanCert is null || !lan.BrowserPanel)
         return Results.Json(new { enabled = false, wifi = lan.Enabled && lanCert is not null, panel = lan.BrowserPanel });
-    var (code, expiresAt, attempt) = browserCodes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+    var (code, expiresAt, attempt) = browserCodes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), viewOnly == true);
     var urls = BrowserPanel.Urls(BrowserPanel.NormalizeHosts(lan.BrowserHosts).Concat(Lan.Addresses(lan.ExtraHosts)).Distinct(), lanCfg.Port);
     return Results.Json(new
     {
@@ -479,6 +575,15 @@ app.MapPost("/api/browsers/start", (ConfigStore cfg) =>
 });
 app.MapPost("/api/browsers/cancel", (long attempt) => { browserCodes.Cancel(attempt); return Results.Ok(); });
 app.MapGet("/api/browsers", () => Results.Json(new { claims = browserCodes.Claims, browsers = browserSessions.List() }));
+app.MapPost("/api/browsers/{id}/access", (string id, bool viewOnly) =>
+{
+    var change = browserSessions.SetViewOnly(id, viewOnly);
+    if (change == BrowserSessions.AccessChange.NoSuchBrowser) return Results.NotFound();
+    var saved = change == BrowserSessions.AccessChange.Saved;
+    app.Logger.LogInformation("browser panel: browser {Id} is now {Access}{Note}", id, viewOnly ? "view only" : "full control",
+        saved ? "" : " (not saved: only until the agent restarts)");
+    return Results.Json(new { saved });
+});
 app.MapPost("/api/browsers/{id}/revoke", (string id) =>
 {
     if (!browserSessions.Revoke(id)) return Results.NotFound();
@@ -490,7 +595,8 @@ app.MapPost(BrowserPanel.ClaimPath, (HttpRequest req, HttpResponse res, ConfigSt
     BrowserPanel.ClaimAsync(req, res, cfg, browserCodes, browserSessions, activeLanPort, app.Logger));
 // The panel asks this first: 401 (from the gate) shows its pairing screen. On the local port (the live preview) it is
 // simply there.
-app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+app.MapGet(BrowserPanel.SessionPath, (HttpRequest req) =>
+    Results.Json(BrowserPanel.SessionAnswer(browserSessions, req.Cookies[BrowserPanel.CookieName], DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())));
 
 app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 {
@@ -510,7 +616,8 @@ app.MapGet("/api/lan", (ConfigStore cfg) => Results.Json(new
 }));
 
 app.MapGet("/api/update", (UpdateService upd, ConfigStore cfg, HttpRequest req) =>
-    Results.Json(new { status = upd.Status(!RequestGate.IsIosApp(req.Headers)), auto = cfg.Get().Updates.Auto, installed = UpdateService.CanUpdateAgent }));
+    Results.Json(new { status = upd.Status(!RequestGate.IsIosApp(req.Headers)), auto = cfg.Get().Updates.Auto,
+        installed = UpdateService.CanUpdateAgent, managedBy = PackageMarker.ManagedBy }));
 // Settings › General: install the phone app on a phone that does not have it yet (local only).
 app.MapPost("/api/phone/install", async (UpdateService upd) =>
     await upd.InstallAppAsync() is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
@@ -560,42 +667,47 @@ app.MapGet("/cast", (HttpRequest req) =>
     return Results.Content(r.ReadToEnd(), "text/html; charset=utf-8");
 });
 app.MapGet("/favicon.ico", () => AppPaths.Resource("phonebox.ico") is { } s ? Results.Stream(s, "image/x-icon") : Results.NotFound());
+// Safari shows no icon from an ICO whose entries are PNG, as phonebox.ico's are: the settings page names this one first (#2201)
+app.MapGet("/favicon-32.png", () => AppPaths.Resource("favicon-32.png") is { } s ? Results.Stream(s, "image/png") : Results.NotFound());
+
+app.MapGet("/api/github/hosts", async (GitHubHosts hosts, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(GitHubHostsResponse.From(await hosts.RefreshAsync(ct), cfg.Get())));
 
 // The version lets the settings page save only over what it loaded (X-Config-Version, see ConfigStore.Save).
 app.MapGet("/api/settings", (HttpRequest req, ConfigStore cfg, HttpResponse res) =>
 {
     var (config, version) = cfg.GetLive();
     var settings = JsonSerializer.SerializeToNode(config, ConfigStore.WriteOpts)!.AsObject();
-    // Only a same-origin browser fetch from the desktop settings page gets the keys and tokens (see SettingsSecrets).
-    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) SettingsSecrets.Redact(settings);
-    // the MQTT password is write-only for everyone, the desktop settings page included: it gets "passwordSet" instead
-    MqttConfig.Redact(settings);
-    SlackConfig.Redact(settings); // the Slack token too: "tokenSet" instead
-    OllamaConfig.Redact(settings); // and the Ollama API key: "apiKeySet" instead
-    ZaiConfig.Redact(settings); // and the Z.ai API key: "apiKeySet" instead
-    MiniMaxConfig.Redact(settings); // and the MiniMax subscription key: "apiKeySet" instead
-    KlipperConfig.Redact(settings); // and each Klipper printer's API key: "apiKeySet" instead
-    BambuConfig.Redact(settings); // and each Bambu printer's access code: "accessCodeSet" instead
-    OctoPrintConfig.Redact(settings); // and each OctoPrint printer's API key: "apiKeySet" instead
-    TrelloConfig.Redact(settings); // and the Trello key and token: "keySet" and "tokenSet" instead
-    GiteaConfig.Redact(settings); // and the Gitea access token: "tokenSet" instead
-    MailConfig.Redact(settings); // and each mail account's password: "passwordSet" instead
-    JellyfinConfig.Redact(settings); // and the Jellyfin API key: "apiKeySet" instead
-    GameManagerConfig.Redact(settings); // and the GameManager API key, image proxy key and salt: "…Set" instead
+    SettingsSecrets.RedactFor(settings, SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers));
     res.Headers["X-Config-Version"] = version.ToString(CultureInfo.InvariantCulture);
+    res.Headers["X-GitHub-Wanted"] = GitHubMonitor.WantedBy(config) ? "1" : "0";
     return Results.Text(settings.ToJsonString(ConfigStore.WriteOpts), "application/json; charset=utf-8");
 });
 
-app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, ShortcutIconUploads icons, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
+// What the settings file holds that the agent could not use: values of the wrong type it left out (ConfigLoad), and
+// whether an earlier file that could not be read, or only in part, is kept next to it (ConfigStore.UnreadableCopy).
+// Paths and line numbers only, never a value, and only to the settings page on this computer: not over Wi-Fi, not to
+// the phone or a browser panel.
+app.MapGet("/api/settings/file", (HttpRequest req, ConfigStore cfg) =>
+{
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) return Results.NotFound();
+    var why = cfg.WhyUnreadable;
+    return Results.Json(new
+    {
+        unreadable = why is { } w ? new { setting = w.Setting, line = w.Line } : null,
+        ignored = cfg.Ignored.Select(i => new { path = i.Path, line = i.Line, expected = i.Expected, entry = i.Entry }),
+        kept = File.Exists(cfg.UnreadableCopy) ? Path.GetFileName(cfg.UnreadableCopy) : null,
+    });
+});
+
+app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck deck, PhotoFrame photos, CameraFeeds cameras, BambuCamera bambuCameras, ShortcutIconUploads icons, OutputIcons outputIcons, PagePictures pagePictures, ILogger<Program> log, CancellationToken ct) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
     using var r = new StreamReader(req.Body);
     long? expected = long.TryParse(req.Headers["X-Config-Version"], out var v) ? v : null; // scripts may leave it out
     var body = await r.ReadToEndAsync();
-    AgentConfig? proposed = null;
-    try { proposed = JsonSerializer.Deserialize<AgentConfig>(body, ConfigStore.ReadOpts); }
-    catch (JsonException) { }
     var current = cfg.GetLive().Config;
+    var dshWasOn = current.Dsh.PhoneApprovals;
     // a bad port would otherwise turn into 8765 without a word, a taken one would stop the agent at its restart, and one
     // equal to the Wi-Fi port would leave Wi-Fi off. The agent's own listeners are not checked: the Wi-Fi port, which the
     // same save may move, is checked against the new local port below
@@ -608,64 +720,48 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     var nextLocalPort = endpoint.PortAfterRestart(body);
     if (LanPortCollidesWithLocal(body, nextLocalPort))
         return Results.BadRequest(new { error = $"Wi-Fi port cannot be the same as the local port ({nextLocalPort})" });
-    // /api/settings redacts the keys and tokens for callers that are not the same-origin desktop page.
-    // Keep the configured ones if that redacted (or older) client sends them back as missing/null.
-    if (SettingsSecrets.Keep(proposed, current, body))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // after the stored keys are back in: a webhook key equal to a Wi-Fi key that was left out counts too
-    if (LanKeysShared(body))
-        return Results.BadRequest(new { error = "The Wi-Fi key and the webhook key must be different: make a new key for one of them" });
-    // the page never has the MQTT password, the Slack token, the Ollama or Jellyfin key or the printers' keys and codes: a save without one keeps it
-    // (a printer's or Jellyfin's only for the address it was saved for), an empty one removes it
-    if (ConfigStore.KeepWriteOnly(proposed, current))
-        body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-    // a typed site that cannot be used must not be dropped on save: report it while the user can still fix it
-    if (WebsiteConfig.Invalid(proposed?.Websites) is { } siteError)
-        return Results.BadRequest(new { error = siteError });
-    if (JellyfinConfig.Invalid(proposed?.Jellyfin, current.Jellyfin) is { } jellyfinError)
-        return Results.BadRequest(new { error = jellyfinError });
-    if (GameManagerConfig.Invalid(proposed?.GameManager, current.GameManager) is { } gameManagerError)
-        return Results.BadRequest(new { error = gameManagerError });
-    if (proposed?.MediaArtworkOrigin is { } artOrigin && !string.IsNullOrWhiteSpace(artOrigin)
-        && ConfigStore.NormalizeMediaArtworkOrigin(artOrigin) is null)
-        return Results.BadRequest(new { error = "Enter an HTTP(S) artwork server origin with only a scheme, host and optional port." });
-    if (ComputerTimeConfig.Invalid(proposed?.ComputerTime) is { } timeError)
-        return Results.BadRequest(new { error = timeError });
-    if (proposed?.Steam is { } steam)
+    // the keys, tokens and trusted phones a save without them keeps, and the checks that read them: checked here against
+    // the settings read now, so a bad save is refused before anything waits on the commit lock, and done again under it
+    var first = SettingsSave.Prepare(body, current);
+    if (first.Error is { } prepareError) return Results.BadRequest(new { error = prepareError });
+    string? steamId = null;
+    if (first.Steam is { } lookup)
     {
-        steam.SteamId = string.IsNullOrWhiteSpace(steam.SteamId) ? null : steam.SteamId.Trim();
-        if (steam.SteamId is { } profile && (profile.Length != 17 || !profile.All(char.IsAsciiDigit)))
-        {
-            if (!steam.Enabled || !SteamMonitor.WidgetWanted(proposed))
-                return Results.BadRequest(new { error = "Add a Steam widget to an enabled page and enable Steam before saving a profile URL" });
-            if (string.IsNullOrWhiteSpace(steam.ApiKey))
-                return Results.BadRequest(new { error = "Enter your Steam Web API key before saving a profile URL" });
-            try
-            {
-                steam.SteamId = await SteamMonitor.ResolveAccountId(profile, steam.ApiKey, ct);
-                body = JsonSerializer.Serialize(proposed, ConfigStore.WriteOpts);
-            }
-            catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-            catch (Exception ex) { return Results.BadRequest(new { error = SteamMonitor.Redact(SteamMonitor.UserError(ex), steam.ApiKey) }); }
-        }
+        try { steamId = await SteamMonitor.ResolveAccountId(lookup.Profile, lookup.ApiKey, ct); }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception ex) { return Results.BadRequest(new { error = SteamMonitor.Redact(SteamMonitor.UserError(ex), lookup.ApiKey) }); }
     }
     string? err;
     long savedVersion;
+    AgentConfig? proposed;
     lock (IconCommit)
     {
         var pagesBefore = cfg.Get().Pages.Select(p => p.Id).ToList();
-        err = cfg.Save(body, expected, out savedVersion);
-        // a removed page's picture goes with it, even when a new page in the same save is given its freed id
+        // the stored keys are read again here: a save that ended while this one waited (another tab, a script, a phone
+        // blocked) keeps what it wrote, instead of getting the settings read above back
+        (err, savedVersion, proposed) = SettingsSave.Commit(cfg, body, expected, steamId,
+            // a script's save never replaces a file that could not be read
+            settingsPage: SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers));
         if (err is null)
+        {
+            outputIcons.Cleanup(cfg.Get());
+            // a removed page's picture goes with it, even when a new page in the same save is given its freed id
             pagePictures.SettingsSaved(pagesBefore,
                 (proposed?.Pages ?? []).Where(p => p is not null).Select(p => ConfigStore.ExplicitPageId(p.Id)).Where(id => id != ""),
                 () => cfg.Get().Pages.Select(p => p.Id));
+        }
     }
     if (err == ConfigStore.Conflict) return Results.Json(new { error = err }, statusCode: StatusCodes.Status409Conflict);
     if (err is not null) return Results.BadRequest(new { error = err });
+    if (!dshWasOn && cfg.Get().Dsh.PhoneApprovals)
+    {
+        DshBridgeDiscovery.Write(configDir, Port);
+        DshPlugin.RefreshExtractedBundle();
+    }
     deck.StopDisabledControls();
     photos.SettingsSaved();
     cameras.SettingsSaved();
+    bambuCameras.SettingsSaved();
     deck.ReconcileRadios(waitForGate: true);
     icons.Cleanup(() => cfg.Get().Shortcuts.Select(s => s.Id)); // drop uploads for shortcuts that got deleted
     ShortcutIcons.ClearHasIconCache();
@@ -673,8 +769,8 @@ app.MapPut("/api/settings", async (HttpRequest req, ConfigStore cfg, ControlDeck
     return Results.Ok(new { version = savedVersion.ToString(CultureInfo.InvariantCulture) });
 });
 
-// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the two below change
-// only a Discord widget's favourites and a Checklist widget's items.
+// Narrow write paths for the phone. This one changes only the text of a Note widget (NoteEdit); the three below change
+// only a Discord widget's favourites, an All apps widget's favourites and a Checklist widget's items.
 // The text travels in the query string: the Android proxy forwards no request body.
 app.MapPost("/api/widget/{pageId}/{widgetId}/note", (string pageId, string widgetId, string? text, string? version, ConfigStore cfg) =>
 {
@@ -709,6 +805,23 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/discord-favorite", (string pageId, 
     };
 });
 
+// The same for an All apps widget's favourites: only an app of the agent's own scan, only into that widget's
+// "Apps shown first" list (AppFavorites). Query string only.
+app.MapPost("/api/widget/{pageId}/{widgetId}/app-favorite", (string pageId, string widgetId, string? id, bool? on, string? version, ConfigStore cfg, AppCatalog apps) =>
+{
+    if (!long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var expected)) return Results.BadRequest(new { error = "version is missing" });
+    apps.List(); // a first scan happens before the lock, not under it
+    AppFavorites.Result r;
+    lock (IconCommit) r = AppFavorites.Apply(cfg, pageId, widgetId, id, on ?? true, apps.Find, expected);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, pinned = r.Pinned }),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
 // The last narrow write: one item of a Checklist widget added, renamed or removed (ChecklistEdit), only into that
 // widget's items. Query string only, like the note above; a rename or remove names the item by its index and its text.
 app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string widgetId, string? op, string? index, string? text, string? expect, string? version, ConfigStore cfg) =>
@@ -726,6 +839,25 @@ app.MapPost("/api/widget/{pageId}/{widgetId}/checklist", (string pageId, string 
     };
 });
 
+// A card resized on the phone (PlaceEdit, #1831): only that widget's w and h (its x and y must stay), checked against the
+// grid, the widget's minimum size and the other cards; refused while Settings › Display has the switch off. Query string
+// only, like the writes above. Over Wi-Fi it needs the paired key like every path under /api/widget, and a browser panel
+// never gets it (BrowserPanel.AllowedForBrowser).
+app.MapPost("/api/widget/{pageId}/{widgetId}/place", (string pageId, string widgetId, string? x, string? y, string? w, string? h, string? bx, string? by, string? bw, string? bh, string? version, ConfigStore cfg, PluginStore plugins) =>
+{
+    long? expected = long.TryParse(version, NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : null;
+    PlaceEdit.Result r;
+    lock (IconCommit) r = PlaceEdit.Apply(cfg, pageId, widgetId, x, y, w, h, expected, PlaceEdit.ParseBase(bx, by, bw, bh), plugins.MinSize);
+    return r.Status switch
+    {
+        200 => Results.Ok(new { version = r.Version, place = r.Place }),
+        403 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status403Forbidden),
+        404 => Results.NotFound(new { error = r.Error }),
+        409 => Results.Json(new { error = r.Error }, statusCode: StatusCodes.Status409Conflict),
+        _ => Results.BadRequest(new { error = r.Error }),
+    };
+});
+
 app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, PushStore push, AudioControl audio, ILogger<Program> log) =>
 {
     if (req.ContentType?.StartsWith("application/json") != true) return Results.StatusCode(415);
@@ -736,11 +868,12 @@ app.MapPost("/api/shortcuts/test", async (HttpRequest req, ConfigStore cfg, Push
     return err is null ? Results.Ok() : Results.BadRequest(new { error = err });
 });
 
-app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor, AdbAutoConnect wifiAdb) => Results.Json(new
+app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor, RtssMonitor rtss, AdbAutoConnect wifiAdb) => Results.Json(new
 {
     version = AppPaths.Version,
     os = AppPaths.Os,
-    sensors = new { lhm = monitor.LhmStatus },
+    sensors = new { lhm = monitor.LhmStatus, source = monitor.SensorSource, rapl = monitor.RaplStatus, raplRule = monitor.RaplRuleExists },
+    fps = new { source = RtssMonitor.ActiveSource(cfg.Get()), rtss = rtss.Info() },
     configPath = cfg.Path,
     logPath = AppPaths.LogPath,
     adb = AdbReverse.FindAdb(cfg.Get().AdbPath),
@@ -748,7 +881,11 @@ app.MapGet("/api/info", (AdbReverse adb, ConfigStore cfg, SystemMonitor monitor,
     connected = ApprovalStore.LinkVia(adb.Connected) is not null,
     via = ApprovalStore.LinkVia(adb.Connected),
     devices = adb.AllDevices,
+    // one entry per phone with its name (the name set on the phone, else its model), read in the background (#951)
+    deviceEntries = adb.DeviceEntries().Select(e => new { serial = e.Serial, serials = e.Serials, name = e.Name, model = e.Model, hw = e.Hw }),
     unauthorized = adb.Unauthorized,
+    // USB phones that wait for Trust on this computer, with the name and model they report (shown as plain text)
+    untrusted = adb.UntrustedEntries().Select(e => new { serial = e.Serial, name = e.Name, model = e.Model }),
     // the phones remembered for Wi-Fi ADB, each with how its automatic reconnect is doing
     wifiAdb = wifiAdb.Snapshot(),
     appMissing = adb.MissingApp,
@@ -804,20 +941,24 @@ app.MapPost("/api/phone-mic/setup", async (ConfigStore cfg, CancellationToken ct
 app.MapPost("/api/phone/open", async (AdbReverse adb) => { await adb.OpenPanelAsync(); return Results.Ok(); });
 
 // Widget types and page templates for the settings page's layout editor.
-// Plugins (#40, stage 1; docs/PLUGINS-DESIGN.md): managed from the settings page only. None of these is in
-// Lan.AllowedOverLan or the USB link's list, and the filter answers 404 on any other port as well. The bundle route is
-// local-only too until the panel uses it.
+// Plugins (#40, stage 1; docs/PLUGINS-DESIGN.md): /api/plugins/* is managed from the settings page only. None of it is in
+// Lan.AllowedOverLan or the USB link's list, and the filter answers 404 on any other port as well. GET /api/plugin (the
+// bundle of a plugin that is on and used) is the one route the phone's ports serve.
 PluginApi.Map(app, Port);
+// Trust and Ignore for a USB phone that waits (Settings › Phone connection): the local port only
+UsbTrustApi.Map(app, Port);
 // read the plugin folders at start, so a plugin changed while the agent was stopped is switched off now
 _ = app.Services.GetRequiredService<PluginStore>();
 
-app.MapGet("/api/catalog", () => Results.Text($"{{\"cols\":{Catalog.Cols},\"rows\":{Catalog.Rows},\"maxRows\":{Catalog.MaxRows},\"widgets\":{Catalog.WidgetsJson},\"templates\":{Catalog.TemplatesJson}}}",
+// the built-in widgets, then those of the plugins that are switched on (#40)
+app.MapGet("/api/catalog", (PluginStore plugins, ConfigStore config) => Results.Text(PluginCatalog.Json(plugins, config.Get()),
     "application/json; charset=utf-8"));
 
 // ---------------------------------------------------------------- webhook API: push data and events into the panel
 // POST /api/push/{key}       body: JSON or plain text (or ?value=); optional ?ttl=seconds. Shown by "push" widgets.
 // DELETE /api/push/{key}     removes a value; GET /api/push lists them.
-// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true,"page":"<page id>","seconds":5} or plain text
+// POST /api/notify           {"title","text","level":"info|ok|warn|error","vibrate":true,"sound":true|false|"<tone>","page":"<page id>","seconds":5} or plain text
+//                            spoken: {"speak":true|"<other words>","lang":"en-US","audio":"<voice clip id>"} (only with display.notifySpeak on), or {"stopSpeaking":true}
 // POST /api/goto/{page}      switches the phone to a page (id, or 1-based number)
 // POST /api/goto/next|prev   switches the phone to the next or previous page; the phone resolves it (#616)
 // POST /api/refresh          refreshes quotas/GitHub now and makes the phone reload its settings and data; ?reload=1 reloads the whole panel
@@ -839,7 +980,7 @@ app.MapPost("/api/notify", async (HttpRequest req, PushStore push) =>
     if (error is not null) return Results.BadRequest(new { error });
     var d = data!.Value;
     var payload = d.ValueKind == JsonValueKind.Object ? d : JsonSerializer.SerializeToElement(new { text = d.ToString() });
-    if (!payload.TryGetProperty("text", out _) && !payload.TryGetProperty("title", out _)) return Results.BadRequest(new { error = "give a text or a title" });
+    if (!IsNotification(payload)) return Results.BadRequest(new { error = "give a text or a title" });
     // Remove source property to prevent spoofing - source is set by the agent for computer notifications
     payload = PushStore.ScrubSource(payload);
     return Results.Json(push.Emit("notify", payload));
@@ -861,41 +1002,61 @@ app.MapPost("/api/goto/{page}", (string page, int? countdown, HttpRequest req, P
 app.MapPost("/api/goto/next", (PushStore push) => Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step = "next" }))));
 app.MapPost("/api/goto/prev", (PushStore push) => Results.Json(push.Emit("goto", JsonSerializer.SerializeToElement(new { step = "prev" }))));
 
-app.MapPost("/api/refresh", (bool? reload, PushStore push) =>
+// text, not a bool: a bool takes only "true" and answers ?reload=1, the form the guide and the settings page use, with 400
+app.MapPost("/api/refresh", (string? reload, PushStore push, QuotaMonitor quotas) =>
 {
+    quotas.RefreshRequested(); // whether something reads the quotas now, before the loop wakes
     Wake.Now();
-    return Results.Json(push.Emit(reload == true ? "reload" : "refresh"));
+    return Results.Json(push.Emit(reload is "1" or "true" ? "reload" : "refresh"));
 });
 
 // ---------------------------------------------------------------- phone panel API
-object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? device = null)
+// phoneMicCaptured: the asking phone is the one the phone mic records (PhoneMicCaptured), the only one told to hold its
+// Bluetooth headset's call link
+object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? device = null, bool phoneMicCaptured = false)
 {
     var upd = sp.GetRequiredService<UpdateService>();
     var push = sp.GetRequiredService<PushStore>();
+    // Take one snapshot per frame and keep each potentially blocking read guarded (#2139).
+    var cfgStore = sp.GetRequiredService<ConfigStore>();
+    var cfgNow = StateParts.Read("config", () => cfgStore.Get());
+    var deck = sp.GetRequiredService<ControlDeck>();
+    var mediaNow = StateParts.Read("media", () => deck.EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()));
+    var audioControl = sp.GetRequiredService<AudioControl>();
+    var audioNow = StateParts.Read("audio", () => audioControl.Snapshot());
+    var zoneNow = LocalZone.Now();
     return new
     {
-        update = upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null,
+        // the parts that call into Windows, a sound server or another lock go through StateParts: one that never returns is
+        // left out of later frames instead of stopping every stream (#2139)
+        update = StateParts.Read("update", () => upd.Status(includeAndroid) is { } u && (u.AppUpdate || u.AgentUpdate) ? new { latest = u.Latest, app = u.AppUpdate, agent = u.AgentUpdate, wifiApk = includeAndroid && upd.WifiApk } : null),
         ts = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
+        utcOffset = zoneNow.Minutes, // for the panel's times of day, when they follow this computer's time zone (#2272)
+        utcOffsetNext = zoneNow.Next, // and when the clocks change next, for an event after that
         host = Environment.MachineName,
-        os = AppPaths.Os, // the Trackpad's gesture vibration is only for the computers that act on a gesture (macOS)
-        cfgVersion = sp.GetRequiredService<ConfigStore>().CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
+        os = AppPaths.Os,
+        gestures = KeySender.GesturesWork, // the Trackpad vibrates for a gesture only where one does something (#2286)
+        touchpadScroll = KeySender.TouchpadScrollWorks, // two-finger scroll goes through a touchpad: the phone doesn't coast (#2313)
+        cfgVersion = cfgStore.CachedVersion.ToString(), // from the stat cache: no stat per frame (#1620)
         pushVersion = push.Version,
+        agentVersion = AppPaths.Version, // read-only: the overview shows it beside the app's own when the two differ (#2199)
         evSeq = push.Seq,
         events = ev is { } since ? push.Since(since).Where(e => e.Reaches(device)).ToList() : [],
         pc = sp.GetRequiredService<SystemMonitor>().Read(), // a panel reads it: GPU data is wanted (#1474)
+        rtss = StateParts.Read("rtss", () => cfgNow is not null && RtssMonitor.WidgetShown(cfgNow) ? sp.GetRequiredService<RtssMonitor>().Snapshot() : null),
         // the last reading only: a widget that shows the media asks for fresh ones through GET /api/media (#523)
-        media = sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek()),
-        audio = sp.GetRequiredService<AudioControl>().Snapshot(),
-        // the playing app's own volume for Now Playing (null: no mixer session of its own, the row shows `audio`)
-        mediaAudio = sp.GetRequiredService<ControlDeck>().MediaAppAudio(sp.GetRequiredService<ControlDeck>().EffectiveMedia(sp.GetRequiredService<MediaMonitor>().Peek())),
+        media = mediaNow,
+        audio = audioNow,
+        // the playing app's own volume for Now Playing (null: no mixer session of its own, the row shows 'audio')
+        mediaAudio = StateParts.Read("mediaAudio", () => deck.MediaAppAudio(mediaNow)),
         ping = sp.GetRequiredService<PingMonitor>().Snapshot(),
         rules = sp.GetRequiredService<RuleEngine>().Active(),
         rulesPaused = sp.GetRequiredService<RuleEngine>().PausedUntil(),
         privacy = sp.GetRequiredService<PrivacyMonitor>().Snapshot(),
         obs = sp.GetRequiredService<ObsMonitor>().Snapshot() is { Connected: true } o ? new { o.Streaming, o.Recording, o.RecordPaused } : null,
-        toggles = Shortcuts.States(sp.GetRequiredService<ConfigStore>().Get(), push, sp.GetRequiredService<AudioControl>()),
-        cycles = Shortcuts.CycleStates(sp.GetRequiredService<ConfigStore>().Get()),
-        phoneMic = sp.GetRequiredService<PhoneMic>().PhoneState(),
+        toggles = StateParts.Read("toggles", () => cfgNow is null ? null : Shortcuts.States(cfgNow, push, audioControl, () => audioNow)),
+        cycles = StateParts.Read("cycles", () => cfgNow is null ? null : Shortcuts.CycleStates(cfgNow)),
+        phoneMic = StateParts.Read("phoneMic", () => sp.GetRequiredService<PhoneMic>().PhoneState(phoneMicCaptured)),
         // Windows "follow the computer lock": while the session is locked, a panel with Standby on lets go of its screen hold
         sessionLocked = WindowsSessionState.Locked,
     };
@@ -903,6 +1064,10 @@ object State(IServiceProvider sp, long? ev, bool includeAndroid = true, string? 
 
 // Upcoming calendar events (Agenda widget); the feed URLs stay here.
 app.MapGet("/api/calendar", (CalendarMonitor cal) => Results.Json(cal.Snapshot()));
+// The calendars of this Mac, for Settings › Calendars: the click that lists them may let macOS ask for access. Local only (not on
+// the Wi-Fi allow-list): the phone never sees calendar names it was not given.
+app.MapPost("/api/calendars/mac", async (IServiceProvider services, CancellationToken ct) =>
+    Results.Json(services.GetService<IMacCalendars>() is { } mac ? await mac.ListAsync(ask: true, ct) : MacCalendarSource.NotHere));
 
 // Headlines for the Feeds widget; the feed and article addresses stay here, the phone opens an article by its id.
 app.MapGet("/api/feeds", (FeedMonitor feeds) =>
@@ -933,7 +1098,7 @@ app.MapGet("/api/photos/{id}/name", (string id, string? widget, HttpRequest req,
 // Camera widget: the latest picture of the camera a widget shows, as a JPEG. Pulling a camera starts with these requests
 // and stops a few seconds after the last one; without a fresh picture the answer is a state, never an older picture.
 // "fresh" is read as text, not bound as a bool: a value the bool binder can't parse ("1") would answer 400 instead
-app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, HttpRequest req, HttpResponse res, CameraFeeds cameras) =>
+app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, int? display, HttpRequest req, HttpResponse res, CameraFeeds cameras) =>
 {
     // the screen goes over Wi-Fi only when allowed (#1131): the port says the route, and on the adb tunnel the phone's own
     // key says whether it is on a cable or on Wireless debugging. An iPhone's USB link arrives on the Wi-Fi port
@@ -941,11 +1106,36 @@ app.MapGet("/api/camera", (string? widget, string? fresh, string? screen, HttpRe
     var port = req.HttpContext.Connection.LocalPort;
     var route = CameraFeeds.RouteOf(port, usb.Port, Port, port == usb.Port ? usb.SerialsOf(req.Headers.Authorization) : []);
     // "screen=1": the panel shows the Screen sign over this camera's pictures, so it may be sent the screen (and only then)
-    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route, screenSign: screen is "1");
+    var (status, jpeg, state) = cameras.Frame(req.Headers["X-PhoneBox-Device"].ToString(), widget, fresh is "true" or "1", route, screenSign: screen is "1",
+        display: Math.Max(display ?? 0, 0));
     res.Headers.CacheControl = "no-store";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     if (status == 204) return Results.NoContent(); // no newer picture than the one this widget has
     return jpeg is null ? Results.Json(new { state }, statusCode: status) : Results.Bytes(jpeg, "image/jpeg");
+});
+// The screen as live H.264 for the enlarged picture of a Camera widget that controls it, under the rules of /api/camera
+app.MapGet("/api/camera/video", async (string? widget, string? screen, int? display, int? quality, string? format, HttpRequest req, HttpResponse res,
+    ScreenVideo video, CancellationToken ct) =>
+{
+    var route = RouteOf(req);
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
+    // like the pictures: only a panel that shows the Screen sign is sent the screen
+    var (status, state) = screen is "1" ? video.Allowed(device, widget, route) : (409, "screen-changed");
+    if (status != 200) { res.StatusCode = status; await res.WriteAsJsonAsync(new { state }, ct); return; }
+    // asked again while it plays, like the live stream: a disconnected phone gets no further frame
+    var (port, https, method, path, origin, auth) = (req.HttpContext.Connection.LocalPort, req.IsHttps, req.Method, req.Path,
+        req.Headers.Origin.ToString(), req.Headers.Authorization.ToString());
+    bool StillAuthorized() => port == Port || gate.PhoneAllowed(port, https, method, path, origin, auth, device);
+    await video.Stream(res, device, widget, route, Math.Max(display ?? 0, 0), Math.Clamp(quality ?? 0, 0, ScreenVideo.Levels.Length - 1),
+        StillAuthorized, ct, flv: format is "flv");
+});
+// How many displays a Camera widget on this computer's screen can switch between, and their sizes
+app.MapGet("/api/camera/displays", (string? widget, HttpRequest req, ConfigStore cfg) =>
+{
+    var c = cfg.Get();
+    if (!CameraFeeds.Controls(c, PanelWidgets.Find(c, req.Headers["X-PhoneBox-Device"].ToString(), widget, CameraFeeds.WidgetType), RouteOf(req)))
+        return Results.NotFound();
+    return Results.Json(new { displays = DisplayLayout.All().Select(d => new { w = d.Width, h = d.Height }) });
 });
 // A browser tab shared as a camera: the /cast page on this computer sends its pictures here (a JPEG body), or an empty
 // body to ask whether a Camera widget wants that tab now. Local port only (not in Lan.AllowedOverLan): the pictures
@@ -973,6 +1163,18 @@ app.MapPost("/api/camera/tab", async (string? id, HttpRequest req, CameraFeeds c
 // The browser-tab cameras, for a browser extension the user listed in the camera settings (local port only, like the pictures)
 app.MapGet("/api/camera/tabs", (HttpRequest req, CameraFeeds cameras) =>
     req.HttpContext.Connection.LocalPort != Port ? Results.NotFound() : Results.Json(cameras.TabSources()));
+// Settings › General › Cameras › a camera's row: the ONVIF cameras on the network, and one camera's streams. Only for the
+// settings page on this computer (not in Lan.AllowedOverLan either). The login in the body is used for that request and
+// kept nowhere.
+app.MapPost("/api/onvif/search", async (HttpRequest req, CancellationToken ct) =>
+    SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)
+        ? Results.Json(new { cameras = await Onvif.DiscoverAsync(ct) }) : Results.NotFound());
+app.MapPost("/api/onvif/streams", async (OnvifRequest body, HttpRequest req, CancellationToken ct) =>
+{
+    if (!SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)) return Results.NotFound();
+    var (streams, error) = await Onvif.StreamsAsync(body, ct);
+    return Results.Json(new { streams, error });
+});
 app.MapPost("/api/feeds/open", (string? id, FeedMonitor feeds) =>
     feeds.Open(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 
@@ -989,6 +1191,9 @@ app.MapPost("/api/ha/toggle/{id}", async (string id, HomeAssistant ha) =>
     await ha.ToggleAsync(id) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
 // Settings › General › Ping & network: the connected adapters to pick from (local only, not on the Wi-Fi list)
 app.MapGet("/api/network/adapters", (ConfigStore cfg) => Results.Json(SystemMonitor.Adapters(cfg.Get().Ping.Adapters)));
+
+// Settings › widget › Sensor: every LibreHardwareMonitor sensor to pick from (local only, not on the Wi-Fi list)
+app.MapGet("/api/sensors", async (SystemMonitor pc, CancellationToken ct) => Results.Json(new { sensors = await pc.ListSensorsAsync(ct) }));
 
 // Settings › widget › Home Assistant entities: the picker's list (local only, not on the Wi-Fi allow-list)
 app.MapGet("/api/ha/entities", async (HomeAssistant ha) => Results.Json(await ha.ListEntitiesAsync()));
@@ -1014,6 +1219,18 @@ app.MapGet("/api/klipper", (KlipperMonitor klipper, ConfigStore cfg) =>
     var k = cfg.Get().Klipper; // one read: the switch and the printers come from the same save
     return Results.Json(new { enabled = k.Enabled, printers = klipper.Snapshot(k) });
 });
+// Lights widget: each light's id, name and how it is set (never its address), and one change to one light, which the agent
+// checks against the asking widget. The test, which asks the address typed in Settings, stays local.
+app.MapGet("/api/lights", (LightsMonitor lights, ConfigStore cfg) =>
+{
+    var l = cfg.Get().Lights; // one read: the switch and the lights come from the same save
+    return Results.Json(new { enabled = l.Enabled, lights = lights.Snapshot(l) });
+});
+app.MapPost("/api/lights/set/{id}", async (string id, string? widget, bool? on, int? brightness, int? temperature, HttpRequest req, LightsMonitor lights, CancellationToken ct) =>
+    await lights.Set(req.Headers["X-PhoneBox-Device"].ToString(), widget, id, on, brightness, temperature, ValueRateGate.Shared, ct) is { } refused
+        ? Results.Json(new { error = refused.Error, code = refused.Code }, statusCode: refused.Status)
+        : Results.Json(new { ok = true }));
+app.MapPost("/api/lights/test", async (ElgatoLight body, LightsMonitor lights, CancellationToken ct) => Results.Json(await lights.Test(body, ct)));
 // GitHub stars widget: each listed repository's star count and its changes, read from api.github.com only while a widget
 // on an enabled page lists it
 app.MapGet("/api/github-stars", (GitHubStars stars, ConfigStore cfg) =>
@@ -1047,6 +1264,20 @@ app.MapGet("/api/octoprint", (OctoPrintMonitor octo, ConfigStore cfg) =>
 });
 app.MapPost("/api/octoprint/test", async (OctoPrintPrinter body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await OctoPrintMonitor.TestTypedAsync(body, cfg.Get().OctoPrint, ct)));
+// NAS servers: each server's name and type, the connection's state and what it last read (a TrueNAS server's system,
+// pools and live figures; an Unraid server's array, pools, disks, notifications and containers), for the NAS widget (never
+// the address, the user, the key or a serial number). The test, which reads the server's certificate to pin it and then
+// sends the key, stays local.
+app.MapGet("/api/truenas", (TrueNasMonitor truenas, UnraidMonitor unraid, ConfigStore cfg) =>
+{
+    var n = cfg.Get().TrueNas; // one read: the switch and the servers come from the same save
+    return Results.Json(new { enabled = n.Enabled, servers = TrueNasMonitor.Snapshot(n, truenas, unraid), at = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() });
+});
+// The picture of an Unraid container in the answer above, by its id; any other id is not found, so the phone can't fetch anything else
+app.MapGet("/api/truenas/icon", async (string? id, UnraidMonitor unraid, HttpResponse res, CancellationToken ct) =>
+    UnraidIcons.Answer(await unraid.Icon(id, ct), res));
+app.MapPost("/api/truenas/test", async (TrueNasServer body, ConfigStore cfg, CancellationToken ct) =>
+    Results.Json(await TrueNasMonitor.TestTypedAsync(body, cfg.Get().TrueNas, ct)));
 // Website status: each site's id, name and last result, for the Website status widget (never the address, which can carry
 // a token). The test, which checks the address typed in Settings, stays local.
 app.MapGet("/api/websites", (WebsiteMonitor sites, ConfigStore cfg) =>
@@ -1054,6 +1285,19 @@ app.MapGet("/api/websites", (WebsiteMonitor sites, ConfigStore cfg) =>
     var w = cfg.Get().Websites; // one read: the switch and the sites come from the same save
     return Results.Json(new { enabled = w.Enabled, sites = sites.Snapshot(w) });
 });
+// The user code goes only to desktop Settings. Never forward the OAuth responses.
+app.MapPost("/api/todo-account/{action}", (string action, Guid? client, Guid? attempt, HttpRequest req, MicrosoftTodo todo, CancellationToken ct) =>
+{
+    req.HttpContext.Response.Headers.CacheControl = "no-store";
+    return SettingsSecrets.IsSettingsPage(req.HttpContext.Connection.LocalPort == Port, req.Headers)
+        ? todo.Account(action, client, attempt, ct) : Task.FromResult<IResult>(Results.NotFound());
+});
+app.MapGet("/api/todo", (string? widget, HttpRequest req, MicrosoftTodo todo, ConfigStore cfg, CancellationToken ct) =>
+{
+    req.HttpContext.Response.Headers.CacheControl = "no-store";
+    return todo.Panel(() => MicrosoftTodo.View(cfg.Get(), widget), ct);
+});
+
 // Task board: the cached Trello cards only (a phone request never calls Trello). The key and token stay on the computer.
 app.MapGet("/api/trello", (TrelloMonitor trello, ConfigStore cfg, HttpResponse res) =>
 {
@@ -1061,6 +1305,15 @@ app.MapGet("/api/trello", (TrelloMonitor trello, ConfigStore cfg, HttpResponse r
     var current = cfg.Get();
     return Results.Json(new { enabled = current.Trello.Enabled, canOpen = TrelloMonitor.OpenAllowed(current), snapshot = trello.Snapshot() });
 });
+// Task board with GitHub as its source: the last task lists read for the widget that asks (a phone request never asks GitHub)
+app.MapGet("/api/task-lists", (string? widget, HttpRequest req, GitHubTaskLists tasks, HttpResponse res) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return Results.Json(tasks.Board(req.Headers["X-PhoneBox-Device"].ToString(), widget));
+});
+// Ticks or unticks one of those tasks on GitHub (only with the asking widget's own option on), by the ids in the answer above
+app.MapPost("/api/task-lists/tick", async (string? widget, string? list, string? task, bool done, HttpRequest req, GitHubTaskLists tasks) =>
+    Results.Json(await tasks.SetDone(req.Headers["X-PhoneBox-Device"].ToString(), widget, list, task, done)));
 // Gitea: the cached pull requests only (a phone request never calls Gitea). The address and the token stay on the computer.
 app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res) =>
 {
@@ -1071,13 +1324,14 @@ app.MapGet("/api/gitea", (GiteaMonitor gitea, ConfigStore cfg, HttpResponse res)
 // Opens a card on this computer by its id, with the link the agent read for it (only with the asking widget's own option on).
 app.MapPost("/api/trello/open", (string? id, string? page, string? widget, TrelloMonitor trello) =>
     trello.Open(id, page, widget) is { } error ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
-// Mail: each account's name and unread counts, for the Mail widget (never the server, the user name or the password). The
+// Mail: each account's name and unread counts, for the Mail widget (never the server, the user name or the password); the
+// latest unread senders and subjects only for the widget the request names (its page and id) when its option is on. The
 // test, which signs in with the account typed in Settings (or its stored password), stays local.
-app.MapGet("/api/mail", (MailMonitor mail, ConfigStore cfg, HttpResponse res) =>
+app.MapGet("/api/mail", (string? page, string? widget, MailMonitor mail, ConfigStore cfg, HttpRequest req, HttpResponse res) =>
 {
     res.Headers.CacheControl = "no-store";
-    var m = cfg.Get().Mail; // one read: the switch and the accounts come from the same save
-    return Results.Json(new { enabled = m.Enabled, accounts = mail.Snapshot(m) });
+    var all = cfg.Get(); // one read: the switch, the accounts and the widget come from the same save
+    return Results.Json(new { enabled = all.Mail.Enabled, accounts = mail.Snapshot(all.Mail, MailLatest.ForWidget(all, req.Headers["X-PhoneBox-Device"].ToString(), page, widget)) });
 });
 app.MapPost("/api/mail/test", async (MailAccount body, ConfigStore cfg, CancellationToken ct) =>
     Results.Json(await MailMonitor.TestAsync(MailConfig.ForTest(body, cfg.Get().Mail), ct)));
@@ -1120,6 +1374,17 @@ foreach (var action in new[] { "play", "open" })
         games.Launch(action, req.Headers["X-PhoneBox-Device"].ToString(), widget, id) is { } refused
             ? Results.BadRequest(new { error = refused.Error, code = refused.Code })
             : Results.Ok(new { ok = true }));
+// Internet box widget: one view of the box (its FreeboxMonitor.Views) from the provider's reader, read only while an
+// enabled page shows it; never the token, a Wi-Fi key, a MAC address or a serial number, and the public addresses and
+// the names of nearby networks only with the widget's options. Connecting the box, its state and forgetting it are for Settings and stay local.
+app.MapGet("/api/isp", async (string? provider, string? show, string? history, string? period, FreeboxMonitor freebox, HttpResponse res, CancellationToken ct) =>
+{
+    res.Headers.CacheControl = "no-store";
+    return provider is null or FreeboxMonitor.Provider ? Results.Json(await freebox.Snapshot(show, history, period, ct)) : Results.NotFound();
+});
+app.MapGet("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pairing(ct)));
+app.MapPost("/api/isp/freebox/pair", async (FreeboxMonitor freebox, CancellationToken ct) => Results.Json(await freebox.Pair(ct)));
+app.MapDelete("/api/isp/freebox/pair", async (FreeboxMonitor freebox) => { await freebox.Disconnect(); return Results.Ok(); });
 // Computer time: the totals and top apps one widget shows. The whole list of recorded apps and Clear are for Settings and stay local.
 app.MapGet("/api/computer-time", (string? widget, HttpRequest req, ComputerTime time) =>
 {
@@ -1151,8 +1416,19 @@ app.MapPost("/api/dictate", async (string? widget, string? text, string? key, st
 {
     var device = req.Headers["X-PhoneBox-Device"].ToString();
     var (status, error) = key is null
-        ? await dictation.TypeAsync(device, widget, text, ct)
-        : await dictation.PressAsync(device, widget, key, mods, ct);
+        ? await dictation.TypeAsync(device, widget, text, ct, RouteOf(req))
+        : await dictation.PressAsync(device, widget, key, mods, ct, RouteOf(req));
+    return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
+});
+// A Camera widget that controls this computer's screen: the computer's clipboard text, or the phone's pasted here
+app.MapGet("/api/dictate/clipboard", (string? widget, HttpRequest req, Dictation dictation) =>
+{
+    var (status, text, error) = dictation.CopyFromComputer(req.Headers["X-PhoneBox-Device"].ToString(), widget, RouteOf(req));
+    return error is null ? Results.Json(new { text }) : Results.Json(new { error }, statusCode: status);
+});
+app.MapPost("/api/dictate/clipboard", async (string? widget, ClipboardPaste body, HttpRequest req, Dictation dictation, CancellationToken ct) =>
+{
+    var (status, error) = await dictation.PasteAsync(req.Headers["X-PhoneBox-Device"].ToString(), widget, body.Text, ct, RouteOf(req));
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
 
@@ -1180,6 +1456,13 @@ app.MapGet("/api/console", (string? widget, HttpRequest req, AppConsole console)
 app.MapPost("/api/console/{profile}/{slot}", async (string profile, string slot, string? widget, int? times, HttpRequest req, AppConsole console, CancellationToken ct) =>
 {
     var (status, error) = await console.Act(req.Headers["X-PhoneBox-Device"].ToString(), widget, profile, slot, times ?? 1, ct);
+    return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
+});
+
+// Numpad (widget, #909): one of the 17 fixed keypad key ids, pressed once, for a widget that allows it.
+app.MapPost("/api/numpad/{key}", async (string key, string? widget, HttpRequest req, Numpad numpad, CancellationToken ct) =>
+{
+    var (status, error) = await numpad.Press(req.Headers["X-PhoneBox-Device"].ToString(), widget, key, ct);
     return error is null ? Results.Ok(new { ok = true }) : Results.Json(new { error }, statusCode: status);
 });
 
@@ -1330,9 +1613,12 @@ app.MapPost("/api/steam/launch", (string? id, string? widget, HttpRequest req, S
 app.MapGet("/api/lyrics", async (string? widget, HttpRequest req, MediaMonitor media, ControlDeck deck, LyricsService lyrics, CancellationToken ct) =>
 {
     var shown = deck.EffectiveMedia(media.Snapshot());
-    if (shown?.App == "Internet Radio") shown = null;
+    if (shown?.App == "Internet Radio" || shown is { NotMusic: true }) shown = null;
     return Results.Json(await lyrics.ForAsync(shown, req.Headers["X-PhoneBox-Device"].ToString(), widget, ct));
 });
+// settings page only (not in Lan.AllowedOverLan): how many .lrc files the typed folder has; null when it can't be used
+app.MapPost("/api/lyrics/files", async (LyricsConfig folder, LyricsService lyrics, CancellationToken ct) =>
+    Results.Json(new { files = await lyrics.CountFiles(folder.Folder, ct) }));
 
 // Battery levels of wireless devices (headphones, mice, keyboards…), for the Device batteries widget.
 app.MapGet("/api/batteries", (BatteryMonitor b) => Results.Json(new { devices = b.Snapshot() }));
@@ -1386,7 +1672,7 @@ app.MapPost("/api/phone/battery", (HttpRequest request, int level, bool plugged,
     PhoneRegistry.SetViewport(request.Headers["X-PhoneBox-Device"].ToString(), viewWidth, viewHeight);
     return Results.Ok();
 });
-app.MapGet("/api/charge", (ChargeGuard guard) => Results.Json(guard.Status()));
+app.MapGet("/api/charge", async (ChargeGuard guard, AdbReverse adb, CancellationToken ct) => Results.Json(guard.Status(await adb.AndroidLimitsChargeAsync(ct))));
 app.MapPost("/api/charge/test", async (string action, ChargeGuard guard, ConfigStore cfg) =>
 {
     if (action is not ("on" or "off")) return Results.BadRequest(new { error = "unknown action" });
@@ -1400,15 +1686,34 @@ app.MapPost("/api/rules/pause", (int? minutes, RuleEngine rules) =>
     return Results.Ok(new { pausedUntil = rules.PausedUntil() });
 });
 
+// Whether a request came from the phone the phone mic records: by the USB key it carries, which names its adb serials.
+// Anything else (another port, no key, an unknown key) is not that phone. Without the Bluetooth option the answer
+// changes nothing in the state, so it is not worked out: the stream keeps one shared frame per platform group (#1620).
+bool PhoneMicCaptured(IServiceProvider sp, int localPort, string? authorization) =>
+    localPort == usb.Port && sp.GetRequiredService<ConfigStore>().Get().PhoneMic.Bluetooth
+    && sp.GetRequiredService<PhoneMic>().IsCaptured(usb.SerialsOf(authorization));
+
+app.MapPost("/api/games/rtss/measure", (ConfigStore cfg, RtssMonitor rtss) =>
+    RtssMonitor.WidgetShown(cfg.Get()) ? Results.Json(rtss.Measure()) : Results.NotFound());
+app.MapPost("/api/games/rtss/pause", (ConfigStore cfg, RtssMonitor rtss) =>
+    RtssMonitor.WidgetShown(cfg.Get()) ? Results.Json(rtss.Pause()) : Results.NotFound());
+app.MapPost("/api/games/rtss/new", (ConfigStore cfg, RtssMonitor rtss) =>
+    RtssMonitor.WidgetShown(cfg.Get()) ? Results.Json(rtss.New()) : Results.NotFound());
+
 app.MapGet("/api/state", (long? ev, HttpContext ctx) =>
-    Results.Json(State(ctx.RequestServices, ev, !RequestGate.IsIosApp(ctx.Request.Headers), ctx.Request.Headers["X-PhoneBox-Device"].ToString())));
+    Results.Json(State(ctx.RequestServices, ev, !RequestGate.IsIosApp(ctx.Request.Headers), ctx.Request.Headers["X-PhoneBox-Device"].ToString(),
+        PhoneMicCaptured(ctx.RequestServices, ctx.Connection.LocalPort, ctx.Request.Headers.Authorization.ToString()))));
 
 // Live stream (server-sent events) for the phone: "state" every second, "event" as soon as one happens, "work" when it
 // changes. The Android shell keeps one connection open instead of polling; the panel falls back to polling without it.
 // Open streams wake on the same second, so build one state frame per platform group on each tick.
 // Everything State() reads is a singleton, so the root provider will do.
-var stateFrames = new StateFrameCache(() => State(app.Services, null), new JsonSerializerOptions(JsonSerializerDefaults.Web));
-var iosStateFrames = new StateFrameCache(() => State(app.Services, null, includeAndroid: false), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+// one serializer options for every stream: a fresh one rebuilds its per-type metadata cache on the first send of every connection
+var streamJson = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+var stateFrames = new StateFrameCache(() => State(app.Services, null), streamJson);
+var iosStateFrames = new StateFrameCache(() => State(app.Services, null, includeAndroid: false), streamJson);
+// the same for the one phone whose mic is recorded: its frames tell it to hold its Bluetooth headset's call link
+var phoneMicStateFrames = new StateFrameCache(() => State(app.Services, null, phoneMicCaptured: true), streamJson);
 app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor sessions, GitHubMonitor gh, SpectrumAnalyzer spectrum,
     IHostApplicationLifetime life, ILogger<Program> log) =>
 {
@@ -1423,14 +1728,15 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     var streamBrowser = BrowserPanel.Request.From(ctx.Request);
     bool StillAuthorized() => streamPort == Port || gate.PhoneAllowed(streamPort, streamHttps, streamMethod, streamPath, streamOrigin, streamAuth, streamDeviceId)
         || gate.BrowserAllowed(streamPort, streamHttps, streamBrowser);
-    var isPhone = ctx.Request.Headers.ContainsKey("X-PhoneBox-App");
+    // the phone app on a phone port with its key: the app's header alone could come from anything on this computer
+    var isPhone = RequestGate.FromPhone(ctx) && ctx.Request.Headers.ContainsKey("X-PhoneBox-App");
     var device = ctx.Request.Headers["X-PhoneBox-Device"].ToString();
-    var frames = RequestGate.IsIosApp(ctx.Request.Headers) ? iosStateFrames : stateFrames;
+    var isIos = RequestGate.IsIosApp(ctx.Request.Headers);
     var via = ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == Port ? "local" : "Wi-Fi";
     log.LogInformation("live stream opened ({Who}, {Via})", isPhone ? "phone" : "other client", via);
     ctx.Response.ContentType = "text/event-stream";
     ctx.Response.Headers["X-Accel-Buffering"] = "no";
-    var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
+    var opts = streamJson; // shared: per-type metadata is built once for the process, not per connection
     async Task Send(string name, object data)
     {
         await ctx.Response.WriteAsync($"event: {name}\ndata: {JsonSerializer.Serialize(data, opts)}\n\n", ct);
@@ -1469,6 +1775,9 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
             {
                 Volatile.Write(ref poked, 0); // before the frame is built: a change during the build is answered by the next pass
                 if (isPhone) Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, now);
+                // chosen on every frame: the recorded phone changes when another one is chosen or plugged in
+                var frames = isIos ? iosStateFrames
+                    : PhoneMicCaptured(app.Services, streamPort, streamAuth) ? phoneMicStateFrames : stateFrames;
                 var (frame, content) = frames.GetFrame(push.Seq, StateSignal.Version);
                 // a frame that only repeats the last one is left out, with a keepalive at least every other second (#1620)
                 if (sent.ShouldSend(content, now))
@@ -1518,34 +1827,66 @@ app.MapGet("/api/stream", async (HttpContext ctx, PushStore push, SessionMonitor
     }
 });
 
-// Claude Code PermissionRequest hook (local only): waits for Allow / Deny from the phone, prints nothing otherwise.
+// Claude Code's hooks come from this computer (the local port) or, with Settings › Claude Code on other machines on, from
+// another machine over the Wi-Fi port with that machine's own key (Lan.RemoteHookMachine). RequestGate left the machine
+// whose key matched; its name is what the card shows.
+static ClaudeRemoteMachine? RemoteMachine(HttpContext ctx) => ctx.Items[ClaudeHook.RemoteMachineItem] as ClaudeRemoteMachine;
+// a remote machine's answer goes back only while it may still have one (see ClaudeHook.StillAllowed)
+static IResult HookOutput(object? output, HttpContext ctx, ConfigStore cfg) =>
+    output is null || (RemoteMachine(ctx) is { } m && !ClaudeHook.StillAllowed(m, cfg.Get().Claude)) ? Results.Text("") : Results.Json(output);
+
+// Claude Code PermissionRequest hook: waits for Allow / Deny from the phone, prints nothing otherwise.
 app.MapPost(ClaudeHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {
     JsonElement input;
     try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
     catch (JsonException) { return Results.Text(""); }
-    var output = await ClaudeHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
-    return output is null ? Results.Text("") : Results.Json(output);
+    var output = await ClaudeHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted, RemoteMachine(req.HttpContext));
+    return HookOutput(output, req.HttpContext, cfg);
 });
-// Claude Code Stop hook (local only): with Reply from the phone on, waits for a typed reply, prints nothing otherwise.
+// Claude Code Stop hook: with Reply from the phone on, waits for a typed reply, prints nothing otherwise.
 app.MapPost(ClaudeHook.StopEndpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
 {
     JsonElement input;
     try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
     catch (JsonException) { return Results.Text(""); }
-    var output = await ClaudeHook.HandleStopAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
-    return output is null ? Results.Text("") : Results.Json(output);
+    var output = await ClaudeHook.HandleStopAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted, RemoteMachine(req.HttpContext));
+    return HookOutput(output, req.HttpContext, cfg);
 });
-// Claude Code went on without the phone (answered in its own window): withdraw that card (local only)
+// Claude Code went on without the phone (answered in its own window): withdraw that card. A remote machine withdraws
+// only its own cards.
 app.MapPost(ClaudeHook.ContinuedEndpoint, async (HttpRequest req, ApprovalStore approvals) =>
 {
     try
     {
         using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted);
-        ClaudeHook.Continued(doc.RootElement, approvals);
+        ClaudeHook.Continued(doc.RootElement, approvals, RemoteMachine(req.HttpContext));
     }
     catch (JsonException) { }
     return Results.Text("");
+});
+// Settings › Claude Code on other machines (local only): what to put on another machine. The hooks hold no key; the
+// page shows each machine's key from the settings it already has.
+app.MapGet("/api/claude/remote", (ConfigStore cfg) =>
+{
+    var c = cfg.Get();
+    if (lanCert is null) return Results.Json(new { enabled = c.Claude.RemoteHooks, lan = false });
+    var pin = ClaudeHook.PublicKeyPin(lanCert);
+    // the configured extra addresses too (a NAT address the other machine reaches), as /api/lan offers them; they are
+    // private IPv4 only (Lan.NormalizeExtraHosts), so nothing else reaches the shell command in the hooks
+    var hosts = Lan.Addresses(c.Lan.ExtraHosts).Distinct().ToList();
+    return Results.Json(new
+    {
+        enabled = c.Claude.RemoteHooks,
+        lan = true,
+        port = lanCfg.Port,
+        hosts,
+        pin,
+        keyFile = ClaudeHook.RemoteKeyFile,
+        // one per address of this computer: the page offers the one the other machine can reach
+        snippets = hosts.ToDictionary(h => h, h => ClaudeHook.RemoteHooksSnippet(h, lanCfg.Port, pin, c.Claude.TimeoutSec)
+            .ToJsonString(new JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping })),
+    });
 });
 app.MapAiActivity(Port); // Claude Code's tool calls, for the Pet widget (its own hook, off until installed)
 app.MapPetSprites(configDir); // the Pet widget's characters from PNG frames
@@ -1559,10 +1900,108 @@ app.MapGet("/api/claude/hook", (ConfigStore cfg) =>
 app.MapPost("/api/claude/hook", (ConfigStore cfg) => ClaudeHook.ConfigureAll(true, Port, cfg.Get().Claude) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/claude/hook", (ConfigStore cfg) => ClaudeHook.ConfigureAll(false, Port, cfg.Get().Claude) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
-// The recent messages and steps of one running Claude Code session, for the phone's session details. Off until the user
-// turns on Settings › Claude Code › "Show the conversation on the phone"; only a session the monitor currently sees.
-app.MapGet("/api/work/conversation", (string id, ConfigStore cfg, SessionMonitor sessions) =>
+// One WorkBuddy task's own usage, for the task-details panel: which models answered it and what it
+// cost today / this month / all time. Off until Settings › General › WorkBuddy › "Show WorkBuddy
+// sessions" is on; while off the transcript tree is never touched. A missing transcript answers
+// found:false; an unreadable one available:false; a bad id 400 — never a 500.
+app.MapGet("/api/work/usage", (string? id, ConfigStore cfg) =>
 {
+    var (sid, edition) = Program.SplitUsageId(id);
+    if (sid is null || !WorkBuddyIds.Usable(sid))
+        return Results.BadRequest(new { error = "invalid session id" });
+    var settings = cfg.Get().WorkBuddy;
+    // same two switches that gate the frame's whole-home usage: turning "show usage" off must
+    // hide this task's usage too, not just the aggregate card.
+    var result = WorkBuddyTaskUsage.Read(sid, settings.Sessions && settings.ShowUsage, edition: edition);
+    if (!result.Enabled) return Results.Json(new { enabled = false, available = false, found = false, usage = (object?)null });
+    if (!result.Found || result.Usage is null)
+        return Results.Json(new { enabled = true, available = result.Available, found = false, usage = (object?)null });
+    var u = result.Usage;
+    return Results.Json(new
+    {
+        enabled = true,
+        available = true,
+        found = true,
+        usage = new
+        {
+            today = new { calls = u.Today.Calls, tokens = u.Today.Tokens, credit = u.Today.Credit },
+            month = new { calls = u.Month.Calls, tokens = u.Month.Tokens, credit = u.Month.Credit },
+            allTime = new { calls = u.AllTime.Calls, tokens = u.AllTime.Tokens, credit = u.AllTime.Credit },
+            models = u.Models.Select(m => new { name = m.Name, calls = m.Calls, tokens = m.Tokens, credit = m.Credit }),
+        },
+    });
+});
+
+// Recent WorkBuddy chats for the phone's history fold-out, read read-only from each edition's
+// own workbuddy.db. Off until Settings › General › WorkBuddy › "Show WorkBuddy sessions" is
+// on; while off the stores are never opened. A missing/old store degrades to available:false
+// and a bad parameter to 400 — never a 500.
+app.MapGet("/api/work/history", (string? window, long? beforeMs, string? beforeId, ConfigStore cfg) =>
+{
+    // Capture the cache generation before reading the Sessions setting, so a concurrent Forget()
+    // between the setting read and WorkBuddyHistory.Read invalidates the in-flight result.
+    var generation = WorkBuddyHistory.Generation;
+    var settings = cfg.Get().WorkBuddy;
+    // Each edition's own store answers its chats: the CN store is read first (the edition a
+    // single-edition user has, whose shape this endpoint kept), the Global store beside it
+    // when it answers too. An unavailable store contributes no items rather than an error —
+    // a machine with only one edition installed sees exactly the old response.
+    var cn = WorkBuddyHistory.Read(
+        window ?? "d30", beforeMs, beforeId,
+        settings.Sessions, settings.ShareSessionTitles,
+        capturedGeneration: generation);
+    var gl = WorkBuddyHistory.Read(
+        window ?? "d30", beforeMs, beforeId,
+        settings.Sessions, settings.ShareSessionTitles,
+        capturedGeneration: generation, edition: WorkBuddyEdition.Global);
+    if (cn.BadParameter || gl.BadParameter)
+        return Results.BadRequest(new { error = "invalid history parameters" });
+    var items = cn.Items.Concat(gl.Items)
+        .OrderByDescending(r => r.Since).ThenByDescending(r => r.Id)
+        .ToList();
+    var total = cn.Total + gl.Total;
+    var (items2, next) = Program.MergeHistoryPages(items, cn, gl);
+    return Results.Json(new
+    {
+        enabled = cn.Enabled,
+        available = cn.Available || gl.Available,
+        now = cn.Now,
+        total,
+        items = items2.Select(r => new { id = r.Id, status = r.Status, since = r.Since, title = r.Title }),
+        next,
+    });
+});
+
+// The two helpers below live on Program so the history-merge tests can call
+// them exactly the way the endpoint does.
+
+// A tap on a session's message brings its window to the front (Settings › Display, off by default); the phone names the
+// session, and the computer finds the window (#1164)
+app.MapPost("/api/work/show", (string? id, ConfigStore cfg, SessionMonitor sessions, CancellationToken cancel) =>
+    SessionWindow.Show(cfg.Get(), sessions.Snapshot(), id, cancel: cancel) is { } error
+        ? Results.BadRequest(new { error }) : Results.Ok(new { ok = true }));
+
+// The recent messages and steps of one running session, for the phone's session details. Off until the matching
+// "Show the conversation on the phone" setting is on; only a session the monitor currently sees.
+app.MapGet("/api/work/conversation", async (HttpContext ctx, string id, ConfigStore cfg, SessionMonitor sessions, CancellationToken ct) =>
+{
+    // DSH keeps the chat in the session log the monitor already found, so it needs no home lookup.
+    if (id.StartsWith("dsh:", StringComparison.Ordinal))
+        return Results.Json(DshTranscript.ForEndpoint(cfg, sessions, id));
+    // a Kiro session: its own log and its own switch (Settings › Kiro › "Show the conversation on the phone")
+    if (id.StartsWith("kiro:", StringComparison.Ordinal))
+        return Results.Json(KiroTranscript.ForPhone(cfg.Get().Kiro.ShareConversation, sessions.Snapshot(), id, sessions.KiroSessionDir));
+    // an OpenCode session: read from OpenCode's local service on this computer (same loopback API as sessions/approvals)
+    if (id.StartsWith("opencode:", StringComparison.Ordinal))
+    {
+        var request = BrowserPanel.Request.From(ctx.Request);
+        var browserRequest = ctx.Connection.LocalPort == activeLanPort && !request.HasAuthorization && !string.IsNullOrEmpty(request.Cookie);
+        var result = await OpenCodeConversation.ForPhoneAsync(() => cfg.Get().OpenCode, sessions.OpenCodeSource, id, ct,
+            recipientStillAuthorized: browserRequest
+                ? () => gate.BrowserAllowed(ctx.Connection.LocalPort, ctx.Request.IsHttps, request)
+                : null);
+        return result is null ? Results.NotFound() : Results.Json(result);
+    }
     // a session inside WSL keeps its chat file in the distro's home; a distro that stopped is not read (that would start it)
     var home = sessions.ConversationHome(id, out var usable);
     var (rows, claudeDir) = sessions.ConversationSource(id);
@@ -1581,8 +2020,71 @@ app.MapPost(CodexHook.Endpoint, async (HttpRequest req, ConfigStore cfg, Approva
     return output is null ? Results.Text("") : Results.Json(output);
 });
 app.MapGet("/api/codex/hook", () => Results.Json(new { installed = CodexHook.Installed(), path = CodexHook.HooksPath }));
+#if WINDOWS
+// Only the desktop client creates a question. The phone answers via the existing card API.
+var phoneQuestions = new PhoneQuestions(TimeProvider.System);
+app.MapPost(PhoneQuestions.Endpoint, (HttpRequest req, ConfigStore cfg, ApprovalStore approvals) =>
+    phoneQuestions.HandleAsync(req, Port, cfg, approvals));
+app.MapPost(PhoneQuestions.Endpoint + "/copy", (HttpRequest req, ConfigStore cfg) =>
+    PhoneQuestions.CopyAddress(req, Port, cfg, PhoneBox.Agent.Clipboard.SetText));
+// Even checking registration starts the CLI. Require a same-origin Settings POST for that, too.
+var codexRegistration = new CodexMcpRegistration(CodexQuota.Find);
+app.MapPost(CodexMcpRegistration.Route + "/status", (HttpRequest req, ConfigStore cfg) =>
+    codexRegistration.HandleAsync(req, Port, cfg, checkOnly: true));
+app.MapMethods(CodexMcpRegistration.Route, ["POST", "DELETE"], (HttpRequest req, ConfigStore cfg) =>
+    codexRegistration.HandleAsync(req, Port, cfg, checkOnly: false));
+#endif
 app.MapPost("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/codex/hook", (ConfigStore cfg) => CodexHook.Configure(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+
+// DSH (DeepSeek Harness) approval bridge: a DSH plugin posts PermissionRequest JSON here and waits for the phone's
+// Allow / Deny. No hook file is installed — the plugin owns the address. An empty response leaves DSH's own
+// approval answerers in place; DSH's ctx.approval seam fails closed when nobody answers.
+app.MapPost(DshHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    if (!cfg.Get().Dsh.PhoneApprovals) { approvals.Skipped("DSH", "Ask on the phone is off"); return Results.Text(""); }
+    // the same 64 KB ceiling the other hook endpoints use: a request is a tool call, not a file
+    if (await CopilotApprovals.ReadBody(req) is not { } input) return Results.Text("");
+    var output = await DshHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+// The Settings page installs or removes the DSH phone-bridge bundle in a profile through the DSH CLI (pnpm add/remove
+// plus bundle selection). Only the settings page may change a profile; the GET lists the profiles it can choose from.
+app.MapGet("/api/dsh/plugin", async (ConfigStore cfg, CancellationToken ct) =>
+{
+    var plugins = await DshPlugin.SnapshotAsync(cfg.Get().Dsh.Home, ct, probeVersions: true);
+    return Results.Json(new
+    {
+        home = plugins.Home,
+        bundlePath = DshPlugin.BundleDir,
+        bundleReady = Directory.Exists(DshPlugin.BundleDir),
+        targets = plugins.Targets.Select(t => new { profile = t.Profile, kind = t.Kind, cli = t.Cli,
+            installed = t.Installed, home = t.Home, version = t.Version }),
+    });
+});
+app.MapPost("/api/dsh/plugin", async (HttpRequest req, string? profile, string? home, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (!PhoneQuestions.FromSettings(req, Port)) return Results.NotFound();
+    DshBridgeDiscovery.Write(configDir, Port);
+    var state = await DshPlugin.ChangeAsync(cfg.Get().Dsh.Home, profile ?? "", install: true, ct, app.Logger, home);
+    return state switch
+    {
+        "installed" => Results.Json(new { state }),
+        "not-found" => Results.NotFound(new { state }),
+        _ => Results.Json(new { state }, statusCode: StatusCodes.Status500InternalServerError),
+    };
+});
+app.MapDelete("/api/dsh/plugin", async (HttpRequest req, string? profile, string? home, ConfigStore cfg, CancellationToken ct) =>
+{
+    if (!PhoneQuestions.FromSettings(req, Port)) return Results.NotFound();
+    var state = await DshPlugin.ChangeAsync(cfg.Get().Dsh.Home, profile ?? "", install: false, ct, app.Logger, home);
+    return state switch
+    {
+        "absent" => Results.Json(new { state }),
+        "not-found" => Results.NotFound(new { state }),
+        _ => Results.Json(new { state }, statusCode: StatusCodes.Status500InternalServerError),
+    };
+});
 
 // Cursor beforeShellExecution / beforeMCPExecution hooks (local only): the same phone decision in Cursor's own shape.
 app.MapPost(CursorHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
@@ -1598,6 +2100,19 @@ app.MapPost(CursorHook.Endpoint, async (HttpRequest req, ConfigStore cfg, Approv
 app.MapGet("/api/cursor/hook", (ConfigStore cfg) => Results.Json(CursorHook.Status(cfg.Get().Cursor.WatchWsl)));
 app.MapPost("/api/cursor/hook", (ConfigStore cfg) => CursorHook.ConfigureAll(true, Port, cfg.Get().Claude.TimeoutSec, cfg.Get().Cursor.WatchWsl) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/cursor/hook", (ConfigStore cfg) => CursorHook.ConfigureAll(false, Port, cfg.Get().Claude.TimeoutSec, cfg.Get().Cursor.WatchWsl) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+
+// Antigravity PreToolUse hook (local only): the same phone decision in Antigravity's own shape.
+app.MapPost(AntigravityHook.Endpoint, async (HttpRequest req, ConfigStore cfg, ApprovalStore approvals, SessionMonitor sessions) =>
+{
+    JsonElement input;
+    try { using var doc = await JsonDocument.ParseAsync(req.Body, cancellationToken: req.HttpContext.RequestAborted); input = doc.RootElement.Clone(); }
+    catch (JsonException) { return Results.Text(""); }
+    var output = await AntigravityHook.HandleAsync(input, cfg, approvals, sessions, req.HttpContext.RequestAborted);
+    return output is null ? Results.Text("") : Results.Json(output);
+});
+app.MapGet("/api/antigravity/hook", () => Results.Json(AntigravityHook.Status()));
+app.MapPost("/api/antigravity/hook", (ConfigStore cfg) => AntigravityHook.Configure(true, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
+app.MapDelete("/api/antigravity/hook", (ConfigStore cfg) => AntigravityHook.Configure(false, Port, cfg.Get().Claude.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 
 // WorkBuddy answers the same Claude-protocol PermissionRequest hook; its settings file is ~/.workbuddy/settings.json
 // and the endpoint is its own one, so WorkBuddy's prompts follow WorkBuddy's switches, not Claude's.
@@ -1624,7 +2139,13 @@ app.MapPost(WorkBuddyHook.ElicitationEndpoint, async (HttpRequest req, ConfigSto
 // The phone-safe facts (installed flag, approval switch) reach the phone inside the "work"
 // feed instead: this read would need the settings path in it (the local page names the file),
 // and that path carries the user's home folder — it never goes out, so the endpoint stays local.
-app.MapGet("/api/workbuddy/hook", () => Results.Json(new { installed = WorkBuddyHook.Installed(), path = WorkBuddyHook.SettingsPath }));
+app.MapGet("/api/workbuddy/hook", () => Results.Json(new
+{
+    installed = WorkBuddyHook.Installed(),
+    path = WorkBuddyHook.SettingsPath,
+    // both editions' files, like Claude's paths: the page names where Install would write
+    paths = WorkBuddyHook.SettingsPaths.Select(p => new { label = p == WorkBuddyHook.SettingsPath ? null : "Global", path = p, exists = File.Exists(p), installed = ClaudeHook.Installed(p, WorkBuddyHook.Endpoint) }),
+}));
 app.MapPost("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(true, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 app.MapDelete("/api/workbuddy/hook", (ConfigStore cfg) => WorkBuddyHook.Configure(false, Port, cfg.Get().WorkBuddy.TimeoutSec) is { } err ? Results.BadRequest(new { error = err }) : Results.Ok());
 // What WorkBuddy's Allow always remembered, for the settings page's list, and Forget / Forget all. Settings page only:
@@ -1678,8 +2199,12 @@ app.MapDelete("/api/pi/hook", (ConfigStore cfg) => PiHook.ConfigureAll(false, Po
 // whose clock drifts neither locks a card early nor rings one back after it is gone.
 app.MapGet("/api/approvals", (ApprovalStore a) =>
     Results.Json(new { items = a.Snapshot(), now = a.AgentNow() }));
-app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, ApprovalStore a) =>
-    a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
+ApprovalApi.Map(app, gate); // decided from the phone's ports only
+// A DSH approval is offered on both the computer and the phone. When one side answers first, the bridge withdraws
+// the other side's card by id so it does not linger. Only DSH cards can be withdrawn this way.
+// Withdrawal stays available after the phone switch is turned off so a pending card can still be cleaned up.
+app.MapDelete("/api/hooks/dsh/approval/{id}", (string id, ApprovalStore a) =>
+    a.WithdrawById(id, "DSH") ? Results.Ok() : Results.NotFound());
 
 // Spectrum bars widget: each call keeps audio capture running for a few seconds and returns the latest bands
 // (the live stream also sends them as "spectrum" events; panels without the stream poll this instead).
@@ -1691,22 +2216,23 @@ app.MapGet("/api/spectrum", (SpectrumAnalyzer spectrum) =>
 });
 
 // Output of a command widget (the command itself stays here).
-app.MapGet("/api/widget/{page}/{widget}", (string page, string widget, bool? force, CommandRunner runner) =>
-    runner.Get(page, widget, force == true) is { } r ? Results.Json(r) : Results.NotFound());
+app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
 
-app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font) =>
+app.MapGet("/api/config", (ConfigStore cfg, HttpRequest req, ShortcutIconUploads icons, SoundUploads sounds, WallpaperStore wallpaper, PagePictures pagePictures, FontStore font, PluginStore pluginStore) =>
 {
     var (settings, version) = cfg.GetLive();
     // the phone the request came from (its tunnel key) is the one "Phone to use" names, also by a remembered phone's
     // serial number while it is on Wi-Fi ADB
     var standby = req.HttpContext.Connection.LocalPort == usb.Port && !string.IsNullOrEmpty(settings.DeviceSerial)
         && adbReverse.PinnedAny(settings, usb.SerialsOf(req.Headers.Authorization));
+    var device = req.Headers["X-PhoneBox-Device"].ToString();
     return Results.Json(new
     {
         version = version.ToString(CultureInfo.InvariantCulture),
-        config = settings.ToPublic(req.Headers["X-PhoneBox-Device"].ToString(),
+        config = settings.ToPublic(device,
             s => icons.Revision(s.Id) is { } up ? (up, true) : (ShortcutIcons.Revision(s), false), wallpaper.Revision(), standby,
-            pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info())
+            pagePicture: pagePictures.Revision, soundRev: sounds.Revision, customFont: font.Info(),
+            plugins: pluginStore.Announce(settings, device), minSize: t => pluginStore.MinSize(settings, t))
     });
 });
 
@@ -1769,6 +2295,7 @@ app.MapGet("/api/phones", (ConfigStore cfg) =>
         lastSeen = s?.LastSeen,
         via = s?.Via,
         webView = s?.WebView,
+        appVersion = s?.AppVersion,
         viewport = s?.Viewport,
         chromium = s?.Engine,
         webviewProblem = s is null ? null : WebViewDoctor.Diagnose(s.WebView, s.Model, s.Engine),
@@ -1796,17 +2323,31 @@ app.MapPost("/api/phones/{id}/allow", (string id, HttpRequest req, ConfigStore c
     return PhoneAccessResponse(PhoneAccess.SetBlocked(cfg, id, blocked: false, expected, usbLink), cfg);
 });
 
-app.MapGet("/api/art", (MediaMonitor media) =>
-    media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
+app.MapGet("/api/art", (int? id, MediaMonitor media, KodiMonitor kodi) =>
+    id >= KodiMonitor.FirstArtId ? (kodi.Art(id.Value) is { } picture ? Results.File(picture.Bytes, picture.Mime) : Results.NotFound())
+    : media.Art is { } art ? Results.File(art.Bytes, art.Mime) : Results.NotFound());
 
 // A Now playing or Synced lyrics widget on screen asks every few seconds: the agent reads the players every second
 // only while one does (on macOS each reading starts nowplaying-cli, #523)
-app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck) => Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) }));
+// The media apps this computer has now, for Settings › Now playing to offer as apps to follow or ignore (#1826). Only the
+// local port answers: Settings asks, no phone does, and the list is not in the state frame or the phone's config.
+app.MapGet("/api/media/apps", (HttpRequest req, MediaMonitor media) =>
+    req.HttpContext.Connection.LocalPort != Port ? Results.NotFound()
+        : Results.Json(new { apps = media.Players().Select(p => new { key = p.Key, name = p.Name }) }));
+app.MapGet("/api/media", (MediaMonitor media, ControlDeck deck, KodiMonitor kodi) =>
+{
+    kodi.Want();
+    return Results.Json(new { media = deck.EffectiveMedia(media.Snapshot()) });
+});
+// settings page only (not in Lan.AllowedOverLan): whether a Kodi answers at what is typed
+app.MapPost("/api/kodi/test", async (KodiConfig body, KodiMonitor kodi, CancellationToken ct) => Results.Json(await kodi.Test(body, ct)));
 app.MapPost("/api/media/{action}", async (string action, long? ms, MediaMonitor media, ControlDeck deck, CancellationToken ct) =>
 {
     var outcome = await deck.RunWithMediaFocusAsync(async token =>
     {
         var sysSnapshot = media.Snapshot();
+        // the buttons act on the player that is shown, and this one takes none: not on another one behind it
+        if (deck.EffectiveMedia(sysSnapshot) is { ReadOnly: true } shown) return (Ok: false, Media: shown);
         if (await deck.TryControlRadioMediaCoreAsync(action, sysSnapshot, token) is { } radioHandled)
             return (Ok: radioHandled, Media: deck.EffectiveMedia(media.Snapshot()));
         var starting = action is "next" or "prev" || (action == "playpause" && sysSnapshot?.Playing != true);
@@ -1834,7 +2375,9 @@ app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, Co
 {
     // only while an enabled Now Playing widget allows the volume row to control the playing app
     if (!ControlDeck.MediaVolumeAllowed(cfg.Get())) return Results.NotFound();
-    var result = deck.SetMediaAppVolume(deck.EffectiveMedia(media.Peek()), level, op);
+    var shown = deck.EffectiveMedia(media.Peek());
+    if (shown is { ReadOnly: true }) return Results.BadRequest(); // a player elsewhere: this computer's volume is not its own
+    var result = deck.SetMediaAppVolume(shown, level, op);
     if (result.Outcome == MediaVolumeOutcome.Applied && result.Audio is { } app)
     {
         StateSignal.Poke();
@@ -1853,7 +2396,7 @@ app.MapPost("/api/media/volume", (int? level, string? op, MediaMonitor media, Co
         _ => false,
     };
     if (ok) StateSignal.Poke();
-    return ok && audio.Current() is { } a ? Results.Json(new { volume = a.Volume, muted = a.Muted, canControl = a.CanControl, perApp = false }) : Results.BadRequest();
+    return VolumeReply.For(ok, audio.Current, a => new { volume = a.Volume, muted = a.Muted, canControl = a.CanControl, perApp = false });
 });
 
 app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
@@ -1867,12 +2410,22 @@ app.MapPost("/api/volume", (int? level, string? op, AudioControl audio) =>
         _ => false,
     };
     if (ok) StateSignal.Poke(); // the phone's other screens and widgets see it now, not at the next second
-    return ok ? Results.Json(audio.Current()) : Results.BadRequest();
+    return VolumeReply.For(ok, audio.Current, a => a);
 });
 
-app.MapGet("/api/quotas", (QuotaMonitor q) => Results.Json(new { providers = q.Snapshot(), overview = q.Overview() }));
+app.MapGet("/api/quotas", (QuotaMonitor q, string? panel) =>
+{
+    // the settings page and scripts read them too: the CodexBar CLI runs for a while after each request, and so does
+    // the Claude check after one that is not the panel's own (?panel=1: the panel asks for what it shows, which the
+    // Claude check already follows). A string, not a bool: a bool binds only true/false and answers "1" with a 400,
+    // and any other value is simply not the panel's.
+    q.Asked(panel == "1");
+    return Results.Json(new { providers = q.Snapshot(), overview = q.Overview() });
+});
 app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
 {
+    // every ask keeps the router being asked for a while (LlamaSwapMonitor.IdleGap); with none, it is not asked at all
+    m.NotePhoneAsk();
     // the snapshot is taken on the refresh timer, but the in-flight list and its elapsed times come straight from
     // the event stream, so the phone reads them fresh on every poll. Both come from one router (ReadForPhone), and
     // an offline snapshot carries no live rows. Only what the widget shows leaves the machine: per request the id,
@@ -1900,6 +2453,39 @@ app.MapGet("/api/llamaswap", (LlamaSwapMonitor m) =>
     });
 });
 
+// The Basalt widget: the local engine's status and its own numbers, from the monitor's last refresh. Only
+// these fields leave the machine; the address and the API key stay on this computer.
+app.MapGet("/api/basalt", (BasaltMonitor m) =>
+{
+    // Every ask keeps the monitor's idle gate open: the engine is polled only while a widget shows this card.
+    m.NotePhoneAsk();
+    var s = m.ReadForPhone();
+    // A null snapshot means either no address, or an address whose first refresh has not finished yet: report
+    // which, so the widget can say "set the address" (not "offline") or "loading" (not "set the address").
+    if (s is null) return Results.Json(new { connected = false, configured = m.HasAddress, error = (string?)null });
+    var mt = s.Metrics;
+    return Results.Json(new
+    {
+        connected = s.Connected,
+        error = s.Error,
+        status = s.Status,
+        model = s.Model,
+        loaded = s.Loaded,
+        loading = s.Loading,
+        maxContext = s.MaxContext,
+        images = s.Images,
+        models = s.Models,
+        version = mt?.Version,
+        state = mt?.State,
+        tokS = mt?.TokS,
+        slots = mt is null ? null : new { total = mt.SlotsTotal, active = mt.SlotsActive, queueDepth = mt.QueueDepth },
+        kv = mt is null ? null : new { used = mt.KvUsed, capacity = mt.KvCapacity },
+        totals = mt is null ? null : new { requests = mt.Requests, prompt = mt.PromptTokens, reused = mt.ReusedTokens },
+        history = mt?.History,
+        experts = mt is null || mt.ExpertTier is null ? null : new { total = mt.ExpertTotal, slots = mt.ExpertSlots, tier = mt.ExpertTier, routed = mt.ExpertRouted },
+    });
+});
+
 app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) =>
 {
     var c = cfg.Get();
@@ -1908,9 +2494,9 @@ app.MapGet("/api/work", (SessionMonitor s, GitHubMonitor gh, ConfigStore cfg) =>
 
 app.MapGet("/api/proxy", (string? url, CancellationToken ct) => WidgetFeedProxy.FetchAsync(url, ct));
 
-app.MapGet("/api/procs", (ProcessMonitor procs, int? top) =>
+app.MapGet("/api/procs", (ProcessMonitor procs, int? top, string? group) =>
 {
-    var all = procs.Snapshot();
+    var all = procs.Snapshot(group == "app"); // ?group=app: one row per app (Group by app)
     var limit = Math.Clamp(top ?? 40, 1, 200);
     var groups = all.Count <= limit
         ? all
@@ -1921,7 +2507,7 @@ app.MapGet("/api/procs", (ProcessMonitor procs, int? top) =>
 app.MapGet("/api/procs/icon", (string name, ProcessMonitor procs) =>
     procs.Icon(name) is { } png ? Results.File(png, "image/png") : Results.NotFound());
 
-app.MapGet("/api/procs/detail", (string name, ProcessMonitor procs) => Results.Json(procs.Detail(name)));
+app.MapGet("/api/procs/detail", (string name, string? group, ProcessMonitor procs) => Results.Json(procs.Detail(name, group == "app")));
 
 // All apps widget: the installed applications, their icons, and opening one by id (never by path).
 app.MapGet("/api/apps", (AppCatalog apps) => Results.Json(new
@@ -1956,10 +2542,15 @@ app.MapPost("/api/run/{id}", (string id, bool? hold, string? value, ConfigStore 
 // icon, when its command is an actual file on disk. 404 when neither exists (shell addresses, protocol handlers,
 // URLs, builtin: commands, and App Execution Alias stubs with no icon of their own), so the phone shows the emoji.
 // upload=true: the upload only (see ShortcutIcons.Picture).
-app.MapGet("/api/shortcuts/icon", (string id, bool? upload, ConfigStore cfg, ShortcutIconUploads icons, HttpResponse res) =>
+// output=true: a saved Output selection picture, never a program icon.
+app.MapGet("/api/shortcuts/icon", (string id, bool? upload, bool? output, ConfigStore cfg, ShortcutIconUploads icons, OutputIcons outputIcons, HttpResponse res) =>
 {
-    if (cfg.Get().Shortcuts.FirstOrDefault(s => s.Id == id) is not { } sc) return Results.NotFound();
-    if (ShortcutIcons.Picture(sc, icons, upload == true) is not { } found) return Results.NotFound();
+    var config = cfg.Get();
+    var picture = output == true ? outputIcons.Read(id, config)
+        : config.Shortcuts.FirstOrDefault(s => s.Id == id) is { } sc ? ShortcutIcons.Picture(sc, icons, upload == true) : null;
+    if (picture is not { } found) return Results.NotFound();
+    // Only output pictures are addressed by content hash. A shortcut id can keep its name across uploads.
+    if (output == true) res.Headers.CacheControl = "private, max-age=31536000, immutable";
     res.Headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
     res.Headers["X-Content-Type-Options"] = "nosniff";
     return Results.File(found.Bytes, found.ContentType);
@@ -1970,6 +2561,20 @@ app.MapGet("/api/shortcuts/icon", (string id, bool? upload, ConfigStore cfg, Sho
 // phone only ever needs to read an icon (GET /api/shortcuts/icon, above), never write one.
 app.MapPost("/api/settings/shortcut-icon", (string id, HttpRequest req, ConfigStore cfg, ShortcutIconUploads icons) =>
     UploadShortcutIconAsync(id, req.Headers["X-Config-Version"], req.Body, req.ContentType, cfg, icons));
+
+// Immutable uploads need no version bump. A successful settings save publishes the chosen pictures and
+// discards unused ones under the same lock, so a stale tab cannot upload against an already replaced config.
+app.MapPost("/api/settings/output-icon", async (HttpRequest req, ConfigStore cfg, OutputIcons outputIcons) =>
+{
+    var bytes = await ShortcutIconUploads.ReadBounded(req.Body);
+    lock (IconCommit)
+    {
+        if (cfg.VersionConflict(req.Headers["X-Config-Version"]))
+            return Results.Json(new { error = ConfigStore.Conflict }, statusCode: StatusCodes.Status409Conflict);
+        var err = outputIcons.Save(req.ContentType, bytes, out var id);
+        return err is null ? Results.Ok(new { id }) : Results.BadRequest(new { error = err });
+    }
+});
 
 // Removes a shortcut's uploaded icon; it falls back to its auto-detected program icon, or the emoji.
 app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, ConfigStore cfg, ShortcutIconUploads icons) =>
@@ -1989,6 +2594,11 @@ app.MapDelete("/api/settings/shortcut-icon", (string id, HttpRequest req, Config
 app.MapGet("/api/sound/{kind}", (string kind, string? v, SoundUploads sounds, HttpResponse res) =>
     SoundFile(sounds, res, kind, v));
 
+// The voice clip a spoken notification names ("audio"), read-only and only by its id (see VoiceClips). 404 while
+// Settings > General > Display > Let notifications speak is off.
+app.MapGet("/api/voice/{id}", (string id, VoiceClips clips, ConfigStore cfg, HttpResponse res) =>
+    VoiceFile(clips, cfg.Get().Display, res, id));
+
 // Uploads a custom notification sound (MP3, WAV or OGG, 512 KB max); local-only under /api/settings.
 app.MapPost("/api/settings/sound", (string kind, HttpRequest req, ConfigStore cfg, SoundUploads sounds) =>
     UploadSoundAsync(kind, req.Headers["X-Config-Version"], req.Body, req.ContentType, cfg, sounds));
@@ -2007,9 +2617,19 @@ app.MapDelete("/api/settings/sound", (string kind, HttpRequest req, ConfigStore 
     }
 });
 
+// the Trackpad's virtual touchpad on Linux goes when the agent stops
+app.Lifetime.ApplicationStopping.Register(() => { try { KeySender.TrackpadStopping(); } catch { } });
 app.Lifetime.ApplicationStarted.Register(() =>
     app.Logger.LogInformation("PhoneBox agent {Version} ready on http://127.0.0.1:{Port}, phone USB port {UsbPort} (config: {Path})",
         AppPaths.Version, Port, usb.Port, configPath));
+// --open-settings: the Linux package's launcher starts the agent with it, so a start from the applications menu opens the
+// settings page as a second launch does, once the agent listens (#1955). The systemd service does not pass it.
+if (args.Contains("--open-settings"))
+    app.Lifetime.ApplicationStarted.Register(() =>
+    {
+        try { FeedMonitor.OpenInBrowser(new Uri(endpoint.SettingsUrl)); }
+        catch (Exception e) { app.Logger.LogWarning("could not open the settings page: {Message}", e.Message); }
+    });
 // a second launch opens the installed agent's port; after a port change the AI agents' hooks still post to the old one:
 // move them (#682). A development agent does neither.
 if (!endpoint.FromArgument)
@@ -2063,6 +2683,78 @@ internal sealed record HomeAssistantVoiceRequest(string? Text);
 
 public partial class Program
 {
+    /// <summary>Merges the two editions' pages into one list plus one cursor. The
+    /// cursor is the page boundary the merge actually cut at, not one store's own
+    /// boundary: a store's Next points at its page end, and rows of the other store
+    /// can sit between the two stores' ends. The newer of the two boundaries is the
+    /// position the merged page can vouch for; rows newer than it are shown now,
+    /// older ones come with the next page — the next request pages BOTH stores under
+    /// this one common cursor, so every row cut here returns from its own store and
+    /// nothing is skipped and nothing is shown twice. Cutting at the boundary can
+    /// leave this page shorter than PageSize while a store still has rows: those rows
+    /// ride the next page. A store with no further page contributes no boundary at
+    /// all — an unavailable store answers no Next, so its rows stay on this page.
+    /// The boundary row itself stays: its own store showed it and the next request's
+    /// keyset (strictly below the bound) never returns it again.</summary>
+    internal static (List<WorkBuddyHistoryRow> Items, string? Next) MergeHistoryPages(
+        List<WorkBuddyHistoryRow> merged, WorkBuddyHistoryResult cn, WorkBuddyHistoryResult gl)
+    {
+        (long Since, string Id)? bound = null;
+        if (cn.Next is { } cnNext && gl.Next is { } glNext)
+        {
+            // The newer boundary wins: one store's page can end far above the
+            // other's, and the merged page must only vouch for rows past the
+            // shallower of the two ends — the other store's remaining rows sit
+            // deeper than that. When the two ends share a since, the larger
+            // bare id wins: the store it came from resumes exactly at it, and
+            // the other store's keyset (id < bound) reaches past its own page
+            // end, so no row between the two ends is stranded — the smaller
+            // id would hide that store's rows in between forever.
+            var cb = BoundaryOf(cnNext);
+            var gb = BoundaryOf(glNext);
+            bound = cb.Since != gb.Since
+                ? (cb.Since > gb.Since ? cb : gb)
+                : (string.CompareOrdinal(cb.Id, gb.Id) > 0 ? cb : gb);
+        }
+        else if (cn.Next is { } onlyCn) bound = BoundaryOf(onlyCn);
+        else if (gl.Next is { } onlyGl) bound = BoundaryOf(onlyGl);
+        if (bound is not { } b) return (merged, null);
+
+        // drop the rows the next page would otherwise show twice — everything
+        // strictly below the bound in (since, bare id) order — then emit the
+        // cursor. The bound row itself stays: its own store showed it and that
+        // store's next keyset (id < bound) never returns it again. Ids here
+        // carry the edition prefix and the cursor's id segment is bare, so the
+        // prefix is stripped from each side exactly once.
+        var items = merged.Where(r => r.Since > b.Since
+            || (r.Since == b.Since && string.CompareOrdinal(r.Id[WorkBuddyHistory.PrefixOf(r.Id).Length..], b.Id) >= 0)).ToList();
+        string? next = null;
+        if (items.Count > 0)
+            next = "m:" + b.Since + ":" + b.Id;
+        return (items, next);
+    }
+
+    /// <summary>Splits the id /api/work/usage is asked for into the bare session id and the edition to read
+    /// under. The row's prefix names the edition: <c>workbuddy-ai:</c> reads ~/.workbuddy-ai, <c>workbuddy:</c>
+    /// reads ~/.workbuddy, and a bare id (the shape an older phone sends) answers a null edition, which the
+    /// usage reader takes as the CN default it always read. The id is not judged here: the caller still
+    /// refuses one <see cref="WorkBuddyIds.Usable"/> does not accept.</summary>
+    internal static (string? Id, WorkBuddyEdition? Edition) SplitUsageId(string? id)
+    {
+        if (id is null) return (null, null);
+        if (id.StartsWith("workbuddy-ai:", StringComparison.Ordinal)) return (id["workbuddy-ai:".Length..], WorkBuddyEdition.Global);
+        if (id.StartsWith("workbuddy:", StringComparison.Ordinal)) return (id["workbuddy:".Length..], WorkBuddyEdition.Cn);
+        return (id, null);
+    }
+
+    /// <summary>Parses a page cursor ("m:&lt;since&gt;:&lt;bareId&gt;") into its bound, so the merged
+    /// history can compare the two stores' page ends and cut the merged list at the newer one.</summary>
+    internal static (long Since, string Id) BoundaryOf(string cursor)
+    {
+        var parts = cursor.Split(':', 3);
+        return (long.Parse(parts[1]), parts[2]);
+    }
+
     internal static bool IsHomeAssistantVoiceJsonContentType(string? contentType)
     {
         if (string.IsNullOrWhiteSpace(contentType)) return false;
@@ -2186,6 +2878,19 @@ public partial class Program
         if (sounds.Read(kind) is not { } found) return Results.NotFound();
         res.Headers.CacheControl = v == SoundUploads.ContentRevision(found.Bytes).ToString(System.Globalization.CultureInfo.InvariantCulture)
             ? "private, max-age=31536000, immutable" : "no-store";
+        res.Headers.XContentTypeOptions = "nosniff";
+        return Results.File(found.Bytes, found.ContentType);
+    }
+
+    /// <summary>A notification needs something to show; only {"stopSpeaking": true} may come without.</summary>
+    internal static bool IsNotification(JsonElement payload) =>
+        payload.TryGetProperty("text", out _) || payload.TryGetProperty("title", out _)
+        || payload.TryGetProperty("stopSpeaking", out var stop) && stop.ValueKind == JsonValueKind.True;
+
+    internal static IResult VoiceFile(VoiceClips clips, DisplayConfig display, HttpResponse res, string id)
+    {
+        if (!display.NotifySpeak || clips.Read(id) is not { } found) return Results.NotFound();
+        res.Headers.CacheControl = "no-store";
         res.Headers.XContentTypeOptions = "nosniff";
         return Results.File(found.Bytes, found.ContentType);
     }
@@ -2367,10 +3072,11 @@ public partial class Program
 
     /// <summary>
     /// What the phone may see of a failed shortcut: an error can carry configured command text, so only the agent's own
-    /// fixed hint (it tells the user what to do) goes through as it is; anything else becomes a generic message.
+    /// fixed hints (they tell the user what to do) go through as they are; anything else becomes a generic message.
     /// </summary>
     internal static string HintOrGeneric(string error) =>
         error.Contains(KeySender.AccessibilityHint, StringComparison.Ordinal)
             ? KeySender.AccessibilityHint
+            : error == PhoneMic.SetupHint ? PhoneMic.SetupHint
             : "The shortcut failed. The agent log on the computer has the details.";
 }

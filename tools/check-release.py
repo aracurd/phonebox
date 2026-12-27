@@ -1,5 +1,7 @@
 """Validate the source metadata and catalog shipped in every release."""
-import json,re,pathlib,xml.etree.ElementTree as ET
+import json,re,pathlib,sys,xml.etree.ElementTree as ET
+sys.dont_write_bytecode=True
+import widget_catalog
 root=pathlib.Path(__file__).resolve().parents[1]
 version=ET.parse(root/'agent/PhoneBox.Agent/PhoneBox.Agent.csproj').find('.//Version').text
 assert re.fullmatch(r'\d+\.\d+\.\d+',version),version
@@ -8,7 +10,12 @@ assert re.search(r'versionName = "'+re.escape(version)+'"',gradle),'Android vers
 assert int(re.search(r'versionCode = (\d+)',gradle)[1])>0
 changelog=(root/'CHANGELOG.md').read_text(encoding='utf-8')
 assert re.search(r'^## '+re.escape(version)+r' — \d{4}-\d{2}-\d{2}$',changelog,re.M),'Missing dated release notes'
-widgets=json.loads((root/'agent/PhoneBox.Agent/widgets.json').read_text(encoding='utf-8'))
+widgets=widget_catalog.widgets()
+for folder in sorted(p.parent for p in widget_catalog.FOLDERS.glob('*/widget.json')):
+ index=(widget_catalog.FOLDERS.parent/'index.html').read_text(encoding='utf-8')
+ main=(widget_catalog.FOLDERS.parent/'main.js').read_text(encoding='utf-8')
+ assert f"import './widgets/{folder.name}/widget.js';" in main,f'{folder.name}/widget.js is not imported in main.js'
+ assert not (folder/'widget.css').exists() or f'href="widgets/{folder.name}/widget.css"' in index,f'{folder.name}/widget.css is not linked in index.html'
 templates=json.loads((root/'agent/PhoneBox.Agent/templates.json').read_text(encoding='utf-8'))
 types={w['type'] for w in widgets}
 assert len(types)==len(widgets),'Duplicate widget types'
@@ -18,8 +25,7 @@ for t in templates:
   assert w['type'] in types,(t['id'],w['type'])
   assert 0<=w.get('x',0) and 0<=w.get('y',0) and w['x']+w['w']<=12 and w['y']+w['h']<=6,(t['id'],w)
 readme=(root/'README.md').read_text(encoding='utf-8')
-import importlib.util,sys
-sys.dont_write_bytecode=True
+import importlib.util
 spec=importlib.util.spec_from_file_location('pages_build',root/'tools/pages/build.py');build=importlib.util.module_from_spec(spec);spec.loader.exec_module(build)
 site=build.landing_html()
 assert f'**{len(widgets)} widgets**' in readme and f'**{len(templates)} templates**' in readme,'README catalog counts differ'
@@ -72,12 +78,28 @@ def check_languages():
 
     packs = {p.name for p in www.glob('locale-*.js')}
     assert packs
+    # in the order they load: script tags, and in the panel the list of its loader (TEXTS)
+    def loaded_packs(page):
+        return re.findall(r'''^(?:<script (?:defer )?src="(?:\.\./panel/)?| +')(locale-[\w-]+\.js)(?:">|',$)''', page.read_text(encoding='utf-8'), re.M)
+
     for page in (www / 'index.html', agent / 'settings.html'):
-        loaded = re.findall(r'<script src="(?:\.\./panel/)?(locale-[\w-]+\.js)">', page.read_text(encoding='utf-8'))
-        assert len(loaded) == len(set(loaded)) and set(loaded) == packs, page
+        loaded = loaded_packs(page)
+        assert len(loaded) == len(set(loaded)), page  # a pack must not be listed twice
+        if page.name == 'index.html':
+            # the panel loads its own language's pack from the loader above i18n.js and the rest right after it,
+            # so every pack must be named in the page: in the loader's list or in its table
+            loaded = set(loaded) | set(re.findall(r'locale-[\w-]+\.js', page.read_text(encoding='utf-8')))
+        assert set(loaded) == packs, page
+
+    # a pack merged with pbNightMerge needs the pack that defines it before it, also on a page with a few packs only
+    for page in (www / 'index.html', *agent.glob('*.html')):
+        loaded = loaded_packs(page)
+        uses = [n for n in loaded if n != 'locale-zz-night.js' and 'pbNightMerge(' in (www / n).read_text(encoding='utf-8')]
+        assert not uses or 'locale-zz-night.js' in loaded[:loaded.index(uses[0])], (page.name, 'load locale-zz-night.js first')
 
     # Machine-translated packs once carried English left-overs and raw bytes (#358): "ясне" + "weather condition",
     # "冰<0xE9><0x9B><0xB9>", "синій" + "color", and empty values where English has text.
+    assert not re.search(r'(\w+)\[lang\] = \{ \.\.\.\(?\1\[lang\]', source), 'i18n.js: add to the dictionary with Object.assign, do not copy it'
     english = {}
     for m in re.finditer(r"^\s*'([\w.\-]+)':\s*'((?:[^'\\]|\\.)*)',?\s*$", source, re.M):
         english.setdefault(m.group(1), m.group(2))
@@ -86,8 +108,11 @@ def check_languages():
     parsed = {}
     for name in sorted(packs):
         text = (www / name).read_text(encoding='utf-8')
-        start = text.index('{', text.index('{', text.index('Object.assign')) + 1)
+        start = text.index('{', text.index('{', text.index('window.PhoneBoxLocaleData = ')) + 1)
         parsed[name] = json.loads(text[start:text.rindex('}') + 1])
+        # one merge for all packs, into the dictionaries as they are (locale-zz-night.js): a pack with its own that copied
+        # them made a slow phone start seconds later
+        assert re.findall(r'^\s*function (\w+)\(', text, re.M) == {'locale-zz-night.js': ['pbNightMerge'], 'locale-workbuddy.js': ['pbWorkBuddyMerge']}.get(name, []), (name, 'use pbNightMerge')
         english.update(parsed[name].get('en', {}).get('strings', {}))  # some English strings live in a pack
     for name, languages in parsed.items():
         for code, pack in languages.items():

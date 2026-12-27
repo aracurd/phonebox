@@ -46,13 +46,16 @@ public sealed class WorkBuddyElicitationTests : IDisposable
     private const string Describe = """{"message":"Describe the task","requested_schema":{"type":"object","properties":{"task":{"type":"string"}}}}""";
     private const string A2A = """{"message":"Approve the exchange?","requested_schema":{"type":"object","properties":{}}}""";
 
-    private ConfigStore Config(bool answerElicitations = true, bool phoneApprovals = true, bool gate = true)
+    private ConfigStore Config(bool answerElicitations = true, bool phoneApprovals = true, bool gate = true,
+        string[]? quickReplies = null)
     {
         var path = Path.Combine(_dir, "config.json");
         static string B(bool b) => b ? "true" : "false";
         var widget = gate ? """{"type":"sessions","options":{"workBuddyApprovals":true}}""" : """{"type":"sessions"}""";
+        var replies = quickReplies is null ? "" : ",\"quickReplies\":" + JsonSerializer.Serialize(quickReplies);
         File.WriteAllText(path, "{\"workBuddy\":{\"phoneApprovals\":" + B(phoneApprovals)
-            + ",\"answerElicitations\":" + B(answerElicitations) + ",\"onlyWhenAway\":false,\"timeoutSec\":30},"
+            + ",\"answerElicitations\":" + B(answerElicitations) + ",\"onlyWhenAway\":false,\"timeoutSec\":30"
+            + replies + "},"
             + "\"pages\":[{\"enabled\":true,\"widgets\":[" + widget + "]}]}");
         return new ConfigStore(path);
     }
@@ -120,6 +123,79 @@ public sealed class WorkBuddyElicitationTests : IDisposable
         var output = JsonSerializer.SerializeToElement(await asking)!;
         Assert.Equal("feed the cat",
             output.GetProperty("hookSpecificOutput").GetProperty("content").GetProperty("task").GetString());
+    }
+
+    [Fact]
+    public async Task QuickRepliesAreOfferedOnATypedForm()
+    {
+        // one shared list from config.json, offered beside the text field of a form
+        // that expects a typed answer; the answer is still whatever the user types
+        var store = Store();
+        var asking = WorkBuddyElicitation.HandleAsync(Json(Describe),
+            Config(quickReplies: ["Looks good", "Needs a second pass"]), store, Sessions(), CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Equal(new[] { "Looks good", "Needs a second pass" }, card.Options!.Select(o => o.Label));
+        Assert.Equal(card.Options.Select(o => o.Value), card.Options.Select(o => o.Label)); // the label is the answer
+        Assert.True(card.Custom); // the typed input stays available next to the shortcuts
+        Assert.True(store.Decide(card.Id, "answer", "typed by hand"));
+        var output = JsonSerializer.SerializeToElement(await asking)!;
+        Assert.Equal("typed by hand",
+            output.GetProperty("hookSpecificOutput").GetProperty("content").GetProperty("task").GetString());
+    }
+
+    [Fact]
+    public async Task QuickRepliesAreNeverOfferedOnAChoiceForm()
+    {
+        // the form's enum is the only source of answers here: the label is the enum
+        // value that comes back, so a quick reply would be a value the form cannot take
+        var store = Store();
+        var asking = WorkBuddyElicitation.HandleAsync(Json(Choose),
+            Config(quickReplies: ["React", "Vue", "not an enum value"]), store, Sessions(), CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Equal(new[] { "React", "Vue" }, card.Options!.Select(o => o.Label));
+        Assert.False(card.Custom);
+        Assert.True(store.Decide(card.Id, "answer", "Vue"));
+        var output = JsonSerializer.SerializeToElement(await asking)!;
+        Assert.Equal("Vue",
+            output.GetProperty("hookSpecificOutput").GetProperty("content").GetProperty("framework").GetString());
+    }
+
+    [Fact]
+    public async Task QuickRepliesRespectTheCountAndLengthLimits()
+    {
+        var store = Store();
+        var many = Enumerable.Range(1, 9).Select(i => $"reply {i}").ToArray();
+        var asking = WorkBuddyElicitation.HandleAsync(Json(Describe),
+            Config(quickReplies: many), store, Sessions(), CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Equal(WorkBuddyElicitation.MaxOptions, card.Options!.Length);
+        Assert.Equal(many.Take(WorkBuddyElicitation.MaxOptions), card.Options.Select(o => o.Label));
+        Assert.True(store.Decide(card.Id, "answer", "reply 1"));
+        await asking;
+
+        // a text past the cap is dropped whole, never cut into a different answer
+        var tooLong = new string('x', WorkBuddyElicitation.MaxLabel + 1);
+        var other = Store();
+        var askingTooLong = WorkBuddyElicitation.HandleAsync(Json(Describe),
+            Config(quickReplies: [tooLong, "short reply"]), other, Sessions(), CancellationToken.None);
+        var otherCard = await CardAsync(other);
+        Assert.Equal(new[] { "short reply" }, otherCard.Options!.Select(o => o.Label));
+        Assert.DoesNotContain(otherCard.Options, o => o.Label.Length > WorkBuddyElicitation.MaxLabel);
+        Assert.True(other.Decide(otherCard.Id, "answer", "short reply"));
+        await askingTooLong;
+    }
+
+    [Fact]
+    public async Task AnEmptyQuickReplyListOffersNothing()
+    {
+        var store = Store();
+        var asking = WorkBuddyElicitation.HandleAsync(Json(Describe),
+            Config(quickReplies: []), store, Sessions(), CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Null(card.Options);
+        Assert.True(card.Custom); // the form still takes a typed answer
+        Assert.True(store.Decide(card.Id, "answer", "feed the cat"));
+        await asking;
     }
 
     [Fact]
@@ -277,6 +353,31 @@ public sealed class WorkBuddyElicitationTests : IDisposable
         File.SetLastWriteTimeUtc(Path.Combine(_dir, "config.json"), DateTime.UtcNow.AddMinutes(1));
         Assert.True(store.Decide(card.Id, "answer", "Vue"));
         Assert.Null(await asking); // no output: the engine cancels the form, the chat goes on
+    }
+
+    [Fact]
+    public async Task AGlobalChatQuestionCarriesTheChatTitle()
+    {
+        // the row a Global chat's transcript produces: the id carries the
+        // Global prefix, and the card must still find it — the hook's input
+        // itself names no edition. The monitor needs the sessions switch on,
+        // or Shown() drops every workbuddy row; shareSessionTitles on, or the
+        // card's project is re-read through the switch as the workspace name.
+        var cfgPath = Path.Combine(_dir, "sessions-on.json");
+        File.WriteAllText(cfgPath, """{"workBuddy":{"sessions":true,"shareSessionTitles":true}}""");
+        var cfg = new ConfigStore(cfgPath);
+        var sessions = new SessionMonitor(NullLogger<SessionMonitor>.Instance, cfg)
+        {
+            Sessions = [new AgentSession("workbuddy-ai:chat-42", "workbuddy", "Global chat title",
+                "Global chat title", "busy", null, 1, 1, UntitledName: "global-workspace")],
+        };
+        var store = new ApprovalStore(_events, NullLogger<ApprovalStore>.Instance, cfg);
+        var asking = WorkBuddyElicitation.HandleAsync(Json(Choose), Config(), store, sessions, CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Equal("Global chat title", card.Project);
+        Assert.Equal("global-workspace", card.UntitledProject);
+        Assert.True(store.Decide(card.Id, "answer", "Vue"));
+        await asking;
     }
 
     [Fact]

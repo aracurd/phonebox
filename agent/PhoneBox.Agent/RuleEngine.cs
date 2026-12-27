@@ -12,19 +12,43 @@ namespace PhoneBox.Agent;
 /// </summary>
 public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonitor sessions, MediaMonitor media, SystemMonitor system,
     PrivacyMonitor privacy, CalendarMonitor calendar, ObsMonitor obs, QuotaMonitor quotas, GitHubMonitor github, BatteryMonitor batteries,
-    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null, TrelloMonitor? trello = null, MailMonitor? mail = null) : BackgroundService
+    PingMonitor ping, AudioControl audio, ILogger<RuleEngine> log, WebsiteMonitor? websites = null, TrelloMonitor? trello = null, MailMonitor? mail = null,
+    DiscordMonitor? discord = null) : BackgroundService
 {
     /// <summary>CPU spikes are normal; the CPU rule waits this long unless the rule sets its own "for" time.</summary>
     private const int CpuSustainSec = 15;
     /// <summary>A condition has to stay off this long before a rule ends, so a flickering condition does not flap.</summary>
     public const int ReleaseSec = 4;
 
+    /// <summary>The shortcut a Discord "while active" rule turned on: its id and the effective command it was turned
+    /// on with. A settings save deserializes new Shortcut objects, so matching by object reference would leave the
+    /// toggle stuck on; matching by value also leaves a shortcut edited during the hold alone.</summary>
+    private readonly record struct HeldToggle(
+        string Id, string Cmd, string? Args, string? OffCmd, string? OffArgs, string? StateKey,
+        string? Cwd, string? StepsJson)
+    {
+        public static HeldToggle Of(Shortcut sc) => new(
+            sc.Id, sc.Cmd, sc.Args, sc.OffCmd, sc.OffArgs, sc.StateKey,
+            sc.Cwd, sc.Steps is null ? null : JsonSerializer.Serialize(sc.Steps));
+    }
+
     private sealed class RuleState(RuleConfig rule)
     {
         public RuleConfig Rule { get; } = rule;
-        public bool Active;
+        public bool StateActive;
+        public bool Active => StateActive || DiscordUntil != 0;
+        public readonly bool TracksDiscord = rule.HasDiscordEvent();
+        public long Cursor;
+        public long DiscordUntil;
+        public PushItem? HeldPush;
+        public HeldToggle? HeldShortcut;
+        public DiscordMonitor.RuleEvent[] Events = [];
         public long TrueSince;
         public long FalseSince;
+        // the turn-end sequence this state starts from: a rule added or edited does not
+        // consume an end that was observed before it existed (its first sight is a
+        // first sight, like a Discord rule seeded with the latest event id)
+        public long TurnSeq;
         // the events a "calendar-soon" rule has acted for since it became active: when windows overlap the condition
         // never lets go, so the rule acts again for each event that comes up next
         public readonly HashSet<string> Subjects = [];
@@ -49,6 +73,9 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
 
     /// <summary>The clock rules time their "for", release and hold with (ms); the tests move it by hand.</summary>
     internal Func<long> Ticks = () => Environment.TickCount64;
+
+    /// <summary>The phone's latest battery report; the tests give their own instead of the shared one.</summary>
+    internal Func<PhoneBatteryReport?> PhoneReport = () => ChargeGuard.LastReport;
 
     /// <summary>Ids of the rules whose condition holds right now (the phone keeps a rule's page only while it is listed).</summary>
     public IReadOnlyList<string> Active() => _active;
@@ -83,61 +110,99 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         var rules = all.Where(r => r.Enabled).ToList();
         var keys = rules.ToDictionary(r => JsonSerializer.Serialize(r), r => r);
         var paused = PausedUntil() is not null;
+        NewFrontPass(!paused && rules.Any(r => r.Uses("title-in-front") || r.Uses("url-in-front")));
 
         foreach (var (key, st) in _states.Where(kv => paused || !keys.ContainsKey(kv.Key)).ToList())
         {
             if (st.Active && st.Rule.WhileActive)
             {
-                Undo(st.Rule);
+                Undo(st);
                 // the edit or the pause took the effect back, not the condition: the new version (or the rule after the
                 // pause) may bring it back at once instead of waiting out the rest time
                 _fired.Remove(st.Rule.Id);
             }
             _states.Remove(key);
         }
-        if (paused) { _active = []; return; }
+        if (paused)
+        {
+            _active = [];
+            // the engine watches nothing while it is paused: a turn that ends during the pause must
+            // not look like an edge when the rules come back — the row then stands finished, a first
+            // sight, and first sights never fire
+            _turns.Clear();
+            return;
+        }
 
         var now = Ticks();
+        ObserveTurns();
         var clock = DateTime.Now;
         var active = new List<string>();
         foreach (var (key, rule) in keys)
         {
-            if (!_states.TryGetValue(key, out var st)) _states[key] = st = new RuleState(rule);
+            if (!_states.TryGetValue(key, out var st)) _states[key] = st = new RuleState(rule) { Cursor = discord?.LatestRuleEventId ?? 0, TurnSeq = _turnSeq };
+            if (st.TracksDiscord && discord is not null)
+            {
+                st.Events = discord.RuleEventsAfter(st.Cursor);
+                if (st.Events.Length > 0) st.Cursor = st.Events[^1].Id;
+            }
             IReadOnlyList<(string Key, string Detail)>? subjects = null;
             var allowed = Allowed(rule, clock);
             if (!allowed) st.Latched.Clear();
-            var (holds, detail) = allowed ? Eval(rule, st, "", out subjects) : (false, "");
+            var sustainSec = SustainSec(rule);
+            // holds is the state-only result: an event rides in on pulse and fires
+            // without waiting out a sustain, while the state beside it keeps its
+            // own — so an event and a simultaneous rise fire just once.
+            var (_, detail, holds, pulse) = allowed ? Eval(rule, st, "", out subjects) : (false, "", false, PulseKind.None);
             if (holds) { st.FalseSince = 0; if (st.TrueSince == 0) st.TrueSince = now; }
             else { st.TrueSince = 0; if (st.FalseSince == 0) st.FalseSince = now; }
 
-            var sustainSec = SustainSec(rule);
-            var sustained = holds && now - st.TrueSince >= sustainSec * 1000L;
+            // An event (Discord or a turn's end) acts the pass it happens; a state waits out its
+            // sustain. A discarded event must never fall through to the state path with member names in detail.
+            var sustained = pulse == PulseKind.None && holds && now - st.TrueSince >= sustainSec * 1000L;
             var cooled = !_fired.TryGetValue(rule.Id, out var last) || now - last >= rule.CooldownMin * 60_000L;
 
-            if (sustained && !st.Active && cooled)
+            // A state can end and rise again while an overlapping Discord window is still open.
+            var wasActive = st.Active;
+            if (now >= st.DiscordUntil) st.DiscordUntil = 0;
+            if (!holds && st.StateActive && now - st.FalseSince >= ReleaseMs(rule))
             {
-                st.Active = true;
-                _fired[rule.Id] = now;
-                foreach (var s in subjects ?? []) st.Subjects.Add(s.Key);
-                log.LogInformation("rule {Id} fired ({Detail})", rule.Id, detail);
-                Do(rule, detail);
+                st.StateActive = false;
+                st.Subjects.Clear();
             }
-            else if (sustained && st.Active && cooled && subjects?.Where(s => !st.Subjects.Contains(s.Key)).ToList() is { Count: > 0 } fresh)
+
+            // a Discord pulse is an event only if the monitor still owns it; a turn's
+            // end was observed this pass and needs nothing more
+            var fromDiscord = pulse == PulseKind.Discord && cooled && discord?.IsCurrentRuleEvent(st.Cursor) == true;
+            var fromEdge = pulse == PulseKind.TurnEnd && cooled;  // a turn's end: its own kind of event
+            if (fromDiscord || fromEdge || (sustained && !st.StateActive && cooled))
             {
-                // still active, but for other events now (their window overlapped the last one's): act as on a new
-                // window, for those only
+                var refresh = fromDiscord && st.DiscordUntil != 0 && (!holds || st.StateActive)
+                    && subjects?.Any(s => !st.Subjects.Contains(s.Key)) != true;
+                if (fromDiscord) st.DiscordUntil = now + (rule.HoldSec > 0 ? rule.HoldSec : 30) * 1000L;
+                // a turn's end is its own event and has no state of its own to
+                // keep the rule alive with: the edge itself starts the active
+                // lifetime, so a "while active" effect is released when it ends
+                if (holds || fromEdge) st.StateActive = true;
+                foreach (var s in subjects ?? []) st.Subjects.Add(s.Key);
+                _fired[rule.Id] = now;
+                if (fromDiscord) log.LogInformation("rule {Id} fired", rule.Id);
+                else log.LogInformation("rule {Id} fired ({Detail})", rule.Id, detail);
+                // A panel may have missed or dismissed the last request. It coalesces holds by rule ID.
+                Do(rule, detail, st, refresh);
+            }
+            else if (sustained && st.StateActive && cooled && subjects?.Where(s => !st.Subjects.Contains(s.Key)).ToList() is { Count: > 0 } fresh)
+            {
+                // Overlapping calendar windows can introduce new subjects while the rule stays active.
                 _fired[rule.Id] = now;
                 foreach (var s in fresh) st.Subjects.Add(s.Key);
                 var again = string.Join(" · ", fresh.Select(s => s.Detail));
                 log.LogInformation("rule {Id} fired again ({Detail})", rule.Id, again);
-                Do(rule, again);
+                Do(rule, again, st);
             }
-            else if (!holds && st.Active && now - st.FalseSince >= ReleaseMs(rule))
+            if (wasActive && !st.Active)
             {
-                st.Active = false;
-                st.Subjects.Clear();
                 log.LogInformation("rule {Id} ended", rule.Id);
-                if (rule.WhileActive) Undo(rule);
+                if (rule.WhileActive) Undo(st);
             }
             if (st.Active) active.Add(rule.Id);
         }
@@ -155,34 +220,71 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     /// any of its conditions, then turned around by "not". Every condition of a group is read on every pass, so a release
     /// value keeps track of its value even while another condition decides the group.
     /// </summary>
-    private (bool Holds, string Detail) Eval(RuleCondition c, RuleState st, string path, out IReadOnlyList<(string Key, string Detail)>? subjects)
+    /// <summary>The kinds of events a condition can carry, so the caller knows which path the
+    /// pulse rode in on: a Discord member event needs the monitor's validity check; a turn's
+    /// end was observed this pass and needs nothing more.</summary>
+    private enum PulseKind { None, Discord, TurnEnd }
+
+    private (bool Holds, string Detail, bool WithoutEvents, PulseKind Pulse) Eval(RuleCondition c, RuleState st, string path, out IReadOnlyList<(string Key, string Detail)>? subjects)
     {
+        var pulse = PulseKind.None;
+        bool withoutEvents;
         bool holds;
         string detail;
         if (c.IsGroup)
         {
             var parts = new List<(bool Holds, string Detail, IReadOnlyList<(string Key, string Detail)>? Subjects)>();
+            withoutEvents = c.When == "all";
             var i = 0;
             foreach (var child in c.Conditions ?? [])
             {
-                var (h, d) = Eval(child, st, $"{path}/{i++}", out var s);
+                var (h, d, state, childPulse) = Eval(child, st, $"{path}/{i++}", out var s);
+                withoutEvents = c.When == "all" ? withoutEvents && state : withoutEvents || state;
+                // a turn's end is real on its own; a Discord pulse still has to pass the monitor's
+                // validity check, so when both ride one pass the end wins — an invalidated member
+                // event must neither fire nor swallow the end beside it
+                if (childPulse == PulseKind.TurnEnd || (childPulse == PulseKind.Discord && pulse == PulseKind.None))
+                    pulse = childPulse;
                 parts.Add((h, d, s));
             }
             holds = c.When == "all" ? parts.Count > 0 && parts.All(p => p.Holds) : parts.Any(p => p.Holds);
+            withoutEvents &= parts.Count > 0;
+            if (pulse != PulseKind.None && !holds) pulse = PulseKind.None;
             var on = parts.Where(p => p.Holds).ToList();
             detail = string.Join(" · ", on.Select(p => p.Detail).Where(d => d.Length > 0));
             var all = on.SelectMany(p => p.Subjects ?? []).ToList();
             subjects = all.Count > 0 ? all : null;
         }
+        else if (c.When is "discord-joined" or "discord-left")
+        {
+            withoutEvents = false;
+            var names = (c.Match ?? "").Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var matches = st.Events.Where(e => e.Kind == c.When && (string.IsNullOrWhiteSpace(c.Match) ||
+                names.Any(n => n.All(char.IsAsciiDigit) ? e.MemberId == n : e.Name.Contains(n, StringComparison.OrdinalIgnoreCase)))).ToList();
+            holds = matches.Count > 0;
+            pulse = holds ? PulseKind.Discord : PulseKind.None;
+            detail = string.Join(", ", matches.Select(e => e.Name));
+            subjects = null;
+        }
+        else if (c.When == "session-ended")
+        {
+            // a turn's end is an event like a Discord one: it acts the pass it happens,
+            // waiting out no sustain (the edge holds this pass only). The pulse rides on
+            // holds, the way the group's own gating keeps a rise from firing an event.
+            (holds, detail) = Check(c, st, false, out subjects);
+            withoutEvents = false;
+            if (holds) pulse = PulseKind.TurnEnd;
+        }
         else
         {
-            (holds, detail) = Check(c, st.Latched.Contains(path), out subjects);
+            (holds, detail) = Check(c, st, st.Latched.Contains(path), out subjects);
+            withoutEvents = holds;
             if (c.ReleaseArg is not null && holds) st.Latched.Add(path); else st.Latched.Remove(path);
         }
         // "not": there is nothing to tell about a thing that is not happening
-        if (c.Not) { holds = !holds; detail = ""; subjects = null; }
+        if (c.Not) { withoutEvents = !withoutEvents; holds = !holds; detail = ""; subjects = null; pulse = PulseKind.None; }
         if (!holds) { detail = ""; subjects = null; }
-        return (holds, detail);
+        return (holds, detail, withoutEvents, pulse);
     }
 
     /// <summary>The rule's extra conditions: only on some days, only at some hours.</summary>
@@ -208,52 +310,80 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     }
 
     /// <summary>Runs a rule's action once, regardless of its condition (the Test button in the settings).</summary>
-    public void Test(RuleConfig rule) => Do(rule, "test");
+    public void Test(RuleConfig rule)
+    {
+        // A preview has no owner or release timer for a temporary push.
+        if (rule.Then == "push" && rule.WhileActive && rule.HasDiscordEvent()) return;
+        Do(rule, "test");
+    }
 
-    private void Do(RuleConfig r, string detail)
+    private void Do(RuleConfig r, string detail, RuleState? state = null, bool refreshing = false)
     {
         switch (r.Then)
         {
             case "goto" when !string.IsNullOrWhiteSpace(r.Page):
                 push.Emit("goto", JsonSerializer.SerializeToElement(new
                 {
-                    page = r.Page, rule = r.Id, hold = r.WhileActive, name = r.Name.Length > 0 ? r.Name : null,
-                    detail, priority = r.Priority, countdown = r.CountdownSec,
-                }));
+                    // Test has no RuleState, so there is no matching release for a held page.
+                    page = r.Page, rule = r.Id, hold = state is not null && r.WhileActive, name = r.Name.Length > 0 ? r.Name : null,
+                    detail = r.HasDiscordEvent() ? "" : detail, priority = r.Priority, countdown = r.CountdownSec,
+                }), r.Phones);
                 break;
             case "notify":
                 var title = r.Name.Length > 0 ? r.Name : "PhoneBox";
-                var text = string.IsNullOrWhiteSpace(r.Text) ? detail : r.Text.Replace("{detail}", detail);
-                push.Emit("notify", JsonSerializer.SerializeToElement(new { title, text, level = r.Level ?? "info", wake = r.Level is "warn" or "error", sound = r.Sound ? true : (bool?)null }));
+                var text = string.IsNullOrWhiteSpace(r.Text)
+                    ? (r.HasDiscordEvent() ? "Discord" : detail)
+                    : r.Text.Replace("{detail}", detail);
+                push.Emit("notify", JsonSerializer.SerializeToElement(new { title, text, level = r.Level ?? "info", wake = r.Level is "warn" or "error", sound = r.Sound ? true : (bool?)null }), r.Phones);
                 break;
             case "push" when !string.IsNullOrWhiteSpace(r.Key) && PushStore.ValidKey(r.Key):
                 var value = (r.PushValue ?? "true").Replace("{detail}", detail);
-                push.Set(r.Key, PushStore.ParseValue(value), null);
+                if (state is { TracksDiscord: true } && r.WhileActive)
+                    state.HeldPush = push.SetTransient(r.Key, PushStore.ParseValue(value)) ?? state.HeldPush;
+                else push.Set(r.Key, PushStore.ParseValue(value), null);
                 break;
             case "shortcut" when !string.IsNullOrWhiteSpace(r.Shortcut):
                 var cfgNow = config.Get();
+                // a further event of the same hold must not switch a saved setting (the notification sound) a second time
+                if (refreshing && cfgNow.Shortcuts.Any(s => s.Id == r.Shortcut && Shortcuts.ChangesSetting(s.Cmd))) break;
                 if (r.WhileActive && cfgNow.Shortcuts.FirstOrDefault(s => s.Id == r.Shortcut) is { } target
-                    && (target.Toggle || target.Cmd == "builtin:mute") && Shortcuts.State(target, push, audio) == true)
-                    break;
-                if (Shortcuts.Run(cfgNow, r.Shortcut, log, push, audio) is { } error) log.LogWarning("rule {Id}: {Error}", r.Id, error);
+                    && Shortcuts.SwitchesBack(target))
+                {
+                    if (refreshing) break;
+                    if (state is { TracksDiscord: true }) state.HeldShortcut = HeldToggle.Of(target);
+                    if (Shortcuts.State(target, push, audio) == true) break;
+                }
+                if (Shortcuts.Run(cfgNow, r.Shortcut, log, push, audio) is { } error)
+                {
+                    if (state is not null) state.HeldShortcut = null;
+                    log.LogWarning("rule {Id}: {Error}", r.Id, error);
+                }
                 break;
             case "night":
                 // no event: the phone shows the night screen while the rule is in its active list and goes back when
-                // it leaves it (the list empties on a pause too, so the screen returns then as well)
+                // it leaves it (the list empties on a pause too, so the screen returns then as well). A phone that is not
+                // in the rule's "Run on" is not told of the rule (AgentConfig.ToPublic), so it shows nothing
                 break;
         }
     }
 
-    private void Undo(RuleConfig r)
+    private void Undo(RuleState st)
     {
-        if (r.Then == "goto") push.Emit("back", JsonSerializer.SerializeToElement(new { rule = r.Id }));
-        else if (r.Then == "push" && !string.IsNullOrWhiteSpace(r.Key)) push.Remove(r.Key);
+        var r = st.Rule;
+        if (r.Then == "goto") push.Emit("back", JsonSerializer.SerializeToElement(new { rule = r.Id }), r.Phones);
+        else if (r.Then == "push" && !string.IsNullOrWhiteSpace(r.Key))
+        {
+            if (!st.TracksDiscord) push.Remove(r.Key);
+            else if (st.HeldPush is { } written) push.Remove(r.Key, written);
+            st.HeldPush = null;
+        }
         else if (r.Then == "shortcut")
         {
             // one settings snapshot for the lookup and the run: a save in between must not run another shortcut
             var cfgNow = config.Get();
             if (cfgNow.Shortcuts.FirstOrDefault(s => s.Id == r.Shortcut) is not { } sc
-                || !(sc.Toggle || sc.Cmd == "builtin:mute") || Shortcuts.State(sc, push, audio) == false) return;
+                || (st.TracksDiscord && (st.HeldShortcut is not { } held || held != HeldToggle.Of(sc)))
+                || !Shortcuts.SwitchesBack(sc) || Shortcuts.State(sc, push, audio) == false) return;
             // another "while active" rule still holds the same toggle on (Do skipped it because it was on already):
             // only the last one to end switches it off
             if (_states.Values.Any(o => !ReferenceEquals(o.Rule, r) && o.Active && o.Rule.WhileActive
@@ -266,9 +396,91 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     /// <summary>
     /// How long the condition must hold before the rule acts: the rule's own seconds, or for the CPU's load and
     /// temperature 15 s, so a CPU hovering around the limit or a one-second boost spike does not fire, end and fire again.
+    /// A turn's edge waits for nothing — but its own: the edge holds on this pass only (the row stands
+    /// finished on the next one), so a wait would swallow every end for good. The edge bypasses the
+    /// wait the way a Discord event does, while the conditions beside it keep theirs.
     /// </summary>
     internal static int SustainSec(RuleConfig rule) =>
         rule.ForSec > 0 ? rule.ForSec : rule.Uses("cpu-above") || rule.Uses("cpu-temp-above") ? CpuSustainSec : 0;
+
+    // "a session's turn ended" holds on the turn's edge, not while a row stands in the state:
+    // per session id, the state seen on the last pass — so only a session that *was* busy and then
+    // reached a terminal state is an end, and once per state, so a flicker (a missed read answered by
+    // the next pass, the same failed row again) does not fire the rule twice for one turn.
+    private sealed record TurnSeen(string Status);
+    private readonly Dictionary<string, TurnSeen> _turns = new(StringComparer.Ordinal);
+
+    /// <summary>For tests: forget every session, as a fresh start does.</summary>
+    internal void ForgetSessionTurns() => _turns.Clear();
+
+    /// <summary>
+    /// One turn's end, as every session-ended condition of the pass sees it: a row that was busy on the
+    /// last pass and stands in a terminal state now. The observation is engine-wide and happens once a
+    /// pass — a rule that only wants "completed" still leaves the edge for the rule next to it that wants
+    /// "failed", and two conditions of one rule do not consume each other's edges either.
+    /// </summary>
+    private sealed record TurnEnd(string SessionId, long Seq, string Status, string Detail);
+
+    /// <summary>The ends observed on this pass, for the session-ended conditions to read; set by <see cref="ObserveTurns"/>.</summary>
+    private IReadOnlyList<TurnEnd> _turnEnds = [];
+    private long _turnSeq;
+
+    /// <summary>Watches the session rows once a pass, before any condition reads them.</summary>
+    private void ObserveTurns()
+    {
+        var rows = sessions.Snapshot();
+        var ends = new List<TurnEnd>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var s in rows)
+        {
+            seen.Add(s.Id);
+            var status = s.Status?.Trim().ToLowerInvariant();
+            _turns.TryGetValue(s.Id, out var was);
+            _turns[s.Id] = new TurnSeen(status ?? "");
+            // the edge only: a session that was busy and now reached a terminal state. A first
+            // sighting (the pass after a start or after the rule was added or edited — the state
+            // entry is new) has no watched beginning, and an already-finished chat must not run
+            // the shortcut just because the rule arrived.
+            if (was is null || was.Status != "busy" || status is not ("completed" or "stopped" or "failed")) continue;
+            // The detail is the session's display name only — the name the row shows with
+            // chat-title sharing off — never a chat title, whatever the title switches say.
+            // A WorkBuddy row's Name/Project can be the chat's own title (sharing on), so its
+            // display name is UntitledName alone; a blank one says nothing. Another tool's
+            // display name is what session-waiting already says for its rows: the Project.
+            if (DisplayName(s) is not { Length: > 0 } name || name.All(char.IsWhiteSpace)) continue;
+            ends.Add(new TurnEnd(s.Id, ++_turnSeq, status, $"{name} {status}"));
+        }
+        // a session whose row is gone has ended for good: forget it, so a later chat reusing the
+        // id tells its own first transition again
+        foreach (var gone in _turns.Keys.Where(id => !seen.Contains(id)).ToList()) _turns.Remove(gone);
+        _turnEnds = ends;
+        static string? DisplayName(AgentSession s) => s.Tool == "workbuddy" ? s.UntitledName : s.Project;
+    }
+
+    /// <summary>
+    /// The rule's share of the pass's turn ends: the ends whose state the Match lists — an empty
+    /// Match means failed, the state worth reacting to. "busy" and "unknown" are not ends: a busy
+    /// row is a turn running, and an unknown one says nothing, so a Match naming them never holds.
+    /// The observation itself happened once for the whole engine this pass (<see cref="ObserveTurns"/>),
+    /// so a rule that wants fewer states leaves the other ends for the conditions beside it.
+    /// A rule added or edited mid-flight starts from the sequence it was seeded with
+    /// (<see cref="RuleState.TurnSeq"/>): ends observed before the rule existed are
+    /// not its events — its first sight is a first sight.
+    /// </summary>
+    private (bool Holds, string Detail) SessionEnded(RuleState st, string[] names, out IReadOnlyList<(string Key, string Detail)>? subjects)
+    {
+        subjects = null;
+        var wanted = names.Length == 0 ? ["failed"]
+            : names.Select(n => n.ToLowerInvariant()).Where(n => n is "completed" or "stopped" or "failed").ToArray();
+        if (wanted.Length == 0) return (false, "");
+        var ends = _turnEnds.Where(e => e.Seq > st.TurnSeq && wanted.Contains(e.Status)).ToList();
+        if (ends.Count == 0) return (false, "");
+        // the subject carries the turn, not just the session: while the rule is still active
+        // (within its release window), a second turn of the same session is a new event and
+        // acts again — the old key (the session id alone) let one turn swallow the next
+        subjects = ends.Select(e => ($"{e.SessionId}#{e.Seq}", e.Detail)).ToList();
+        return (true, string.Join(" · ", ends.Select(e => e.Detail)));
+    }
 
     /// <summary>"A calendar event starts in N minutes": 10 by default, 1 to 120.</summary>
     internal static int CalendarSoonMinutes(double? value) => (int)Math.Clamp(Math.Round(value ?? 10), 1, 120);
@@ -288,15 +500,66 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         report?.Temp is { } temp && nowMs - report.At < PhoneReportFreshMs && temp >= (limit ?? 40)
             ? (true, $"Phone battery {temp:0} °C") : (false, "");
 
+    /// <summary>
+    /// The phone's battery level (the panel's battery report) at or below the limit (20 % by default) while the phone is not
+    /// charging, like the device battery condition. Only a recent report counts, so a phone that went away does not stay "low".
+    /// </summary>
+    internal static (bool Holds, string Detail) PhoneBatteryBelow(PhoneBatteryReport? report, double? limit, long nowMs) =>
+        report is not null && nowMs - report.At < PhoneReportFreshMs && !report.Plugged && report.Level <= (limit ?? 20)
+            ? (true, $"Phone battery {report.Level}%") : (false, "");
+
+    /// <summary>The phone's battery level at or above the limit (80 % by default), charging or not; a recent report only.</summary>
+    internal static (bool Holds, string Detail) PhoneBatteryAbove(PhoneBatteryReport? report, double? limit, long nowMs) =>
+        report is not null && nowMs - report.At < PhoneReportFreshMs && report.Level >= (limit ?? 80)
+            ? (true, $"Phone battery {report.Level}%") : (false, "");
+
+    /// <summary>The name the computer's own battery carries in a <c>battery-low</c> detail.</summary>
+    internal const string PcBatteryName = "This computer";
+
+    /// <summary>
+    /// A device battery, or the computer's own battery, at or below the limit (20 % by default) while not charging
+    /// (#1885): devices keep their old behaviour and come first, so a reading they already supply (the laptop's own
+    /// battery on Linux) is the one named. The computer's battery counts when the rule names no device ("any") or
+    /// names the computer itself ("computer", "pc" or "laptop"); a rule written for a mouse or headset does not start
+    /// firing for the computer. Only an explicit "charging" reading holds the computer's battery back, like a device
+    /// whose charging state is unknown; no reading at all never holds.
+    /// </summary>
+    internal static (bool Holds, string Detail) BatteryLow(IReadOnlyList<DeviceBattery> devices, string[] names, double? limit, PcBatteryReading? pc)
+    {
+        var lim = limit ?? 20;
+        var b = devices.FirstOrDefault(d => d.Level <= lim && d.Charging != true
+            && (names.Length == 0 || names.Any(n => d.Name.Contains(n, StringComparison.OrdinalIgnoreCase))));
+        if (b is not null) return (true, $"{b.Name} {b.Level}%");
+        var pcNamed = names.Length == 0
+            || names.Any(n => n.Equals(PcBatteryName, StringComparison.OrdinalIgnoreCase)
+                || n.Equals("computer", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("pc", StringComparison.OrdinalIgnoreCase)
+                || n.Equals("laptop", StringComparison.OrdinalIgnoreCase));
+        return pc is not null && pcNamed && pc.Percent <= lim && pc.Status != "charging"
+            ? (true, $"{PcBatteryName} {pc.Percent}%") : (false, "");
+    }
+
+    /// <summary>A condition's names ("claude|codex"): what it watches, empty for everything.</summary>
+    internal static string[] RuleNames(string? match) =>
+        (match ?? "").Trim().Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// Whether a quota condition with these names watches the quota card with this id and name: no names watch every
+    /// card, a name watches each card whose id or name holds it. The one rule for the quota conditions here and for
+    /// what may ask for a quota at all (AgentConfig.ReadsClaudeQuota), so the two cannot drift apart.
+    /// </summary>
+    internal static bool QuotaNamesMatch(string[] names, string id, string name) =>
+        names.Length == 0 || names.Any(n => id.Contains(n, StringComparison.OrdinalIgnoreCase) || name.Contains(n, StringComparison.OrdinalIgnoreCase));
+
     /// <param name="latched">A push comparison with a release value crossed its threshold on the last pass and still holds
     /// until the value comes back over the release value.</param>
     /// <param name="subjects">For conditions that can move from one thing to another while they hold (the calendar's next
     /// events), the things that hold it now, each with its own detail; null for the rest.</param>
-    private (bool Holds, string Detail) Check(RuleCondition r, bool latched, out IReadOnlyList<(string Key, string Detail)>? subjects)
+    private (bool Holds, string Detail) Check(RuleCondition r, RuleState st, bool latched, out IReadOnlyList<(string Key, string Detail)>? subjects)
     {
         subjects = null;
         var match = r.Match?.Trim() ?? "";
-        var names = match.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var names = RuleNames(match);
         switch (r.When)
         {
             case "session-waiting":
@@ -307,11 +570,20 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                     || names.Any(n => s.Project.Contains(n, StringComparison.OrdinalIgnoreCase) || s.Tool.Equals(n, StringComparison.OrdinalIgnoreCase))));
                 return s is null ? (false, "") : (true, status == "waiting" ? $"{s.Project}: {s.WaitingFor ?? "needs you"}" : $"{s.Project} is working");
             }
+            case "session-ended":
+                return SessionEnded(st, names, out subjects);
             case "media-playing":
             {
                 var m = media.Snapshot();
                 var ok = m is { Playing: true } && (names.Length == 0 || names.Any(n => m.App.Contains(n, StringComparison.OrdinalIgnoreCase)));
                 return ok ? (true, string.IsNullOrEmpty(m!.Artist) ? m.Title : $"{m.Title} · {m.Artist}") : (false, "");
+            }
+            // like a window's title below: what matched stays out of the detail, which goes to the phone and into the log
+            case "media-title":
+            {
+                var m = MediaProbe is not null ? MediaProbe() : media.Snapshot();
+                return (m is { Playing: true } && names.Any(n => (m.Title ?? "").Contains(n, StringComparison.OrdinalIgnoreCase)
+                    || (m.Artist ?? "").Contains(n, StringComparison.OrdinalIgnoreCase)), "");
             }
             case "process-running":
             {
@@ -326,6 +598,11 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 var hit = front is not null && names.Any(n => front.Contains(n, StringComparison.OrdinalIgnoreCase));
                 return hit ? (true, front!) : (false, "");
             }
+            // the title and the address stay out of the detail: it goes to the phone and into the log
+            case "title-in-front":
+                return (FrontTitle() is { } title && names.Any(n => title.Contains(n, StringComparison.OrdinalIgnoreCase)), "");
+            case "url-in-front":
+                return (FrontUrl() is { } url && names.Any(n => SiteAddress.Matches(url, n)), "");
             case "mic-in-use":
             case "camera-in-use":
             {
@@ -356,7 +633,11 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             case "cpu-temp-above":
                 return CpuTempAbove(system.Snapshot()?.CpuTemp, r.Value);
             case "phone-battery-temp-above":
-                return PhoneBatteryTempAbove(ChargeGuard.LastReport, r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+                return PhoneBatteryTempAbove(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            case "phone-battery-below":
+                return PhoneBatteryBelow(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            case "phone-battery-above":
+                return PhoneBatteryAbove(PhoneReport(), r.Value, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             case "cpu-above":
             {
                 var cpu = system.Snapshot()?.Cpu;
@@ -374,9 +655,50 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 var limit = r.Value ?? 80;
                 foreach (var q in quotas.Snapshot())
                 {
-                    if (names.Length > 0 && !names.Any(n => q.Id.Contains(n, StringComparison.OrdinalIgnoreCase) || q.Name.Contains(n, StringComparison.OrdinalIgnoreCase))) continue;
+                    if (!QuotaNamesMatch(names, q.Id, q.Name)) continue;
                     var hit = q.Limits.Where(l => l.Percent >= limit).OrderByDescending(l => l.Percent).FirstOrDefault();
                     if (hit is not null) return (true, $"{q.Name} {hit.Label} {hit.Percent:0}%");
+                }
+                return (false, "");
+            }
+            case "quota-below":
+            {
+                // what is left of the window, not what is used: "20% or less left" is above 80% used
+                var limit = r.Value ?? 20;
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (!QuotaNamesMatch(names, q.Id, q.Name)) continue;
+                    var hit = q.Limits.Where(l => 100 - l.Percent <= limit).OrderByDescending(l => l.Percent).FirstOrDefault();
+                    if (hit is not null) return (true, $"{q.Name} {hit.Label} {Math.Max(0, 100 - hit.Percent):0}% left");
+                }
+                return (false, "");
+            }
+            case "quota-error":
+            {
+                // a key that was refused, a provider that answered with an error, an account without a key: the card says so
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (string.IsNullOrWhiteSpace(q.Error)) continue;
+                    if (!QuotaNamesMatch(names, q.Id, q.Name)) continue;
+                    return (true, $"{q.Name}: {q.Error}");
+                }
+                return (false, "");
+            }
+            case "quota-stale":
+            {
+                // a reading older than N minutes, for a provider an enabled page still shows: a provider that was switched
+                // off on purpose is not polled, so its old reading is not stale. An error keeps the old UpdatedAt (a failed
+                // refresh), which is exactly the reading that stopped refreshing: it counts here as well as in quota-error.
+                var minutes = r.Value ?? 60;
+                var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+                var cfg = config.Get();
+                foreach (var q in quotas.Snapshot())
+                {
+                    if (!QuotaNamesMatch(names, q.Id, q.Name)) continue;
+                    if (q.UpdatedAt is not { } updated) continue; // never read: no age yet
+                    if (!cfg.ShowsQuota(q.Id)) continue;
+                    if (now - updated < minutes * 60_000L) continue;
+                    return (true, $"{q.Name}: no update for {Age(now - updated)}");
                 }
                 return (false, "");
             }
@@ -394,12 +716,8 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 return pr is null ? (false, "") : (true, $"CI failed: {pr.Repo}#{pr.Number}");
             }
             case "battery-low":
-            {
-                var limit = r.Value ?? 20;
-                var b = batteries.Snapshot().FirstOrDefault(d => d.Level <= limit && d.Charging != true
-                    && (names.Length == 0 || names.Any(n => d.Name.Contains(n, StringComparison.OrdinalIgnoreCase))));
-                return b is null ? (false, "") : (true, $"{b.Name} {b.Level}%");
-            }
+                // the computer's own battery (the pcbattery reading) alongside the devices; see BatteryLow
+                return BatteryLow(batteries.Snapshot(), names, r.Value, system.Snapshot()?.Battery);
             case "ping-high":
             {
                 var p = ping.Snapshot();
@@ -420,6 +738,12 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
                 // the number only: never a sender or a subject
                 var (unread, accounts) = mail?.Unread(names) ?? (0, []);
                 return unread == 0 ? (false, "") : (true, accounts.Count == 1 ? $"{accounts[0]}: {unread} unread" : $"{unread} unread");
+            }
+            case "mail-from":
+            {
+                // the number only: the detail is logged and can be pushed, and who sent it stays out of both
+                var n = mail?.UnreadFrom(names) ?? 0;
+                return n == 0 ? (false, "") : (true, $"{n} unread");
             }
             case "website-down":
             {
@@ -490,9 +814,9 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
     public static bool Compare(JsonElement d, string op, string? arg)
     {
         var text = d.ValueKind == JsonValueKind.Object && d.TryGetProperty("value", out var inner) ? inner : d;
-        double? num = text.ValueKind == JsonValueKind.Number ? text.GetDouble()
-            : text.ValueKind == JsonValueKind.String && double.TryParse(text.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : null;
-        var argNum = double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) ? a : (double?)null;
+        double? num = text.ValueKind == JsonValueKind.Number && text.GetDouble() is var jn && double.IsFinite(jn) ? jn
+            : text.ValueKind == JsonValueKind.String && double.TryParse(text.GetString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) && double.IsFinite(n) ? n : null;
+        var argNum = double.TryParse(arg, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var a) && double.IsFinite(a) ? a : (double?)null;
         var str = text.ValueKind == JsonValueKind.String ? text.GetString() ?? "" : text.ToString();
         return op switch
         {
@@ -571,7 +895,53 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
         return _front;
     }
 
+    /// <summary>For tests: a fake window title and browser address instead of the OS probes.</summary>
+    internal Func<string?>? TitleProbe, UrlProbe;
+
+    /// <summary>For tests: what plays, instead of the computer's media session.</summary>
+    internal Func<MediaSnapshot?>? MediaProbe;
+
+    /// <summary>
+    /// A new pass looks at the window in front afresh; while no rule asks for its title or address, neither is kept.
+    /// </summary>
+    private void NewFrontPass(bool asked)
+    {
 #if WINDOWS
+        _sample = null;
+        if (!asked) _browser.Forget();
+#else
+        if (!asked) (_title, _titleAt) = (null, 0);
+#endif
+    }
+
+#if WINDOWS
+    private readonly FrontBrowser _browser = new();
+    // one look at the window per pass, so a title and an address in the same rule are of the same window
+    private (FrontWindow.Owner? Front, string Title)? _sample;
+    private string? _url;
+    private bool _urlRead;
+
+    private (FrontWindow.Owner? Front, string Title) Sample()
+    {
+        if (_sample is { } known) return known;
+        var front = FrontWindow.Current();
+        (_url, _urlRead) = (null, false);
+        _sample = (front, front is null ? "" : FrontWindow.Title(front.Window));
+        return _sample.Value;
+    }
+
+    /// <summary>The title of the window in front, or null when it cannot be told.</summary>
+    private string? FrontTitle() => TitleProbe is not null ? TitleProbe() : Sample() is { Front: not null } s ? s.Title : null;
+
+    /// <summary>The address in the browser in front, or null.</summary>
+    private string? FrontUrl()
+    {
+        if (UrlProbe is not null) return UrlProbe();
+        var (front, title) = Sample();
+        if (!_urlRead) (_url, _urlRead) = (_browser.Address(front, title), true);
+        return _url;
+    }
+
     private static string? FrontAppOs() => FrontWindow.Current()?.Process;
 #else
     /// <summary>KDE Plasma under Wayland: KWin reports the window in front. Made on an ask; while this isn't (yet) such a
@@ -587,6 +957,30 @@ public sealed class RuleEngine(ConfigStore config, PushStore push, SessionMonito
             _kwin = KWinFrontWindow.TryCreate();
         }
         return _kwin;
+    }
+
+    private string? _title;
+    private long _titleAt;
+
+    /// <summary>The title of the window in front, or null when it cannot be told.</summary>
+    private string? FrontTitle()
+    {
+        if (TitleProbe is not null) return TitleProbe();
+        if (_titleAt != 0 && Environment.TickCount64 - _titleAt < 1500) return _title;
+        _title = FrontTitleOs();
+        _titleAt = Environment.TickCount64;
+        return _title;
+    }
+
+    /// <summary>The address in the browser in front: Windows only.</summary>
+    private string? FrontUrl() => UrlProbe?.Invoke();
+
+    private static string? FrontTitleOs()
+    {
+        // the same ways as the app in front, but not under Wayland: KWin's script leaves titles alone
+        if (OperatingSystem.IsMacOS())
+            return Sh.Run("osascript", "-e", "tell application \"System Events\" to get name of front window of (first process whose frontmost is true)")?.Trim();
+        return Environment.GetEnvironmentVariable("WAYLAND_DISPLAY") is null ? Sh.Run("xdotool", "getactivewindow", "getwindowname")?.Trim() : null;
     }
 
     private string? FrontAppOs()

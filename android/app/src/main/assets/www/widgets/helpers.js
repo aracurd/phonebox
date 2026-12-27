@@ -1,6 +1,87 @@
-import { $, LOCALE, cfg, h, ringSvg, safeFetch, sizeCanvas, store } from '../main.js';
+import { $, API, LOCALE, PANEL_HEADERS, PREVIEW, cfg, h, highContrast, ringSvg, safeFetch, sizeCanvas, store } from '../main.js';
 
 // ---------------------------------------------------------------- more widgets: helpers
+/**
+ * A song's title, whole where it can be (#643): one that is cut at its usual size gets smaller until it fits the room that
+ * size takes, with more lines if there may be several, and never under 11 px, where it ends in an ellipsis. A title that
+ * fits stays as the style sheet has it. Returns a function that shows a text; the title is fitted again when its card
+ * changes size or another font changes its own, until its stop() is called with the widget's destroy().
+ */
+export function wholeTitle(el, card) {
+  const cut = () => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1;
+  const fit = () => {
+    el.style.fontSize = el.style.webkitLineClamp = '';
+    if (!el.clientWidth || !cut()) return;
+    const css = getComputedStyle(el), usual = parseFloat(css.fontSize), lines = parseInt(css.webkitLineClamp, 10) || 1;
+    const ratio = (parseFloat(css.lineHeight) || usual * 1.2) / usual, room = lines * usual * ratio;
+    for (let size = Math.ceil(usual) - 1; size >= 11; size--) {
+      el.style.fontSize = size + 'px';
+      if (lines > 1) el.style.webkitLineClamp = String(Math.max(lines, Math.floor(room / (size * ratio) + 0.05)));
+      if (!cut()) return;
+    }
+  };
+  const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(fit) : null;
+  watch?.observe(card);
+  watch?.observe(el);
+  window.addEventListener('phonebox-fontstyle', fit);
+  const show = (text) => { if (el.textContent !== text) { el.textContent = text; fit(); } };
+  show.stop = () => { watch?.disconnect(); window.removeEventListener('phonebox-fontstyle', fit); };
+  return show;
+}
+
+/** The widget's "Hide when ..." option (autoHide) (off by default): a widget with nothing to show hides itself, the way the Discord
+ *  bar does, and the page gives its cells to a neighbour (reflowPage; the widget's "Give its space to" picks which one).
+ *  The settings preview keeps it in place so the layout can still be arranged. Returns a function: call it with
+ *  true when there is nothing to show and with false when there is something. */
+export function emptyHider({ o, box, reflow }) {
+  const can = o.autoHide === true && !!reflow && !PREVIEW;
+  return (empty) => {
+    if (!can) return;
+    const on = !!empty;
+    if (box.hidden === on) return;
+    box.hidden = on;
+    // later: the first call can come while the widget is being created, before the page knows it is there
+    queueMicrotask(reflow);
+  };
+}
+
+const PICTURE_RETRY_MS = 60_000;
+// over USB the app gives the agent 4 s less than this, which must still be more than the agent gives the server (8 s)
+export const PICTURE_TIMEOUT_MS = 15_000;
+/** Pictures the agent serves, the last `max` kept as object URLs. Returns a function: call it with the picture's key and its
+ *  path under the API. Its answer has `url` once loaded, `ready` (a promise of the URL, or of null) and `failedAt`; a
+ *  failed picture is asked for again after a minute. */
+export function agentPictures(max) {
+  const pictures = new Map();
+  return (key, path) => {
+    const kept = pictures.get(key);
+    if (kept && !(kept.failedAt && Date.now() - kept.failedAt > PICTURE_RETRY_MS)) {
+      pictures.delete(key); // the last one used goes to the end, the first one is dropped when there are too many
+      pictures.set(key, kept);
+      return kept;
+    }
+    const entry = { url: null, failedAt: 0, ready: null };
+    // fetch, not <img src>: only the panel's own requests carry its header, so a Custom HTML widget can't read the pictures
+    const ctl = new AbortController();
+    const picture = fetch(API + path, { cache: 'no-store', signal: ctl.signal, headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(PICTURE_TIMEOUT_MS) } })
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
+    // as in api(): the deadline rejects by itself, since aborting doesn't always settle a body that stalled half-way
+    let late;
+    const deadline = new Promise((_, fail) => { late = setTimeout(() => { ctl.abort(); fail(new Error('timeout')); }, PICTURE_TIMEOUT_MS); });
+    entry.ready = Promise.race([picture, deadline])
+      .then((blob) => { entry.url = URL.createObjectURL(blob); return entry.url; })
+      .catch(() => { entry.failedAt = Date.now(); return null; })
+      .finally(() => clearTimeout(late));
+    pictures.set(key, entry);
+    if (pictures.size > max) {
+      const [oldest, dropped] = pictures.entries().next().value;
+      pictures.delete(oldest);
+      dropped.ready.then((url) => { if (url) URL.revokeObjectURL(url); });
+    }
+    return entry;
+  };
+}
+
 export const inflight = {};
 // The old copies cached() handed back because the refresh failed. A widget that shows one returns fresh(d) from its
 // every() load, so a panel that started before its network was up retries within a minute instead of showing stale
@@ -115,10 +196,14 @@ export function sparkLine(canvas, data, col) {
   const min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
   g.beginPath();
   data.forEach((v, i) => { const x = (i / (data.length - 1)) * w, y = hh - 2 * dpr - ((v - min) / span) * (hh - 4 * dpr); i ? g.lineTo(x, y) : g.moveTo(x, y); });
-  g.strokeStyle = col; g.lineWidth = 1.5 * dpr; g.lineJoin = 'round'; g.stroke();
+  g.strokeStyle = col; g.lineWidth = (highContrast() ? 3 : 1.5) * dpr; g.lineJoin = 'round'; g.stroke();
 }
 
-export const fmtNum = (v) => (v == null ? '—' : v >= 1000 ? v.toLocaleString(LOCALE, { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : v.toPrecision(4));
+// below 0.000001 toPrecision switches to an exponent ("3.944e-7"): those numbers keep their four digits, written out
+const fourDigits = (v) => { const s = v.toPrecision(4), e = s.split('e-')[1]; return e ? v.toFixed(Math.min(100, 3 + Number(e))) : s; };
+export const fmtNum = (v) => (v == null ? '—' : v >= 1000 ? v.toLocaleString(LOCALE, { maximumFractionDigits: 0 }) : v >= 10 ? v.toFixed(2) : fourDigits(v));
+/** The green or red of a price change, as a colour a canvas takes: darker for E-ink's High contrast. */
+export const changeColor = (green) => (highContrast() ? (green ? '#006b3c' : '#c4001a') : (green ? '#22c55e' : '#ef4444'));
 export const pctSpan = (p) => { const e = h('span', 'chg ' + (p >= 0 ? 'up' : 'down'), `${p >= 0 ? '▲' : '▼'} ${Math.abs(p).toFixed(2)}%`); return e; };
 export const lines = (v, d) => (Array.isArray(v) ? v : typeof v === 'string' ? v.split('\n') : d).map((x) => String(x).trim()).filter(Boolean);
 
@@ -136,6 +221,15 @@ export function dialEl() {
   return dial;
 }
 
+// Ending processes is allowed by a Processes widget, or an enabled Smart Stack card, of an enabled page: on when it says
+// nothing, and only true otherwise (a hand-written value that isn't true or false is off), as the agent reads it.
 export function canKillAnywhere() {
-  return (cfg.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => w.type === 'processes' && w.options?.allowKill !== false));
+  const allows = (w) => w && w.type === 'processes' && (w.options?.allowKill === undefined || w.options.allowKill === true);
+  const cards = (w) => {
+    if (!w || w.type !== 'stack') return [];
+    let raw = w.options?.widgets;
+    if (typeof raw === 'string') { try { raw = JSON.parse(raw); } catch (e) { return []; } }
+    return Array.isArray(raw) ? raw.filter((c) => c && typeof c === 'object' && c.enabled !== false && c.active !== false) : [];
+  };
+  return (cfg.pages || []).some((p) => p.enabled !== false && (p.widgets || []).some((w) => allows(w) || cards(w).some(allows)));
 }

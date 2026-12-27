@@ -31,7 +31,41 @@ public sealed class GrokQuotaTests : IDisposable
     {
         var http = new Script();
         var log = new ListLog();
-        return (new QuotaMonitor(log) { GrokAuthPath = Path.Combine(_root, "auth.json"), HttpHandler = http }, http, log);
+        return (new QuotaMonitor(log)
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ => throw new InvalidOperationException("the Grok CLI was started"),
+        }, http, log);
+    }
+
+    private const string UsageJson = """
+        {
+          "status": "ok",
+          "plan": "Premium",
+          "period": "weekly",
+          "usedPercent": 69.03575297941495,
+          "resetsAt": "2026-12-22T17:22:21Z",
+          "payAsYouGo": { "mode": "unlimited", "usedCents": 0 },
+          "partialFailure": null
+        }
+        """;
+
+    private const string UnifiedSession = """
+        {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc","email":"person@example.test","oidc_issuer":"https://cursor.com"}
+        """;
+
+    private QuotaMonitor AgentWithCli(Script http, ListLog log, string output, int exitCode = 0, bool cli = true)
+    {
+        var path = Path.Combine(_root, "cli-config.json");
+        File.WriteAllText(path, "{\"codexBar\":{\"providers\":[\"grok\"],\"grokCliQuota\":" + (cli ? "true" : "false")
+            + "},\"pages\":[{\"id\":\"p\",\"title\":\"P\",\"enabled\":true,\"widgets\":[{\"id\":\"q\",\"type\":\"quotas\",\"x\":0,\"y\":0,\"w\":12,\"h\":6,\"options\":{\"providers\":[\"grok\"]}}]}]}");
+        return new QuotaMonitor(new ConfigStore(path), log)
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ => Task.FromResult(new ToolProcess.Result(exitCode, output, "")),
+        };
     }
 
     [Fact]
@@ -207,6 +241,398 @@ public sealed class GrokQuotaTests : IDisposable
     }
 
     [Fact]
+    public void UnifiedSessionIsDetectedAndUsageJsonBecomesAWeeklyCard()
+    {
+        var mixed = """
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2020-01-01T00:00:00Z","auth_mode":"oidc"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc","oidc_issuer":"https://cursor.com"}
+            }
+            """;
+        Assert.Equal(GrokQuota.AuthKind.Expired, GrokQuota.ReadAuth(mixed, Now).Kind);
+        Assert.True(GrokQuota.HasUnifiedSession(mixed, Now));
+        Assert.False(GrokQuota.HasUnifiedSession("""{"cursor::session":{"key":"xai-management","expires_at":"2027-02-03T10:18:13Z"}}""", Now));
+        Assert.False(GrokQuota.HasUnifiedSession("""{"cursor::session":{"key":"cursor-session-bearer","expires_at":"2020-01-01T00:00:00Z"}}""", Now));
+
+        var reading = GrokQuota.ParseUsage(UsageJson);
+        Assert.NotNull(reading);
+        Assert.Equal(69.03575297941495, reading.Value.Percent);
+        Assert.Equal("Weekly", reading.Value.Label);
+        Assert.Equal(7 * 86400L, reading.Value.WindowSec);
+        Assert.Equal(At("2026-12-22T17:22:21Z"), reading.Value.ResetsAt);
+        Assert.Equal("Premium", reading.Value.Tier);
+        Assert.Null(reading.Value.Extra);
+        Assert.False(reading.Value.HasPrepaid);
+        Assert.Null(GrokQuota.ParseUsage("""{"status":"error","usedPercent":10}"""));
+    }
+
+    [Fact]
+    public async Task AnExpiredXaiSignInUsesTheCliWhenAUnifiedSessionIsLive()
+    {
+        WriteAuth("""
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2020-01-01T00:00:00Z","auth_mode":"oidc","email":"person@example.test"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc","email":"person@example.test","oidc_issuer":"https://cursor.com"}
+            }
+            """);
+        var http = new Script { Reply = _ => throw new InvalidOperationException("the expired token was sent") };
+        var log = new ListLog();
+        var agent = AgentWithCli(http, log, UsageJson);
+        await agent.GrokTickAsync(Now, default);
+
+        Assert.Empty(http.Urls);
+        var grok = Assert.Single(agent.Snapshot(Now), p => p.Id == "grok");
+        Assert.Equal("Premium", grok.Plan);
+        Assert.Equal("Weekly", Assert.Single(grok.Limits).Label);
+        Assert.Equal(69.0, Math.Round(grok.Limits[0].Percent, 1));
+        Assert.Null(grok.Error);
+        var published = JsonSerializer.Serialize(agent.Snapshot(Now), ConfigStore.WriteOpts);
+        Assert.DoesNotContain("cursor-session-bearer", published, StringComparison.Ordinal);
+        Assert.DoesNotContain("fixture-bearer", published, StringComparison.Ordinal);
+        Assert.DoesNotContain("person@example.test", published, StringComparison.Ordinal);
+        Assert.DoesNotContain(log.Lines, line => line.Contains("cursor-session-bearer", StringComparison.Ordinal));
+        Assert.DoesNotContain(log.Lines, line => line.Contains("fixture-bearer", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AUnifiedSessionAloneUsesTheCli()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var http = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") };
+        var agent = AgentWithCli(http, new ListLog(), UsageJson);
+        await agent.GrokTickAsync(Now, default);
+        Assert.Empty(http.Urls);
+        Assert.Equal(69.0, Math.Round(Assert.Single(Assert.Single(agent.Snapshot(Now), p => p.Id == "grok").Limits).Percent, 1));
+    }
+
+    [Fact]
+    public async Task TheGrokCliWaitsTheConfiguredIntervalAfterAGoodReading()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var path = Path.Combine(_root, "cli-interval.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":5},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var calls = 0;
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") },
+            GrokUsageRun = _ =>
+            {
+                calls++;
+                return Task.FromResult(new ToolProcess.Result(0, UsageJson, ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Equal(1, calls);
+        await agent.GrokTickAsync(Now + QuotaMonitor.GrokHealthyMs, default);
+        Assert.Equal(1, calls); // 3 minutes is too soon when the CLI interval is 5
+        await agent.GrokTickAsync(Now + 5 * 60_000, default);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task HttpGrokBillingStillWaitsThreeMinutesWhenTheCliIntervalIsLonger()
+    {
+        WriteReady();
+        var path = Path.Combine(_root, "http-interval.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":10},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var http = new Script { Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/settings", StringComparison.Ordinal)
+            ? Json("""{"subscription_tier_display":"SuperGrok"}""")
+            : Json(Credits) };
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ => throw new InvalidOperationException("the Grok CLI was started"),
+        };
+        await agent.GrokTickAsync(Now, default);
+        var first = http.Urls.Count;
+        Assert.True(first > 0);
+        await agent.GrokTickAsync(Now + QuotaMonitor.GrokHealthyMs - 1, default);
+        Assert.Equal(first, http.Urls.Count);
+        await agent.GrokTickAsync(Now + QuotaMonitor.GrokHealthyMs, default);
+        Assert.True(http.Urls.Count > first);
+    }
+
+    [Fact]
+    public async Task AManualRefreshReadsTheGrokCliBeforeTheIntervalEnds()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var path = Path.Combine(_root, "cli-refresh.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":10},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var calls = 0;
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") },
+            GrokUsageRun = _ =>
+            {
+                calls++;
+                return Task.FromResult(new ToolProcess.Result(0, UsageJson, ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Equal(1, calls);
+        await agent.GrokTickAsync(Now + 60_000, default);
+        Assert.Equal(1, calls);
+        agent.OnGrokManualRefresh();
+        await agent.GrokTickAsync(Now + 60_000, default);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task AnUnrecognizedCliReplyWaitsAtLeastTheCliInterval()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var path = Path.Combine(_root, "cli-unrecognized.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":20},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var calls = 0;
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") },
+            GrokUsageRun = _ =>
+            {
+                calls++;
+                return Task.FromResult(new ToolProcess.Result(0, "{}", ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Equal(1, calls);
+        await agent.GrokTickAsync(Now + 15 * 60_000, default);
+        Assert.Equal(1, calls);
+        await agent.GrokTickAsync(Now + 20 * 60_000, default);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task ANewXaiSignInIsUsedBeforeTheCliIntervalEnds()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var path = Path.Combine(_root, "cli-then-http.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":10},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var calls = 0;
+        var http = new Script { Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/settings", StringComparison.Ordinal)
+            ? Json("""{"subscription_tier_display":"SuperGrok"}""")
+            : Json("""{"config":{"creditUsagePercent":10}}""") };
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ =>
+            {
+                calls++;
+                return Task.FromResult(new ToolProcess.Result(0, UsageJson, ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Equal(1, calls);
+        Assert.Empty(http.Urls);
+        WriteReady();
+        await agent.GrokTickAsync(Now + 60_000, default);
+        Assert.Equal(1, calls);
+        Assert.NotEmpty(http.Urls);
+        Assert.Equal(10, Assert.Single(Assert.Single(agent.Snapshot(Now), p => p.Id == "grok").Limits).Percent);
+    }
+
+    [Fact]
+    public async Task AnHttpRefusalWaitsOutTheCliIntervalUnlessThePhoneRefreshes()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var path = Path.Combine(_root, "cli-then-401.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true,"cliIntervalMinutes":10},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var calls = 0;
+        var http = new Script { Reply = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized) };
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ =>
+            {
+                calls++;
+                return Task.FromResult(new ToolProcess.Result(0, UsageJson, ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Equal(1, calls);
+        WriteAuth("""
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2026-12-01T00:00:00Z","auth_mode":"oidc"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc"}
+            }
+            """);
+        await agent.GrokTickAsync(Now + 60_000, default);
+        Assert.Single(http.Urls);
+        Assert.Equal(1, calls);
+        var grok = Assert.Single(agent.Snapshot(Now + 60_000), p => p.Id == "grok");
+        Assert.Null(grok.Error);
+        Assert.Equal(69.0, Math.Round(Assert.Single(grok.Limits).Percent, 1));
+        agent.OnGrokManualRefresh();
+        await agent.GrokTickAsync(Now + 60_000, default);
+        Assert.Equal(2, calls);
+    }
+
+    [Fact]
+    public async Task AManualRefreshStillWaitsOutAnHttpRetryAfter()
+    {
+        WriteReady();
+        var (agent, http, _) = Agent();
+        http.Reply = _ =>
+        {
+            var res = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            res.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(120));
+            return res;
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Single(http.Urls);
+        agent.OnGrokManualRefresh();
+        await agent.GrokTickAsync(Now + 30_000, default);
+        Assert.Single(http.Urls);
+    }
+
+    [Fact]
+    public async Task ARefreshReadsAgainAfterAnHttpRetryAfterExpiresEvenIfTheSignInWasMissing()
+    {
+        WriteReady();
+        var (agent, http, _) = Agent();
+        http.Reply = _ =>
+        {
+            var res = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            res.Headers.RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromSeconds(120));
+            return res;
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Single(http.Urls);
+        File.Delete(Path.Combine(_root, "auth.json"));
+        await agent.GrokTickAsync(Now + 120_000, default);
+        Assert.Single(http.Urls);
+        WriteReady();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/settings", StringComparison.Ordinal)
+            ? Json("""{"subscription_tier_display":"SuperGrok"}""")
+            : Json("""{"config":{"creditUsagePercent":10}}""");
+        agent.OnGrokManualRefresh();
+        await agent.GrokTickAsync(Now + 121_000, default);
+        Assert.True(http.Urls.Count > 1);
+        Assert.Equal(10, Assert.Single(Assert.Single(agent.Snapshot(Now + 121_000), p => p.Id == "grok").Limits).Percent);
+    }
+
+    [Fact]
+    public async Task ALiveXaiSignInDoesNotStartTheCli()
+    {
+        WriteAuth("""
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2026-12-01T00:00:00Z","auth_mode":"oidc"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc"}
+            }
+            """);
+        var (agent, http, _) = Agent();
+        http.Reply = req => req.RequestUri!.AbsolutePath.EndsWith("/settings", StringComparison.Ordinal)
+            ? Json("""{"subscription_tier_display":"SuperGrok"}""")
+            : Json("""{"config":{"creditUsagePercent":10}}""");
+        await agent.GrokTickAsync(Now, default);
+        Assert.NotEmpty(http.Urls);
+        Assert.All(http.Tokens, t => Assert.Equal(Token, t));
+        Assert.Equal(10, Assert.Single(Assert.Single(agent.Snapshot(Now), p => p.Id == "grok").Limits).Percent);
+    }
+
+    [Fact]
+    public async Task ARefusedXaiSignInFallsBackToTheCliWhenAUnifiedSessionIsLive()
+    {
+        WriteAuth("""
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2026-12-01T00:00:00Z","auth_mode":"oidc"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc"}
+            }
+            """);
+        var http = new Script { Reply = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized) };
+        var agent = AgentWithCli(http, new ListLog(), UsageJson);
+        await agent.GrokTickAsync(Now, default);
+        Assert.Single(http.Urls);
+        Assert.All(http.Tokens, t => Assert.Equal(Token, t));
+        var grok = Assert.Single(agent.Snapshot(Now), p => p.Id == "grok");
+        Assert.Null(grok.Error);
+        Assert.Equal(69.0, Math.Round(Assert.Single(grok.Limits).Percent, 1));
+    }
+
+    [Fact]
+    public async Task AGrokBuildSignInDoesNotStartTheCliWhileTheSwitchIsOff()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var http = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") };
+        var path = Path.Combine(_root, "cli-config.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":false},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var agent = new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ => throw new InvalidOperationException("the Grok CLI was started"),
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.Empty(http.Urls);
+        var grok = Assert.Single(agent.Snapshot(Now), p => p.Id == "grok");
+        Assert.Equal(QuotaMonitor.GrokCliOffMessage, grok.Error);
+        Assert.DoesNotContain("expired", grok.Error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task ACliExceptionStaysOffTheCard()
+    {
+        WriteAuth("{\"cursor::session\":" + UnifiedSession + "}");
+        var log = new ListLog();
+        var path = Path.Combine(_root, "cli-config.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{"providers":["grok"]}}]}]}""");
+        var agent = new QuotaMonitor(new ConfigStore(path), log)
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = new Script { Reply = _ => throw new InvalidOperationException("a billing request was sent") },
+            GrokUsageRun = _ => throw new IOException(@"C:\Users\someone\.grok\bin\grok.exe failed"),
+        };
+        await agent.GrokTickAsync(Now, default);
+        var grok = Assert.Single(agent.Snapshot(Now), p => p.Id == "grok");
+        Assert.Equal(QuotaMonitor.GrokCliFailedMessage, grok.Error);
+        Assert.DoesNotContain("someone", grok.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(@"C:\Users", grok.Error, StringComparison.Ordinal);
+        Assert.Contains(log.Lines, line => line.Contains("someone", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task TurningGrokOffDuringTheBillingRequestDoesNotStartTheCli()
+    {
+        WriteAuth("""
+            {
+              "https://auth.x.ai::fixture": {"key":"fixture-bearer","expires_at":"2026-12-01T00:00:00Z","auth_mode":"oidc"},
+              "cursor::session": {"key":"cursor-session-bearer","expires_at":"2027-02-03T10:18:13Z","auth_mode":"oidc"}
+            }
+            """);
+        var path = Path.Combine(_root, "cli-config.json");
+        File.WriteAllText(path, """{"codexBar":{"providers":["grok"],"grokCliQuota":true},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"q","type":"quotas","x":0,"y":0,"w":12,"h":6,"options":{}}]}]}""");
+        var store = new ConfigStore(path);
+        var started = false;
+        var http = new Script
+        {
+            Reply = _ =>
+            {
+                store.Get().CodexBar.Providers = ["claude"];
+                return new HttpResponseMessage(HttpStatusCode.Unauthorized);
+            },
+        };
+        var agent = new QuotaMonitor(store, new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ =>
+            {
+                started = true;
+                return Task.FromResult(new ToolProcess.Result(0, UsageJson, ""));
+            },
+        };
+        await agent.GrokTickAsync(Now, default);
+        Assert.False(started);
+        Assert.Single(http.Urls);
+        Assert.DoesNotContain(agent.Snapshot(Now), p => p.Id == "grok");
+    }
+
+    [Fact]
     public async Task ARefusalIsNotLoggedAndTheSameTokenIsNotSentAgain()
     {
         WriteReady();
@@ -246,6 +672,14 @@ public sealed class GrokQuotaTests : IDisposable
         var fresh = Path.Combine(_root, "fresh.json");
         File.WriteAllText(fresh, "{}");
         Assert.Contains("grok", new ConfigStore(fresh).Get().CodexBar.Providers);
+        Assert.False(new ConfigStore(fresh).Get().CodexBar.GrokCliQuota);
+
+        var malformed = Path.Combine(_root, "malformed.json");
+        File.WriteAllText(malformed, """{"codexBar":{"providers":["claude","grok"],"grokCliQuota":0,"rotate":false}}""");
+        var loaded = new ConfigStore(malformed).Get();
+        Assert.False(loaded.CodexBar.GrokCliQuota);
+        Assert.False(loaded.CodexBar.Rotate);
+        Assert.Equal(["claude", "grok"], loaded.CodexBar.Providers);
     }
 
     [Fact]
@@ -279,7 +713,12 @@ public sealed class GrokQuotaTests : IDisposable
         var path = Path.Combine(_root, "config.json");
         File.WriteAllText(path, config);
         var http = new Script { Reply = _ => Json(Credits) };
-        return (new QuotaMonitor(new ConfigStore(path), new ListLog()) { GrokAuthPath = Path.Combine(_root, "auth.json"), HttpHandler = http }, http);
+        return (new QuotaMonitor(new ConfigStore(path), new ListLog())
+        {
+            GrokAuthPath = Path.Combine(_root, "auth.json"),
+            HttpHandler = http,
+            GrokUsageRun = _ => throw new InvalidOperationException("the Grok CLI was started"),
+        }, http);
     }
 
     // A second, enabled page without quotas: the agent re-enables the first page when every page is off.

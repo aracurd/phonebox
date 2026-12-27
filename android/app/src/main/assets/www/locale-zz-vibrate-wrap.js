@@ -1,0 +1,28 @@
+// Settings › Display › Vibrate on page wrap (#2246): the one checkbox label, in the 25 languages of the panel.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.display.vibratePageWrap": "Vibrate on page wrap: swiping from the last page to the first, and back" } },
+  "tr": { "strings": { "s.display.vibratePageWrap": "Sayfa başına dönerken titret: son sayfadan ilk sayfaya ve geri kaydırırken" } },
+  "de": { "strings": { "s.display.vibratePageWrap": "Beim Seitensprung vibrieren: Wischen von der letzten zur ersten Seite und zurück" } },
+  "fr": { "strings": { "s.display.vibratePageWrap": "Vibrer au passage de la dernière à la première page, et inversement" } },
+  "es": { "strings": { "s.display.vibratePageWrap": "Vibrar al saltar de página: al deslizar de la última página a la primera, y al revés" } },
+  "it": { "strings": { "s.display.vibratePageWrap": "Vibra al salto di pagina: scorrendo dall'ultima pagina alla prima, e viceversa" } },
+  "pt": { "strings": { "s.display.vibratePageWrap": "Vibrar ao saltar de página: ao deslizar da última página para a primeira, e ao contrário" } },
+  "pt-BR": { "strings": { "s.display.vibratePageWrap": "Vibrar ao voltar ao início: ao deslizar da última página para a primeira, e vice-versa" } },
+  "ro": { "strings": { "s.display.vibratePageWrap": "Vibrează la saltul de pagină: la glisarea de la ultima pagină la prima, și invers" } },
+  "nl": { "strings": { "s.display.vibratePageWrap": "Trillen bij het omslaan van pagina's: van de laatste pagina naar de eerste, en terug" } },
+  "pl": { "strings": { "s.display.vibratePageWrap": "Wibruj przy przeskoku stron: przesunięcie z ostatniej strony na pierwszą i z powrotem" } },
+  "ru": { "strings": { "s.display.vibratePageWrap": "Вибрация при переходе между краями: с последней страницы на первую и обратно" } },
+  "el": { "strings": { "s.display.vibratePageWrap": "Δόνηση στην αλλαγή άκρου σελίδων: από την τελευταία σελίδα στην πρώτη και αντίστροφα" } },
+  "vi": { "strings": { "s.display.vibratePageWrap": "Rung khi lật vòng trang: vuốt từ trang cuối về trang đầu và ngược lại" } },
+  "zh": { "strings": { "s.display.vibratePageWrap": "翻页回绕时振动：从最后一页滑到第一页，以及反向" } },
+  "ja": { "strings": { "s.display.vibratePageWrap": "ページが端でつながるときに振動：最後のページから最初のページへ、またその逆" } },
+  "ko": { "strings": { "s.display.vibratePageWrap": "페이지 끝에서 넘어갈 때 진동: 마지막 페이지에서 첫 페이지로, 또는 그 반대로" } },
+  "id": { "strings": { "s.display.vibratePageWrap": "Getar saat halaman berputar: menggeser dari halaman terakhir ke pertama, dan sebaliknya" } },
+  "th": { "strings": { "s.display.vibratePageWrap": "สั่นเมื่อหน้าวนกลับ: ปัดจากหน้าสุดท้ายไปหน้าแรก และย้อนกลับ" } },
+  "uk": { "strings": { "s.display.vibratePageWrap": "Вібрація при переході між краями: з останньої сторінки на першу і навпаки" } },
+  "hi": { "strings": { "s.display.vibratePageWrap": "पेज लौटने पर कंपन: आख़िरी पेज से पहले पेज पर और वापस स्वाइप करते समय" } },
+  "cs": { "strings": { "s.display.vibratePageWrap": "Vibrovat při přeskoku stránek: přejetí z poslední stránky na první a zpět" } },
+  "ar": { "strings": { "s.display.vibratePageWrap": "اهتزاز عند التفاف الصفحات: عند السحب من الصفحة الأخيرة إلى الأولى والعكس" } },
+  "fa": { "strings": { "s.display.vibratePageWrap": "لرزش هنگام چرخش صفحه‌ها: کشیدن از آخرین صفحه به اولین و برعکس" } },
+  "zh-Hant": { "strings": { "s.display.vibratePageWrap": "翻頁繞回時震動：從最後一頁滑到第一頁，以及反向" } }
+}));

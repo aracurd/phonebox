@@ -139,3 +139,30 @@ test('a rule hold pauses rotation and its back lands', async ({ page }) => {
   await waitFor(page, async () => (await state(page)).cur === from);
   expect((await state(page)).hold).toBe(false);
 });
+
+test('a page can have its own rotation time', async ({ page }) => {
+  await demo(page);
+  const r = await page.evaluate(async () => {
+    const M = await import('/panel/main.js');
+    const d = M.cfg.display;
+    const cur = M.pages[M.curPage].id;
+    const other = M.pages.find((p) => p.id && p.id !== cur).id;
+    const now = Date.now();
+    // longer than the global time: not due at 31 s, due past its own 120 s
+    d.rotationSec = 5; d.rotationPageSec = { [cur]: 120 };
+    const longer = { at31: M.rotationDue(now + 31000), at130: M.rotationDue(now + 130000) };
+    // shorter than the global time: due at 40 s although the global time is 120 s
+    d.rotationSec = 120; d.rotationPageSec = { [cur]: 30 };
+    const shorter = { at20: M.rotationDue(now + 20000), at40: M.rotationDue(now + 40000) };
+    // another page's own time does not apply to this one
+    d.rotationSec = 5; d.rotationPageSec = { [other]: 120 };
+    const foreign = M.rotationDue(now + 31000);
+    d.rotationPageSec = null;
+    return { longer, shorter, foreign };
+  });
+  expect(r.longer.at31).toBeNull();
+  expect(r.longer.at130).not.toBeNull();
+  expect(r.shorter.at20).toBeNull();
+  expect(r.shorter.at40).not.toBeNull();
+  expect(r.foreign).not.toBeNull();
+});

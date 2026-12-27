@@ -84,3 +84,36 @@ test('a fresh request can load configuration from a restarted agent', async ({ p
   });
   expect(version).toBe(1);
 });
+
+test('a full offline cache warns, keeps the live config, and retries an unchanged response', async ({ page }) => {
+  await openPanel(page);
+  const result = await page.evaluate(async () => {
+    const panel = await import('/panel/main.js');
+    const originalFetch = window.fetch;
+    const originalSet = Storage.prototype.setItem;
+    const initial = panel.store.get('cfg');
+    let writes = 0, blocked = true;
+    window.fetch = (url, ...rest) => String(url).endsWith('/config')
+      ? Promise.resolve(Response.json({ version: 222, config: { display: { theme: 'midnight' } } }))
+      : originalFetch(url, ...rest);
+    Storage.prototype.setItem = function(key, value) {
+      if (key === 'cfg') {
+        writes++;
+        if (blocked) throw new DOMException('Full', 'QuotaExceededError');
+      }
+      return originalSet.call(this, key, value);
+    };
+    try {
+      await panel.loadConfig();
+      const failed = { theme: document.body.dataset.theme, cached: panel.store.get('cfg'), warning: !document.querySelector('#configCacheWarning').hidden };
+      blocked = false;
+      await panel.loadConfig();
+      return { initial, failed, recovered: { cached: panel.store.get('cfg').display.theme, warning: !document.querySelector('#configCacheWarning').hidden, writes } };
+    } finally {
+      Storage.prototype.setItem = originalSet;
+      window.fetch = originalFetch;
+    }
+  });
+  expect(result.failed).toEqual({ theme: 'midnight', cached: result.initial, warning: true });
+  expect(result.recovered).toEqual({ cached: 'midnight', warning: false, writes: 2 });
+});

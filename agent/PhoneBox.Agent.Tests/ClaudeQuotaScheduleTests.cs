@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using PhoneBox.Agent;
@@ -12,7 +13,15 @@ using Xunit;
 /// </summary>
 public sealed class ClaudeQuotaScheduleTests : IDisposable
 {
+    private sealed class Clock : TimeProvider
+    {
+        public long Milliseconds;
+        public override long TimestampFrequency => 1_000;
+        public override long GetTimestamp() => Milliseconds;
+    }
+
     private const long Minute = 60_000;
+    private readonly Clock _clock = new();
     private readonly string _dir = Directory.CreateTempSubdirectory("phonebox-claude-schedule-").FullName;
     private readonly FakeAnthropic _api = new();
     private readonly long _t0 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -31,6 +40,7 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
         CredentialsPath = Creds,
         HttpHandler = _api,
+        ClaudeClock = _clock,
         ReadKeychain = () => _keychain,
     };
 
@@ -68,6 +78,28 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
 
         await agent.ExtraClaudeTickAsync([], _t0 + 2 * Minute, default);
         Assert.DoesNotContain(agent.Snapshot(), p => p.Id.StartsWith("claude@"));
+    }
+
+    [Fact]
+    public async Task AnExtraFolderMarkedNoQuotaGetsNoCardAndNoRequestUntilItIsSwitchedBack()
+    {
+        var remote = Directory.CreateDirectory(Path.Combine(_dir, "remote")).FullName;
+        File.WriteAllText(Path.Combine(remote, ".credentials.json"), SignInJson("token-remote", _t0 + 3_600_000));
+        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
+        File.WriteAllText(Path.Combine(work, ".credentials.json"), SignInJson("token-work", _t0 + 3_600_000));
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var agent = Agent();
+
+        await agent.ExtraClaudeTickAsync([new() { Label = "remote", Dir = remote, NoQuota = true }, new() { Label = "work", Dir = work }], _t0, default);
+
+        var cards = agent.Snapshot();
+        Assert.DoesNotContain(cards, p => p.Id == "claude@remote"); // not even the "no sign-in" card
+        Assert.Single(cards, p => p.Id == "claude@work");
+        Assert.Equal(1, _api.Calls); // the folder kept out of the cards is never asked for its quota
+
+        // switched back: the card is there again, a typo'd folder included
+        await agent.ExtraClaudeTickAsync([new() { Label = "remote", Dir = Path.Combine(_dir, "missing") }], _t0 + 3 * Minute, default);
+        Assert.NotNull(Assert.Single(agent.Snapshot(), p => p.Id == "claude@remote").Error);
     }
 
     [Fact]
@@ -487,12 +519,15 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         SignIn("token-1", _t0 + 7_200_000);
         _api.Respond(HttpStatusCode.TooManyRequests, "{}", retryAfterSeconds: 120);
         var agent = Agent();
-        _api.OnSend = () => Thread.Sleep(2_000); // a slow answer
+        const long responseMs = 2_000;
+        _api.OnSend = () => _clock.Milliseconds += responseMs;
         await agent.ClaudeTickAsync(_t0, default);
         _api.OnSend = null;
-        await agent.ClaudeTickAsync(_t0 + 125_500, default); // 120 + 5 s after the request went out, not after the answer
+
+        var retryAt = _t0 + responseMs + 120_000 + 5_000; // Retry-After plus the safety margin
+        await agent.ClaudeTickAsync(retryAt - 1, default);
         Assert.Equal(1, _api.Calls);
-        await agent.ClaudeTickAsync(_t0 + 128_000, default);
+        await agent.ClaudeTickAsync(retryAt, default);
         Assert.Equal(2, _api.Calls);
     }
 
@@ -527,7 +562,7 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
         {
             // a second into this pass another agent is told to wait an hour (+5 s); this answer then takes 2 s
             File.WriteAllText(agent.ClaudeSchedulePath, $$"""{"nextAt":{{_t0 + 1_000 + 3_605_000}},"failures":1}""");
-            Thread.Sleep(2_000);
+            _clock.Milliseconds += 2_000;
         };
         await agent.ClaudeTickAsync(_t0, default);
         _api.OnSend = null;
@@ -798,6 +833,236 @@ public sealed class ClaudeQuotaScheduleTests : IDisposable
     [InlineData("""{"claudeAiOauth":{"accessToken":""}}""", false)]
     [InlineData("""{"claudeAiOauth":{"accessToken":"t"}}""", true)]
     public void ASignInNeedsAnAccessToken(string? json, bool expected) => Assert.Equal(expected, QuotaMonitor.HasCliSignIn(json));
+
+    // ---- only while something reads Claude's quota (QuotaMonitor.ClaudeRead) ----
+
+    private string ConfigPath => Path.Combine(_dir, "config.json");
+    private const string ClockOnly = """{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}""";
+    private const string ClaudeRing = """{"id":"q","title":"Q","widgets":[{"id":"r","type":"quotaring","x":0,"y":0,"w":2,"h":2,"options":{"provider":"claude"}}]}""";
+
+    private void Pages(string pages) =>
+        File.WriteAllText(ConfigPath, "{\"pages\":[" + pages + "]}");
+
+    private QuotaMonitor GatedAgent(ConfigStore store) => new(store, NullLogger<QuotaMonitor>.Instance)
+    {
+        ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
+        CredentialsPath = Creds,
+        HttpHandler = _api,
+        ClaudeClock = _clock,
+        ReadKeychain = () => _keychain,
+    };
+
+    private ConfigStore Shown(string pages)
+    {
+        Pages(pages);
+        return new ConfigStore(ConfigPath);
+    }
+
+    private static void Switch(ConfigStore store, string pages) => Assert.Null(store.Save("{\"pages\":[" + pages + "]}"));
+
+    private void Settings(string pages, string extraDirs) =>
+        File.WriteAllText(ConfigPath, "{\"claude\":{\"extraCredentialDirs\":" + extraDirs + "},\"pages\":[" + pages + "]}");
+
+    [Fact]
+    public async Task AnExtraAccountsWaitCountsFromWhenItWasAskedAfterASlowDefaultRequest()
+    {
+        SignIn("token-1", _t0 + 7_200_000);
+        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
+        File.WriteAllText(Path.Combine(work, ".credentials.json"), SignInJson("token-work", _t0 + 7_200_000));
+        Settings(ClaudeRing, JsonSerializer.Serialize(new[] { new { label = "work", dir = work } }));
+        var agent = GatedAgent(new ConfigStore(ConfigPath));
+        _api.Respond(HttpStatusCode.TooManyRequests, "{}", retryAfterSeconds: 120);
+        var slow = true;
+        _api.OnSend = () => { if (slow) { _clock.Milliseconds += 60_000; slow = false; } }; // the default request takes a minute
+        await agent.ClaudeReadTickAsync(_t0, default);
+        _api.OnSend = null;
+        Assert.Equal(2, _api.Calls);
+
+        // both were asked a minute in: 120 s and the margin from then, not from the start of the pass
+        await agent.ClaudeReadTickAsync(_t0 + 150_000, default);
+        Assert.Equal(2, _api.Calls);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        await agent.ClaudeReadTickAsync(_t0 + 186_000, default);
+        Assert.Equal(4, _api.Calls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnExtraAccountRemovedOrKeptOutWhileNothingReadsClaudeLosesItsCard(bool keptOut)
+    {
+        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
+        File.WriteAllText(Path.Combine(work, ".credentials.json"), SignInJson("token-work", _t0 + 7_200_000));
+        _api.Respond(HttpStatusCode.Unauthorized, "{}");
+        Settings(ClaudeRing, JsonSerializer.Serialize(new[] { new { label = "work", dir = work } }));
+        var store = new ConfigStore(ConfigPath);
+        var agent = GatedAgent(store);
+        await agent.ClaudeReadTickAsync(_t0, default);
+        Assert.NotNull(Assert.Single(agent.Snapshot(), p => p.Id == "claude@work").Error);
+
+        // nothing reads Claude any more, and the account goes (or is kept out of the cards)
+        var calls = _api.Calls;
+        Assert.Null(store.Save("{\"claude\":{\"extraCredentialDirs\":"
+            + (keptOut ? JsonSerializer.Serialize(new[] { new { label = "work", dir = work, noQuota = true } }) : "[]")
+            + "},\"pages\":[" + ClockOnly + "]}"));
+        File.Delete(Path.Combine(work, ".credentials.json")); // nothing may look for it
+        await agent.ClaudeReadTickAsync(_t0 + Minute, default);
+        Assert.DoesNotContain(agent.Snapshot(), p => p.Id.StartsWith("claude@"));
+        Assert.Equal(calls, _api.Calls);
+    }
+
+    [Fact]
+    public async Task AnExtraAccountThatStaysKeepsItsCardWhileNothingReadsClaude()
+    {
+        var work = Directory.CreateDirectory(Path.Combine(_dir, "work")).FullName;
+        File.WriteAllText(Path.Combine(work, ".credentials.json"), SignInJson("token-work", _t0 + 7_200_000));
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var dirs = JsonSerializer.Serialize(new[] { new { label = "work", dir = work } });
+        Settings(ClaudeRing, dirs);
+        var store = new ConfigStore(ConfigPath);
+        var agent = GatedAgent(store);
+        await agent.ClaudeReadTickAsync(_t0, default);
+        Assert.Null(store.Save("{\"claude\":{\"extraCredentialDirs\":" + dirs + "},\"pages\":[" + ClockOnly + "]}"));
+        await agent.ClaudeReadTickAsync(_t0 + Minute, default);
+        Assert.Equal(42, Assert.Single(agent.Snapshot(), p => p.Id == "claude@work").Limits.Single().Percent); // the last reading, with its age
+    }
+
+    [Fact]
+    public async Task WithNothingThatReadsClaudeNeitherTheSignInNorTheServerIsAsked()
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        var agent = GatedAgent(Shown(ClockOnly));
+        for (var t = _t0; t < _t0 + 10 * Minute; t += 30_000) await agent.ClaudeReadTickAsync(t, default);
+        Assert.Equal(0, _api.Calls);
+        Assert.Equal(0, agent._claudeCredentialsText.Opens);
+    }
+
+    [Fact]
+    public async Task OffAndOnDuringARetryAfterWaitSendsNothingBeforeIt()
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.TooManyRequests, "{}", retryAfterSeconds: 230);
+        var store = Shown(ClaudeRing);
+        var agent = GatedAgent(store);
+        await agent.ClaudeReadTickAsync(_t0, default);
+        Assert.Equal(1, _api.Calls);
+
+        _api.Respond(HttpStatusCode.OK, Usage);
+        Switch(store, ClockOnly);
+        await agent.ClaudeReadTickAsync(_t0 + Minute, default);
+        Switch(store, ClaudeRing);
+        await agent.ClaudeReadTickAsync(_t0 + 2 * Minute, default);
+        Switch(store, ClockOnly);
+        await agent.ClaudeReadTickAsync(_t0 + 3 * Minute, default);
+        Switch(store, ClaudeRing);
+        await agent.ClaudeReadTickAsync(_t0 + 3 * Minute + 30_000, default);
+        Assert.Equal(1, _api.Calls); // the server asked for 230 s, gate or no gate
+
+        await agent.ClaudeReadTickAsync(_t0 + 236_000, default);
+        Assert.Equal(2, _api.Calls);
+    }
+
+    [Fact]
+    public async Task OffAndOnWithARefusedTokenSendsItNoMore()
+    {
+        SignIn("revoked", _t0 + 7_200_000);
+        _api.Respond(HttpStatusCode.Unauthorized, """{"error":"invalid token"}""");
+        var store = Shown(ClaudeRing);
+        var agent = GatedAgent(store);
+        await agent.ClaudeReadTickAsync(_t0, default);
+        Assert.Equal(1, _api.Calls);
+
+        for (var i = 1; i <= 18; i++) // within the half hour after which the same token may be tried again
+        {
+            Switch(store, i % 2 == 0 ? ClaudeRing : ClockOnly);
+            await agent.ClaudeReadTickAsync(_t0 + i * 90_000, default);
+        }
+        Assert.Equal(1, _api.Calls); // the refused token is not sent again, however often the widget comes and goes
+
+        SignIn("renewed", _t0 + 7_200_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        Switch(store, ClaudeRing);
+        await agent.ClaudeReadTickAsync(_t0 + 31 * Minute, default);
+        Assert.Equal(2, _api.Calls);
+        Assert.Equal("renewed", _api.LastToken);
+    }
+
+    [Fact]
+    public async Task ARequestForTheQuotasReadsClaudeForTenMinutes()
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        long ticks = 5_000_000;
+        var agent = new QuotaMonitor(Shown(ClockOnly), NullLogger<QuotaMonitor>.Instance)
+        {
+            ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
+            CredentialsPath = Creds,
+            HttpHandler = _api,
+            ClaudeClock = _clock,
+            ReadKeychain = () => _keychain,
+            Ticks = () => ticks,
+        };
+        Assert.False(agent.ClaudeRead());
+        agent.Asked();
+        Assert.True(agent.ClaudeRead());
+        await agent.ClaudeReadTickAsync(_t0, default);
+        Assert.Equal(1, _api.Calls);
+        ticks += QuotaMonitor.AskedKeepsMs + 1;
+        Assert.False(agent.ClaudeRead());
+    }
+
+    [Fact]
+    public async Task ThePanelsOwnRequestsForAPageWithoutClaudeSendNothingAndAnotherRequestDoes()
+    {
+        SignIn("token-1", _t0 + 3_600_000);
+        _api.Respond(HttpStatusCode.OK, Usage);
+        long ticks = 5_000_000;
+        const string CodexOnly = """{"id":"q","title":"Q","widgets":[{"id":"w","type":"quotas","x":0,"y":0,"w":6,"h":4,"options":{"providers":["codex"]}}]}""";
+        var agent = new QuotaMonitor(Shown(CodexOnly), NullLogger<QuotaMonitor>.Instance)
+        {
+            ClaudeCachePath = Path.Combine(_dir, "claude-quota.json"),
+            CredentialsPath = Creds,
+            HttpHandler = _api,
+            ClaudeClock = _clock,
+            ReadKeychain = () => _keychain,
+            Ticks = () => ticks,
+        };
+        // the panel shows the Codex card and asks for the quotas every few seconds, for ten minutes
+        for (var t = 0L; t < 10 * Minute; t += 30_000)
+        {
+            agent.Asked(panel: true);
+            ticks += 30_000;
+            await agent.ClaudeReadTickAsync(_t0 + t, default);
+        }
+        Assert.True(agent.QuotasRead()); // CodexBar still counts the panel's requests
+        Assert.Equal(0, _api.Calls);
+        Assert.Equal(0, agent._claudeCredentialsText.Opens);
+
+        // the settings page or a script asks: Claude is read
+        agent.Asked();
+        await agent.ClaudeReadTickAsync(_t0 + 10 * Minute, default);
+        Assert.Equal(1, _api.Calls);
+    }
+
+    [Theory]
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"r","type":"quotaring","x":0,"y":0,"w":2,"h":2}]}]}""", true)] // a ring with no provider is Claude's
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"r","type":"quotaring","x":0,"y":0,"w":2,"h":2,"options":{"provider":""}}]}]}""", true)] // so is an empty one, as the panel draws it
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"r","type":"quotaring","x":0,"y":0,"w":2,"h":2,"options":{"provider":"codex"}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"w","type":"quotas","x":0,"y":0,"w":6,"h":4,"options":{"providers":["codex"]}}]}]}""", false)]
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"w","type":"quotas","x":0,"y":0,"w":6,"h":4,"options":{"providers":["claude","codex"]}}]}]}""", true)]
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"w","type":"pet","x":0,"y":0,"w":4,"h":3}]}]}""", true)]
+    [InlineData("""{"pages":[{"id":"q","title":"Q","widgets":[{"id":"w","type":"html","x":0,"y":0,"w":4,"h":3}]}]}""", true)]
+    [InlineData("""{"pages":[{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}],"rules":[{"id":"r","when":"quota-above","match":"claude","then":"shortcut","enabled":true}]}""", true)]
+    [InlineData("""{"pages":[{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}],"rules":[{"id":"r","when":"quota-error","then":"shortcut","enabled":true}]}""", true)]
+    [InlineData("""{"pages":[{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}],"rules":[{"id":"r","when":"quota-above","match":"codex|cursor","then":"shortcut","enabled":true}]}""", false)]
+    [InlineData("""{"pages":[{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}],"rules":[{"id":"r","when":"quota-above","match":"claude","then":"shortcut","enabled":false}]}""", false)]
+    [InlineData("""{"pages":[{"id":"c","title":"C","widgets":[{"id":"k","type":"clock","x":0,"y":0,"w":4,"h":3,"options":{"status":false}}]}]}""", false)]
+    public void WhatReadsClaudesQuota(string json, bool reads)
+    {
+        File.WriteAllText(ConfigPath, json);
+        Assert.Equal(reads, new ConfigStore(ConfigPath).Get().ReadsClaudeQuota());
+    }
 
     private sealed class FakeAnthropic : HttpMessageHandler
     {

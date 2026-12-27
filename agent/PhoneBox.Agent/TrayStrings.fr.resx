@@ -16,22 +16,22 @@
         <value>Paramètres…</value>
     </data>
     <data xml:space="preserve" name="openPanel">
-        <value>Ouvrir le panneau sur téléphone</value>
+        <value>Ouvrir le panneau sur le téléphone</value>
     </data>
     <data xml:space="preserve" name="editConfig">
-        <value>Edit config.json</value>
+        <value>Modifier config.json</value>
     </data>
     <data xml:space="preserve" name="openLog">
         <value>Ouvrir le journal</value>
     </data>
     <data xml:space="preserve" name="autostart">
-        <value>Commencer par Windows</value>
+        <value>Démarrer avec Windows</value>
     </data>
     <data xml:space="preserve" name="quit">
-        <value>Quittez</value>
+        <value>Quitter</value>
     </data>
     <data xml:space="preserve" name="connected">
-        <value>Téléphone connecté ( {0} )</value>
+        <value>Téléphone connecté ({0})</value>
     </data>
     <data xml:space="preserve" name="disconnected">
         <value>Aucun téléphone connecté</value>
@@ -40,7 +40,7 @@
         <value>PhoneBox — téléphone connecté</value>
     </data>
     <data xml:space="preserve" name="tooltipWaiting">
-        <value>PhoneBox — en attente de téléphone</value>
+        <value>PhoneBox — en attente du téléphone</value>
     </data>
     <data xml:space="preserve" name="autostartError">
         <value>Impossible de modifier le raccourci de démarrage: {0}</value>
@@ -53,5 +53,11 @@
     </data>
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox ne peut pas démarrer : le port {0} est réservé par Windows. Redémarrer l'ordinateur le libère généralement. Pour afficher les ports réservés, exécutez : netsh interface ipv4 show excludedportrange protocol=tcp</value>
+    </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} est branché en USB et attend que vous lui fassiez confiance. Cliquez pour ouvrir les réglages.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox n'a pas pu ouvrir le panneau sur le téléphone. Vérifiez que le téléphone est toujours connecté, puis réessayez.</value>
     </data>
 </root>

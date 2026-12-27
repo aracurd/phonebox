@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>تعذّر تشغيل PhoneBox: المنفذ ⁨{0}⁩ محجوز من Windows. إعادة تشغيل الكمبيوتر تحرّره عادةً. لعرض المنافذ المحجوزة، شغّل: ⁨netsh interface ipv4 show excludedportrange protocol=tcp⁩</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} موصول عبر USB وينتظر أن تثق به. انقر لفتح الإعدادات.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>تعذّر على PhoneBox فتح اللوحة على الهاتف. تحقّق من أن الهاتف ما زال متصلاً، ثم حاول مرة أخرى.</value>
+    </data>
 </root>

@@ -95,6 +95,46 @@ public sealed class PagePictureTests : IDisposable
     }
 
     [Fact]
+    public void FitAndPositionAreNormalizedAndReachThePhone()
+    {
+        var cfg = Config("""
+            {"pages":[
+              {"id":"def","title":"Def","widgets":[],"photoBg":{"enabled":true}},
+              {"id":"top","title":"Top","widgets":[],"photoBg":{"enabled":true,"fit":" CONTAIN ","position":" Top "}},
+              {"id":"bot","title":"Bot","widgets":[],"photoBg":{"enabled":true,"fit":"COVER","position":"BOTTOM"}},
+              {"id":"bad","title":"Bad","widgets":[],"photoBg":{"enabled":true,"fit":"stretch","position":"left"}}
+            ]}
+            """).Get();
+        (string, string) Frame(string id) { var bg = cfg.Pages.Single(p => p.Id == id).PhotoBg!; return (bg.Fit, bg.Position); }
+        Assert.Equal(("cover", "center"), Frame("def"));
+        Assert.Equal(("contain", "top"), Frame("top"));
+        Assert.Equal(("cover", "bottom"), Frame("bot"));
+        Assert.Equal(("cover", "center"), Frame("bad"));
+
+        using var doc = JsonDocument.Parse(JsonSerializer.Serialize(cfg.ToPublic(pagePicture: _ => 1), ConfigStore.WriteOpts));
+        var pages = doc.RootElement.GetProperty("pages").EnumerateArray().ToDictionary(p => p.GetProperty("id").GetString()!);
+        var topBg = pages["top"].GetProperty("photoBg");
+        Assert.Equal("contain", topBg.GetProperty("fit").GetString());
+        Assert.Equal("top", topBg.GetProperty("position").GetString());
+        var badBg = pages["bad"].GetProperty("photoBg");
+        Assert.Equal("cover", badBg.GetProperty("fit").GetString());
+        Assert.Equal("center", badBg.GetProperty("position").GetString());
+    }
+
+    [Theory]
+    [InlineData("null")]
+    [InlineData("123")]
+    [InlineData("true")]
+    [InlineData("{\"a\":[1]}")]
+    [InlineData("\"invalid\"")]
+    public void InvalidFitOrPositionReadsAsDefaultAndTheRestStillLoads(string bad)
+    {
+        var cfg = Config($"{{\"pages\":[{{\"id\":\"a\",\"title\":\"A\",\"widgets\":[],\"photoBg\":{{\"enabled\":true,\"dim\":30,\"fit\":{bad},\"position\":{bad}}}}}]}}").Get();
+        var bg = cfg.Pages.Single(p => p.Id == "a").PhotoBg!;
+        Assert.Equal(("cover", "center", 30), (bg.Fit, bg.Position, bg.Dim));
+    }
+
+    [Fact]
     public void APicturePageNeedsNoPhotoFolderScan()
     {
         var cfg = Config("""{"pages":[{"id":"a","title":"A","widgets":[],"photoBg":{"enabled":true,"source":"image"}}]}""");

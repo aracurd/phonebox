@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s n\'a pas accepté le code: il fonctionne une fois et pendant 5 minutes.Recommencez l\'appariement sur l\'ordinateur.</string>
     <string name="pair_failed_answer">%1$s a répondu à %2$d .</string>
     <string name="pair_failed_certificate">L\'ordinateur possède un certificat différent de celui indiqué par le code QR.</string>
+    <string name="pair_paste">Coller un lien d\'appairage</string>
+    <string name="pair_paste_empty">Le presse-papiers ne contient aucun lien d\'appairage. Sur l\'ordinateur, choisissez « Copier le lien d\'appariement », envoyez le lien à ce téléphone, copiez-le ici et réessayez.</string>
+    <string name="pair_paste_invalid">Le presse-papiers ne contient pas de lien d\'appairage PhoneBox complet. Copiez de nouveau le lien en entier et réessayez.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Le panneau ne peut pas fonctionner sur ce téléphone : Android n\'a pas pu démarrer son WebView. Certains téléphones Android 5 ne peuvent pas exécuter les versions de WebView dont PhoneBox a besoin.</string>
     <string name="bridge_title">Passerelle téléphone</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Les appels, les messages et les notifications d’applications s’affichent sur le Mac avec leur texte. Sélectionnez les applications une par une ou activez Toutes les applications. Activez aussi les notifications du téléphone dans les réglages du pont sur le Mac.</string>
     <string name="bridge_media_switch">Afficher la musique du téléphone dans Lecture en cours</string>
     <string name="bridge_media_help">Le morceau qui joue sur ce téléphone s’affiche dans le widget Lecture en cours quand l’ordinateur ne lit rien, et les boutons du widget le contrôlent. Il ne quitte jamais le téléphone. Nécessite l’accès aux notifications.</string>
+    <string name="bridge_badges_switch">Afficher les pastilles de notification dans le widget Applications</string>
+    <string name="bridge_badges_help">Chaque application du widget Applications indique ses notifications en attente par un point ou un nombre, qui disparaît quand vous les lisez ou les effacez. Elles sont seulement comptées : leur texte n’est pas conservé et les nombres ne quittent jamais le téléphone. Nécessite l’accès aux notifications. Choisissez ensuite Point ou Nombre dans l’option Pastilles de notification du widget.</string>
     <string name="bridge_access_missing">L\'accès aux notifications n\'est pas encore autorisé. PhoneBox en a besoin pour voir vos notifications.</string>
     <string name="bridge_access_granted">L\'accès aux notifications est autorisé.</string>
     <string name="bridge_access_button">Autoriser l\'accès aux notifications</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">La dernière notification n\'a pas atteint le Mac ; elle est conservée deux minutes</string>
     <string name="bridge_access_idle">L\'accès aux notifications est autorisé, mais Android n\'a pas encore démarré l\'écouteur. Rouvrez cet écran ou vérifiez le réglage de batterie de PhoneBox.</string>
     <string name="no_clock_app">Aucune app d\'horloge trouvée</string>
+    <string name="safe_graphics_on">PhoneBox a planté deux fois en 15 minutes, probablement à cause du pilote graphique de ce téléphone. Il utilise maintenant des graphismes sûrs (sans flou ni effets de verre). Vous pouvez le modifier sous Graphismes dans l\'aperçu des pages.</string>
+    <string name="safe_graphics_software">PhoneBox dessine maintenant le panneau par logiciel, ce qui peut être plus lent : il a de nouveau planté avec les effets désactivés, probablement à cause du pilote graphique de ce téléphone. Vous pouvez le modifier sous Graphismes dans l\'aperçu des pages.</string>
+    <string name="conn_direct_wifi_standby">Laisser l’écran s’éteindre quand l’agent ne répond plus en Wi-Fi</string>
+    <string name="bridge_players_title">Ordre des lecteurs</string>
+    <string name="bridge_players_help">Choisissez l’ordre des icônes des lecteurs dans Lecture en cours. Vous pouvez aussi maintenir et faire glisser une icône sur le panneau.</string>
+    <string name="bridge_players_empty">Aucun lecteur multimédia trouvé sur ce téléphone.</string>
+    <string name="bridge_players_reset">Réinitialiser l’ordre</string>
+    <string name="bridge_players_up">Monter %1$s</string>
+    <string name="bridge_players_down">Descendre %1$s</string>
+    <string name="conn_local_weather">Météo selon la position du téléphone</string>
+    <string name="conn_local_weather_hint">Quand le panneau est ouvert, la position approximative est envoyée à Open-Meteo. Sinon, la ville enregistrée sert de solution de repli.</string>
+    <string name="weather_here">Position actuelle</string>
 </resources>

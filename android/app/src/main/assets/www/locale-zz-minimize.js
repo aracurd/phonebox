@@ -1,0 +1,28 @@
+// Labels for the Minimize entry (the All pages overview) and the optional corner button (Settings › Display).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "panel.minimize": "Minimize", "s.display.minimizeButton": "A small Minimize button in the corner of the panel" } },
+  "tr": { "strings": { "panel.minimize": "Küçült", "s.display.minimizeButton": "Panelin köşesinde küçük bir Küçült düğmesi" } },
+  "de": { "strings": { "panel.minimize": "Minimieren", "s.display.minimizeButton": "Eine kleine Schaltfläche „Minimieren“ in der Ecke des Panels" } },
+  "fr": { "strings": { "panel.minimize": "Réduire", "s.display.minimizeButton": "Un petit bouton Réduire dans un coin du panneau" } },
+  "es": { "strings": { "panel.minimize": "Minimizar", "s.display.minimizeButton": "Un pequeño botón Minimizar en la esquina del panel" } },
+  "it": { "strings": { "panel.minimize": "Riduci a icona", "s.display.minimizeButton": "Un piccolo pulsante Riduci a icona nell'angolo del pannello" } },
+  "pt": { "strings": { "panel.minimize": "Minimizar", "s.display.minimizeButton": "Um pequeno botão Minimizar no canto do painel" } },
+  "pt-BR": { "strings": { "panel.minimize": "Minimizar", "s.display.minimizeButton": "Um pequeno botão Minimizar no canto do painel" } },
+  "ro": { "strings": { "panel.minimize": "Minimizează", "s.display.minimizeButton": "Un mic buton Minimizează în colțul panoului" } },
+  "nl": { "strings": { "panel.minimize": "Minimaliseren", "s.display.minimizeButton": "Een kleine knop Minimaliseren in de hoek van het paneel" } },
+  "pl": { "strings": { "panel.minimize": "Minimalizuj", "s.display.minimizeButton": "Mały przycisk Minimalizuj w rogu panelu" } },
+  "ru": { "strings": { "panel.minimize": "Свернуть", "s.display.minimizeButton": "Небольшая кнопка «Свернуть» в углу панели" } },
+  "el": { "strings": { "panel.minimize": "Ελαχιστοποίηση", "s.display.minimizeButton": "Ένα μικρό κουμπί Ελαχιστοποίηση στη γωνία του πίνακα" } },
+  "vi": { "strings": { "panel.minimize": "Thu nhỏ", "s.display.minimizeButton": "Một nút Thu nhỏ ở góc bảng điều khiển" } },
+  "zh": { "strings": { "panel.minimize": "最小化", "s.display.minimizeButton": "在面板角落显示一个小的“最小化”按钮" } },
+  "ja": { "strings": { "panel.minimize": "最小化", "s.display.minimizeButton": "パネルの隅に小さな「最小化」ボタンを表示" } },
+  "ko": { "strings": { "panel.minimize": "최소화", "s.display.minimizeButton": "패널 모서리에 작은 최소화 버튼 표시" } },
+  "id": { "strings": { "panel.minimize": "Minimalkan", "s.display.minimizeButton": "Tombol Minimalkan kecil di sudut panel" } },
+  "th": { "strings": { "panel.minimize": "ย่อ", "s.display.minimizeButton": "ปุ่มย่อขนาดเล็กที่มุมแผง" } },
+  "uk": { "strings": { "panel.minimize": "Згорнути", "s.display.minimizeButton": "Невелика кнопка «Згорнути» в куті панелі" } },
+  "hi": { "strings": { "panel.minimize": "छोटा करें", "s.display.minimizeButton": "पैनल के कोने में एक छोटा “छोटा करें” बटन" } },
+  "cs": { "strings": { "panel.minimize": "Minimalizovat", "s.display.minimizeButton": "Malé tlačítko Minimalizovat v rohu panelu" } },
+  "ar": { "strings": { "panel.minimize": "تصغير", "s.display.minimizeButton": "زر تصغير صغير في زاوية اللوحة" } },
+  "zh-Hant": { "strings": { "panel.minimize": "最小化", "s.display.minimizeButton": "在面板角落顯示一個小的「最小化」按鈕" } },
+  "fa": { "strings": { "panel.minimize": "کوچک کردن", "s.display.minimizeButton": "یک دکمهٔ کوچک «کوچک کردن» در گوشهٔ پنل" } }
+}));

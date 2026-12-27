@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s tidak menerima kode. Kode hanya dapat digunakan sekali dan berlaku selama 5 menit. Mulai lagi penyandingan di komputer.</string>
     <string name="pair_failed_answer">%1$s mengembalikan respons %2$d.</string>
     <string name="pair_failed_certificate">Sertifikat komputer berbeda dari yang tercantum pada kode QR. Mulai lagi penyandingan.</string>
+    <string name="pair_paste">Tempel tautan pasangan</string>
+    <string name="pair_paste_empty">Tidak ada tautan pasangan di papan klip. Di komputer, pilih “Salin tautan pasangan”, kirim tautannya ke ponsel ini, salin di sini, lalu coba lagi.</string>
+    <string name="pair_paste_invalid">Papan klip tidak berisi tautan pasangan PhoneBox yang lengkap. Salin lagi seluruh tautannya, lalu coba lagi.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Panel tidak bisa berjalan di ponsel ini: Android tidak dapat memulai WebView. Beberapa ponsel Android 5 tidak dapat menjalankan versi WebView yang dibutuhkan PhoneBox.</string>
     <string name="bridge_title">Jembatan ponsel</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Panggilan, pesan, dan notifikasi aplikasi muncul di Mac beserta teksnya. Pilih aplikasi satu per satu atau aktifkan Semua aplikasi. Aktifkan juga notifikasi ponsel di pengaturan Jembatan ponsel pada Mac.</string>
     <string name="bridge_media_switch">Tampilkan musik ponsel di Sedang diputar</string>
     <string name="bridge_media_help">Lagu yang diputar di ponsel ini muncul di widget Sedang diputar saat komputer tidak memutar apa pun, dan tombol widget mengendalikannya. Tidak pernah keluar dari ponsel. Memerlukan akses notifikasi.</string>
+    <string name="bridge_badges_switch">Tampilkan lencana notifikasi di widget Aplikasi</string>
+    <string name="bridge_badges_help">Setiap aplikasi di widget Aplikasi menampilkan notifikasi yang menunggu sebagai titik atau angka, yang hilang saat Anda membaca atau menghapusnya. Notifikasi hanya dihitung: teksnya tidak disimpan dan angkanya tidak pernah keluar dari ponsel. Memerlukan akses notifikasi. Lalu pilih Titik atau Jumlah di opsi Lencana notifikasi pada widget.</string>
     <string name="bridge_access_missing">Akses notifikasi belum diizinkan. PhoneBox membutuhkannya untuk melihat notifikasi Anda.</string>
     <string name="bridge_access_granted">Akses notifikasi diizinkan.</string>
     <string name="bridge_access_button">Izinkan akses notifikasi</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">Notifikasi terakhir tidak sampai ke Mac; disimpan selama dua menit</string>
     <string name="bridge_access_idle">Akses notifikasi diizinkan, tetapi Android belum memulai pendengarnya. Buka layar ini lagi, atau periksa pengaturan baterai PhoneBox.</string>
     <string name="no_clock_app">Aplikasi jam tidak ditemukan</string>
+    <string name="safe_graphics_on">PhoneBox mogok dua kali dalam 15 menit, kemungkinan karena driver grafis ponsel ini. Sekarang aplikasi memakai grafis aman (tanpa efek buram dan kaca). Anda dapat mengubahnya di Grafis pada ringkasan halaman.</string>
+    <string name="safe_graphics_software">PhoneBox sekarang menggambar panel lewat perangkat lunak, yang bisa lebih lambat: aplikasi mogok lagi dengan efek dimatikan, kemungkinan karena driver grafis ponsel ini. Anda dapat mengubahnya di Grafis pada ringkasan halaman.</string>
+    <string name="conn_direct_wifi_standby">Izinkan layar tidur saat agen berhenti merespons melalui Wi-Fi</string>
+    <string name="bridge_players_title">Urutan pemutar</string>
+    <string name="bridge_players_help">Pilih urutan ikon pemutar yang ditampilkan di Sedang diputar. Anda juga dapat menahan dan menyeret ikon langsung di panel.</string>
+    <string name="bridge_players_empty">Tidak ada pemutar media yang ditemukan di ponsel ini.</string>
+    <string name="bridge_players_reset">Setel ulang urutan</string>
+    <string name="bridge_players_up">Pindahkan %1$s ke atas</string>
+    <string name="bridge_players_down">Pindahkan %1$s ke bawah</string>
+    <string name="conn_local_weather">Cuaca sesuai lokasi ponsel</string>
+    <string name="conn_local_weather_hint">Saat panel terbuka, perkiraan lokasi dikirim ke Open-Meteo. Jika lokasi tidak tersedia, kota tersimpan digunakan.</string>
+    <string name="weather_here">Lokasi saat ini</string>
 </resources>

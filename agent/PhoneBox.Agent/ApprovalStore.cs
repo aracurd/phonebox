@@ -22,11 +22,18 @@ namespace PhoneBox.Agent;
 /// <param name="UntitledProject">The name a card must show when WorkBuddy chat-title sharing is off, captured when
 /// the card is created: once <see cref="Project"/> holds a chat title the title cannot be taken back out of it.
 /// Only WorkBuddy cards carry one; other sources keep their project as before.</param>
+/// <param name="Machine">For Claude Code on another machine: the name of the machine whose key the hook carried, set on
+/// this computer (never taken from the request). The phone shows the card as remote, with that name. Null for a request
+/// from this computer.</param>
+/// <param name="MachineId">The id of that machine: what the card belongs to. Withdrawals and the cap on waiting cards
+/// go by it, so renaming a machine keeps its cards its own and a name given to another machine later never matches
+/// them. Kept on this computer: the phone gets the name only.</param>
 public sealed record Approval(string Id, string Source, string Session, string Project, string Cwd, string Tool, string Detail,
     string? Description, long CreatedAt, long ExpiresAt, string Kind = "permission",
     ApprovalOption[]? Options = null, bool Custom = false, bool Always = false,
     long AlwaysNotBefore = 0, string? AlwaysPattern = null, bool HighRisk = false, bool Reply = false,
-    string? UntitledProject = null);
+    string? UntitledProject = null, string? Machine = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] string? MachineId = null);
 
 /// <summary>One answer an agent question can be answered with.</summary>
 public sealed record ApprovalOption(string Value, string Label, string? Description);
@@ -43,6 +50,11 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
 
     private sealed record Pending(Approval Approval, TaskCompletionSource<string?> Decision);
     private readonly ConcurrentDictionary<string, Pending> _pending = new();
+    /// <summary>The longest text a permission card shows. It is never cut: a longer request gets no card.</summary>
+    internal const int MaxPermissionDetail = 12_000;
+    /// <summary>Cards one remote Claude Code machine may have waiting at once (see <see cref="Approval.MachineId"/>).</summary>
+    internal const int MaxPerMachine = 20;
+    private readonly object _machineGate = new();
 
     /// <summary>When the phone last polled the agent; approvals are only offered to a phone that is actually there.</summary>
     public static long PhoneLastSeen;
@@ -90,25 +102,68 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
     public void RememberedAlways(string source, string tool, string folder) =>
         log.LogInformation("{Source} Allow always remembered: {Tool} in {Folder}", source, tool, folder);
 
-    public async Task<string?> AskAsync(Approval a, CancellationToken aborted)
+    /// <param name="waitForPhone">Keep the card until its expiry even when no phone is connected, so a phone that
+    /// connects later still gets it (Claude Code's "Keep prompts waiting while the phone is away"). Only for a caller
+    /// whose agent keeps asking in its own window meanwhile: one that waits for the hook would stall.</param>
+    public async Task<string?> AskAsync(Approval a, CancellationToken aborted, bool waitForPhone = false)
     {
-        if (!PhoneConnected)
+        // Allow stands for the whole request, so one the card cannot show whole is asked on the computer, as without a phone
+        if (a.Kind == "permission" && a.Detail.Length > MaxPermissionDetail)
+        {
+            log.LogInformation("approval: a {Source} request of {Length} characters is too long for the phone's card; it is asked on the computer",
+                a.Source, a.Detail.Length);
+            return null;
+        }
+        var away = !PhoneConnected;
+        if (away && !waitForPhone)
         {
             // said in the log: a prompt that never reaches the phone is otherwise invisible (#497)
-            var seen = Interlocked.Read(ref PhoneLastSeen);
-            Skipped(a.Source, seen == 0 ? "the phone has not been seen since the agent started"
-                : $"the phone was last seen {Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - seen) / 1000} s ago");
+            Skipped(a.Source, LastSeen());
             return null;
         }
         if (a.ExpiresAt <= _clock.GetUtcNow().ToUnixTimeMilliseconds()) return null;
         var pending = new Pending(a, new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously));
-        _pending[a.Id] = pending;
+        // DSH's card id comes from outside the agent, so it must not take over an id that is already waiting: replacing
+        // that card would leave it unanswerable. Every other agent keeps its own re-offer behaviour (OpenCode re-offers
+        // the same id and replaces its own card; AskAsync's cleanup is guarded so the newer entry survives).
+        if (a.MachineId is null)
+        {
+            var added = _pending.TryAdd(a.Id, pending);
+            if (!added && a.Source == "DSH")
+            {
+                log.LogWarning("approval {Id}: already waiting for {Other}, so this DSH card was refused",
+                    a.Id, _pending.TryGetValue(a.Id, out var waiting) ? waiting.Approval.Source : "another agent");
+                return null;
+            }
+            if (!added) _pending[a.Id] = pending;
+        }
+        else
+        {
+            // another machine has at most MaxPerMachine cards waiting, so a stuck or compromised one cannot flood the
+            // phone: past it there is no decision and Claude Code asks on that machine
+            lock (_machineGate)
+            {
+                if (_pending.Values.Count(p => p.Approval.MachineId == a.MachineId) >= MaxPerMachine)
+                {
+                    Skipped(a.Source, $"remote machine {a.Machine} already has {MaxPerMachine} cards waiting");
+                    return null;
+                }
+                _pending[a.Id] = pending;
+            }
+        }
         events.Emit("approval", JsonSerializer.SerializeToElement(new { id = a.Id }));
         // the log follows the card's read path: with title sharing off, the workspace name is logged
         // instead of the chat title, so logs people attach to bug reports keep prompt-derived text out
         var loggedProject = a.Source == "WorkBuddy" && a.UntitledProject is { } plain
             && !(config?.Get().WorkBuddy.ShareSessionTitles ?? false) ? plain : a.Project;
-        log.LogInformation("approval {Id}: {Tool} in {Project} sent to the phone", a.Id, a.Tool, loggedProject);
+        if (away)
+        {
+            // the card is in Snapshot() from now on, so the phone shows it at its next poll if it comes back in time
+            if (a.Machine is null) log.LogInformation("approval {Id}: {Tool} in {Project} waits for the phone ({Reason})", a.Id, a.Tool, loggedProject, LastSeen());
+            else log.LogInformation("approval {Id}: {Tool} in {Project} from remote machine {Machine} waits for the phone ({Reason})", a.Id, a.Tool, loggedProject, a.Machine, LastSeen());
+        }
+        else if (a.Machine is null) log.LogInformation("approval {Id}: {Tool} in {Project} sent to the phone", a.Id, a.Tool, loggedProject);
+        else log.LogInformation("approval {Id}: {Tool} in {Project} from remote machine {Machine} sent to the phone", a.Id, a.Tool, loggedProject, a.Machine);
         try
         {
             // exactly the time left: Decide refuses an answer from the expiry on, so waiting longer only delays the terminal
@@ -124,11 +179,21 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
         finally
         {
             // Only this ask's own pending entry goes: a withdrawn offer whose id was re-offered in the meantime
-            // must not drop the newer card's pending (same id, newer approval)
-            if (_pending.TryGetValue(a.Id, out var current) && ReferenceEquals(current, pending))
-                _pending.TryRemove(new KeyValuePair<string, Pending>(a.Id, current));
-            events.Emit("approval-done", JsonSerializer.SerializeToElement(new { id = a.Id }));
+            // must not drop the newer card's pending (same id, newer approval) or emit a stale approval-done
+            var replaced = _pending.TryGetValue(a.Id, out var current) && !ReferenceEquals(current, pending);
+            if (!replaced)
+            {
+                _pending.TryRemove(new KeyValuePair<string, Pending>(a.Id, pending));
+                events.Emit("approval-done", JsonSerializer.SerializeToElement(new { id = a.Id }));
+            }
         }
+    }
+
+    private static string LastSeen()
+    {
+        var seen = Interlocked.Read(ref PhoneLastSeen);
+        return seen == 0 ? "the phone has not been seen since the agent started"
+            : $"the phone was last seen {Math.Max(0, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - seen) / 1000} s ago";
     }
 
     public bool Decide(string id, string decision, string? value = null)
@@ -188,15 +253,18 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
     /// <summary>
     /// The coding agent went on without the phone (the user answered in its own window), so its cards leave the phone
     /// now instead of at their expiry. With a tool and detail, only the card for that request; without, every card of
-    /// the session, except the cards titled <paramref name="exceptTool"/>. Returns how many cards were withdrawn.
+    /// the session, except the cards titled <paramref name="exceptTool"/>. Only the cards of the machine whose id is
+    /// <paramref name="machineId"/> (null: this computer), so one machine never withdraws another's or this computer's.
+    /// Returns how many cards were withdrawn.
     /// </summary>
-    public int Withdraw(string source, string session, string? tool = null, string? detail = null, string? exceptTool = null)
+    public int Withdraw(string source, string session, string? tool = null, string? detail = null, string? exceptTool = null,
+        string? machineId = null)
     {
         var n = 0;
         foreach (var p in _pending.Values)
         {
             var a = p.Approval;
-            if (a.Source != source || a.Session != session) continue;
+            if (a.Source != source || a.Session != session || a.MachineId != machineId) continue;
             if (tool is not null && (a.Tool != tool || a.Detail != detail)) continue;
             if (exceptTool is not null && a.Tool == exceptTool) continue;
             // AskAsync wakes with no decision, drops the pending entry and tells the phone (approval-done)
@@ -207,5 +275,81 @@ public sealed class ApprovalStore(PushStore events, ILogger<ApprovalStore> log, 
         return n;
     }
 
+    /// <summary>
+    /// Withdraw one exact pending card by id, without a decision. Used when another answerer (e.g. the computer's
+    /// own approval UI) won the same request: the phone card leaves at once instead of lingering until expiry.
+    /// Returns true only when this call was the one that woke the pending request.
+    /// </summary>
+    public bool WithdrawById(string id, string? source = null)
+    {
+        if (!_pending.TryGetValue(id, out var p)) return false;
+        // Only the integration that asked may take a card back: the endpoint is on loopback, so without this another
+        // local process that learned a card id could withdraw someone else's approval.
+        if (source is not null && p.Approval.Source != source) return false;
+        // Remove synchronously so Snapshot() (what the phone polls) never shows a withdrawn card, even for the brief
+        // window before AskAsync's finally runs. TryRemove with the pair itself keeps a re-offered card with the same id.
+        if (!_pending.TryRemove(new KeyValuePair<string, Pending>(id, p))) return false;
+        if (!p.Decision.TrySetResult(null)) return false;
+        // AskAsync's finally still emits approval-done when it wakes; no duplicate needed here.
+        log.LogInformation("approval {Id}: withdrawn, answered elsewhere", id);
+        return true;
+    }
+
     public static string NewId() => Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(6)).ToLowerInvariant();
+}
+
+/// <summary>The decision endpoint of the approval cards, mapped by Program.cs and, behind the real gate, by the tests.</summary>
+internal static class ApprovalApi
+{
+    /// <summary>
+    /// <c>POST /api/approvals/{id}</c>: Allow, Deny or an answer, from the phone (or a paired browser panel) only. The local
+    /// port is refused: any program on this computer can reach it, and the prompt it would answer is the one that asks
+    /// whether such a program may run a command.
+    /// </summary>
+    public static void Map(IEndpointRouteBuilder app, RequestGate gate)
+    {
+        app.MapPost("/api/approvals/{id}", (string id, string decision, string? value, HttpContext ctx, ApprovalStore a) =>
+            !gate.OnPhonePort(ctx) ? Results.StatusCode(StatusCodes.Status403Forbidden)
+            : a.Decide(id, decision, value) ? Results.Ok() : Results.NotFound());
+        app.MapGet(WaitingPath, (ApprovalStore a) => Results.Json(Waiting(a.Snapshot())));
+    }
+
+    /// <summary>
+    /// <c>GET /api/approvals/waiting</c>: what a phone switched to another computer may learn about the cards waiting
+    /// here, so it can offer to switch (#2169). Read-only, and it does not count as the phone being here (see
+    /// <see cref="RequestGate"/>): a phone that only watches is never sent prompts it is not showing.
+    /// </summary>
+    public const string WaitingPath = "/api/approvals/waiting";
+
+    /// <summary>The waiting path as routing matches it: any case, with or without a trailing slash.</summary>
+    public static bool IsWaiting(PathString path) =>
+        new PathString((path.Value ?? "").TrimEnd('/')).Equals(WaitingPath, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The count and, per card, only what the banner names: never the tool input, the command, the question,
+    /// its choices or Claude's reply. The project is the card's folder name, never a session's or chat's title (a named
+    /// Claude Code session, a WorkBuddy chat); a WorkBuddy card names its workspace. An OpenCode question whose title is
+    /// the question itself is named by its source instead.</summary>
+    internal static object Waiting(IReadOnlyList<Approval> cards) => new
+    {
+        count = cards.Count,
+        items = cards.Select(a => new
+        {
+            id = a.Id,
+            source = a.Source,
+            // a Claude Code card's Project can be a named session's title: with no folder to name it sends none
+            project = a.UntitledProject ?? FolderName(a.Cwd) ?? (a.Source == "Claude Code" ? "" : a.Project),
+            tool = a.Source == "OpenCode" && a.Kind == "question" ? "OpenCode has a question" : a.Tool,
+            kind = a.Kind,
+            machine = a.Machine,
+            expiresAt = a.ExpiresAt,
+        }).ToList(),
+    };
+
+    /// <summary>The last folder of a card's working directory, with either separator (a remote machine may run another
+    /// system), or null when the card has none (Vibe, the MCP question).</summary>
+    internal static string? FolderName(string cwd) =>
+        cwd.TrimEnd('\\', '/') is { Length: > 0 } trimmed && trimmed[(trimmed.LastIndexOfAny(['\\', '/']) + 1)..] is { Length: > 0 } name
+            // a Windows drive root (C:\) names no folder, as / does not; a folder named C: under another one (/work/C:) does
+            && !(trimmed.Length == 2 && trimmed[1] == ':' && char.IsAsciiLetter(trimmed[0]))
+            ? name : null;
 }

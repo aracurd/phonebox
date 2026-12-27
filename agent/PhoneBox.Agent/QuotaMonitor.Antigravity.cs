@@ -61,7 +61,8 @@ public sealed partial class QuotaMonitor
 
     internal enum AntigravityCliOutcome { Ok, AuthRequired, Unavailable }
 
-    internal readonly record struct AntigravityCliRead(AntigravityCliOutcome Outcome, QuotaProvider? Provider);
+    /// <summary><paramref name="Why"/> is a short, content-free reason for the log (exit codes and reply shape only, never output text).</summary>
+    internal readonly record struct AntigravityCliRead(AntigravityCliOutcome Outcome, QuotaProvider? Provider, string? Why = null);
 
     internal readonly record struct AntigravityUsageRun(bool AuthRequired, ToolProcess.Result? Result);
 
@@ -197,9 +198,10 @@ public sealed partial class QuotaMonitor
             // asked again only after AntigravityCliRetryMs, while the app's own server is still read on every refresh
             _antigravityCliFailedAt = clock();
             _antigravityNeedsSignIn = cliRead.Outcome == AntigravityCliOutcome.AuthRequired;
-            log.LogInformation(_antigravityNeedsSignIn
-                ? "Antigravity CLI needs sign-in: asked again in 30 minutes"
-                : "Antigravity CLI gave no quota (not signed in?): asked again in 30 minutes");
+            if (_antigravityNeedsSignIn)
+                log.LogInformation("Antigravity CLI needs sign-in: asked again in 30 minutes");
+            else
+                log.LogInformation("Antigravity CLI gave no quota ({Why}): asked again in 30 minutes", cliRead.Why ?? "no reason recorded");
         }
 
         if (endpoints.Length == 0 && cli is null)
@@ -299,6 +301,13 @@ public sealed partial class QuotaMonitor
     internal const string AntigravityCredentialTarget = "gemini:antigravity";
 
     /// <summary>
+    /// The newer agy keeps its sign-in under <c>gemini:antigravity-unified</c> instead (seen with 1.5.31, #1799): with only
+    /// the first target checked, a signed-in agy looked "unknown" and was run as a remote SSH session, which skips the
+    /// keyring and fails to find the sign-in.
+    /// </summary>
+    internal const string AntigravityUnifiedCredentialTarget = "gemini:antigravity-unified";
+
+    /// <summary>
     /// Whether agy is known to have a sign-in in the system keyring, checked by its presence only, never its secret:
     /// on Windows, whether Credential Manager holds <see cref="AntigravityCredentialTarget"/> (the secret is freed
     /// unread); on Linux, whether the Secret Service holds an unlocked item for it (#1049). Null when that can't be told
@@ -311,9 +320,13 @@ public sealed partial class QuotaMonitor
         if (!OperatingSystem.IsWindows()) return null;
         try
         {
-            if (!CredReadW(AntigravityCredentialTarget, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) return null;
-            CredFree(credential);
-            return true;
+            foreach (var target in new[] { AntigravityCredentialTarget, AntigravityUnifiedCredentialTarget })
+            {
+                if (!CredReadW(target, 1 /* CRED_TYPE_GENERIC */, 0, out var credential)) continue;
+                CredFree(credential);
+                return true;
+            }
+            return null;
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { return null; }
     }
@@ -324,6 +337,9 @@ public sealed partial class QuotaMonitor
     /// </summary>
     internal const string AntigravitySecretServiceQuery = "{'service': 'gemini', 'username': 'antigravity'}";
 
+    /// <summary>The same attributes for the newer sign-in name, <see cref="AntigravityUnifiedCredentialTarget"/> (#1799).</summary>
+    internal const string AntigravityUnifiedSecretServiceQuery = "{'service': 'gemini', 'username': 'antigravity-unified'}";
+
     /// <summary>
     /// Asks the Secret Service over D-Bus (<c>gdbus</c>) which items match <see cref="AntigravitySecretServiceQuery"/>.
     /// <c>SearchItems</c> answers with item paths only, so no secret is read. Only an unlocked item counts: agy run with
@@ -333,30 +349,68 @@ public sealed partial class QuotaMonitor
     {
         var gdbus = ToolProcess.Find("gdbus");
         if (gdbus is null) return null;
+        string? defaultCollection = null;
+        var defaultResolved = false;
+        foreach (var query in new[] { AntigravitySecretServiceQuery, AntigravityUnifiedSecretServiceQuery })
+        {
+            try
+            {
+                var result = await RunGdbusAsync(gdbus, "SearchItems", query, ct);
+                if (result.ExitCode != 0) continue;
+                if (UnlockedSecretServiceItem(result.Output) == true) return true;
+                // Not in the login collection: the default one counts too (GNOME Keyring may name it Default_5fkeyring, #1823).
+                if (!defaultResolved)
+                {
+                    defaultResolved = true;
+                    var alias = await RunGdbusAsync(gdbus, "ReadAlias", "default", ct);
+                    if (alias.ExitCode == 0) defaultCollection = SecretServiceCollectionPath(alias.Output);
+                }
+                if (defaultCollection is not null && UnlockedSecretServiceItem(result.Output, defaultCollection) == true) return true;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { }
+        }
+        return null;
+    }
+
+    private static Task<ToolProcess.Result> RunGdbusAsync(string gdbus, string method, string argument, CancellationToken ct)
+    {
         var start = new ProcessStartInfo(gdbus);
         foreach (var arg in new[] { "call", "--session", "--dest", "org.freedesktop.secrets",
                      "--object-path", "/org/freedesktop/secrets",
-                     "--method", "org.freedesktop.Secret.Service.SearchItems", AntigravitySecretServiceQuery })
+                     "--method", "org.freedesktop.Secret.Service." + method, argument })
             start.ArgumentList.Add(arg);
-        try
-        {
-            var result = await ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
-            return result.ExitCode == 0 ? UnlockedSecretServiceItem(result.Output) : null;
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return null; }
+        return ToolProcess.RunAsync(start, TimeSpan.FromSeconds(3), ct, stdin: "");
     }
 
     /// <summary>
     /// Reads <c>gdbus</c>'s answer to <c>SearchItems</c>, <c>([objectpath '/…/1'], @ao [])</c>: true when the first
-    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, else null.
+    /// list (the unlocked items) has one in the <c>login</c> collection, the one agy reads, or in
+    /// <paramref name="defaultCollection"/> (the collection the Secret Service's <c>default</c> alias points at), else null.
     /// </summary>
-    internal static bool? UnlockedSecretServiceItem(string output)
+    internal static bool? UnlockedSecretServiceItem(string output, string? defaultCollection = null)
     {
         var text = output.Trim();
         if (!text.StartsWith('(')) return null;
         var end = text.IndexOf(']');
         if (end < 0) return null;
-        return text[..end].Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal) ? true : null;
+        var unlocked = text[..end];
+        if (unlocked.Contains("'/org/freedesktop/secrets/collection/login/", StringComparison.Ordinal)) return true;
+        return defaultCollection is not null && unlocked.Contains("'" + defaultCollection + "/", StringComparison.Ordinal) ? true : null;
+    }
+
+    /// <summary>
+    /// Reads <c>gdbus</c>'s answer to <c>ReadAlias</c>, <c>(objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring',)</c>,
+    /// as the collection's path, or null when the alias is unset (<c>'/'</c>) or the answer is not a collection.
+    /// </summary>
+    internal static string? SecretServiceCollectionPath(string output)
+    {
+        const string prefix = "'/org/freedesktop/secrets/collection/";
+        var at = output.IndexOf(prefix, StringComparison.Ordinal);
+        if (at < 0) return null;
+        var close = output.IndexOf('\'', at + 1);
+        if (close < 0) return null;
+        var path = output[(at + 1)..close].TrimEnd('/');
+        return path.Length > prefix.Length - 1 ? path : null;
     }
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
@@ -408,9 +462,16 @@ public sealed partial class QuotaMonitor
             return new AntigravityCliRead(AntigravityCliOutcome.AuthRequired, null);
         if (version.ExitCode != 0 || !Version.TryParse(version.Output.Trim().TrimStart('v'), out var parsed)
             || parsed < new Version(1, 1, 11))
-            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null,
+                version.ExitCode != 0 ? $"--version exited with {version.ExitCode}" : "--version gave no usable version");
 
-        var usageStart = Start("-p", "/usage", "--output-format", "json", "--print-timeout", "15s");
+        // agy 1.5.22 added a `usage` subcommand that reads the quota without starting a conversation and never goes
+        // through print mode. With agy 1.5.30 the print-mode `/usage` reply held no quota the agent could read, while
+        // `agy usage --json` returned all four windows (#1683). Older versions keep the print-mode command, since an
+        // unknown subcommand there could be taken as a prompt.
+        var usageStart = parsed >= AntigravityUsageSubcommandVersion
+            ? Start("usage", "--json")
+            : Start("-p", "/usage", "--output-format", "json", "--print-timeout", "15s");
         ToolProcess.Result result;
         if (run is null)
         {
@@ -434,19 +495,22 @@ public sealed partial class QuotaMonitor
                 IsAntigravityAuthPrompt(result.Output, allowJson: true) || IsAntigravityAuthPrompt(result.Error, allowJson: true)
                     ? AntigravityCliOutcome.AuthRequired
                     : AntigravityCliOutcome.Unavailable,
-                null);
+                null, $"usage exited with {result.ExitCode}");
         if (result.Output.Length > 1 << 20)
-            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+            return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null, "usage reply too large");
         using var doc = JsonDocument.Parse(result.Output);
         if (Str(doc.RootElement, "status") != "SUCCESS" || Str(AntigravityProp(doc.RootElement, "command"), "name") != "usage")
             return new AntigravityCliRead(
                 Str(doc.RootElement, "status") != "SUCCESS" && IsAntigravityAuthPrompt(result.Output, allowJson: true)
                     ? AntigravityCliOutcome.AuthRequired
                     : AntigravityCliOutcome.Unavailable,
-                null);
+                null, Str(doc.RootElement, "status") != "SUCCESS" ? "usage reply status was not SUCCESS" : "usage reply command was not usage");
         // a usage reply without a quota in use (none, or all paused)
-        return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null);
+        return new AntigravityCliRead(AntigravityCliOutcome.Unavailable, null, "usage reply held no measurable bucket");
     }
+
+    /// <summary>The first agy version with the <c>usage</c> subcommand (its changelog, 1.5.22).</summary>
+    internal static readonly Version AntigravityUsageSubcommandVersion = new(1, 5, 22);
 
     /// <summary>The limits of a successful structured usage reply, or null when the text is not one.</summary>
     internal static List<QuotaLimit>? AntigravityUsageLimits(string? output)
@@ -781,17 +845,148 @@ public sealed partial class QuotaMonitor
         element.ValueKind == JsonValueKind.Object && element.TryGetProperty(key, out var value) ? value : default;
 
     /// <summary>
-    /// Enumerates only Antigravity-marked candidates, including legacy server names. Ports named on a command line come
-    /// first, from every process, so the bounded reader tries them before guessing among a process's listening ports;
-    /// those are tried over HTTPS with the token of the same process.
+    /// Reads Antigravity 2.34/2.35+ daemon discovery files (<c>~/.gemini/antigravity/daemon/*.json</c>), which hold
+    /// the local RPC ports and CSRF token once the language server stopped passing <c>--csrf_token</c> on its command line.
+    /// </summary>
+    /// <param name="daemonDir">For tests: overrides <c>~/.gemini/antigravity/daemon</c>.</param>
+    /// <param name="isPidAlive">For tests: overrides checking whether a discovered PID is still running.</param>
+    internal static IEnumerable<AntigravityEndpoint> ReadAntigravityDaemonFiles(
+        string? daemonDir = null,
+        Func<int, bool>? isPidAlive = null)
+    {
+        var dir = daemonDir;
+        if (dir is null)
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (string.IsNullOrWhiteSpace(home)) return Array.Empty<AntigravityEndpoint>();
+            dir = Path.Combine(home, ".gemini", "antigravity", "daemon");
+        }
+        if (string.IsNullOrWhiteSpace(dir) || !Directory.Exists(dir)) return Array.Empty<AntigravityEndpoint>();
+
+        List<FileInfo> files;
+        try
+        {
+            files = new DirectoryInfo(dir)
+                .EnumerateFiles("*.json")
+                .Where(f => !f.Name.StartsWith('.') && f.Length is > 0 and <= 65536)
+                .OrderByDescending(f => f.LastWriteTimeUtc)
+                .ThenByDescending(f => f.Name.StartsWith("hub_", StringComparison.OrdinalIgnoreCase))
+                .Take(10)
+                .ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return Array.Empty<AntigravityEndpoint>();
+        }
+
+        var checkAlive = isPidAlive ?? IsAntigravityProcessAlive;
+        var endpoints = new List<AntigravityEndpoint>();
+        foreach (var file in files)
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(file.FullName));
+                var root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object) continue;
+
+                var pid = AntigravityDaemonPid(root);
+                if (pid > 0 && !checkAlive(pid)) continue;
+
+                var csrf = AntigravityDaemonString(root, "csrfToken", "csrf_token");
+                // a token with a line break or a NUL would make req.Headers.Add throw a FormatException, ending every
+                // refresh before the CLI fallback for as long as the file is there: such a file is skipped like a missing token
+                if (string.IsNullOrWhiteSpace(csrf) || csrf.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0) continue;
+
+                var httpsPort = AntigravityDaemonPort(root, "httpsPort", "https_port");
+                var httpPort = AntigravityDaemonPort(root, "httpPort", "http_port", "port");
+
+                if (httpsPort is { } https)
+                    endpoints.Add(new AntigravityEndpoint(https, csrf, "https"));
+                if (httpPort is { } http && http != httpsPort)
+                    endpoints.Add(new AntigravityEndpoint(http, csrf, "http"));
+            }
+            // InvalidOperationException: a string field with a lone surrogate escape parses, but GetString() can't decode it
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidOperationException
+                                           or System.Security.SecurityException)
+            {
+                // Ignore unreadable, transient, or malformed discovery files.
+            }
+        }
+        return endpoints;
+    }
+
+    private static bool IsAntigravityProcessAlive(int pid)
+    {
+        if (pid <= 0) return true;
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return !process.HasExited;
+        }
+        catch (ArgumentException) { return false; }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { return true; }
+    }
+
+    private static int AntigravityDaemonPid(JsonElement root)
+    {
+        if (!root.TryGetProperty("pid", out var value)) return 0;
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)) return number > 0 ? number : 0;
+        if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out var parsed)) return parsed > 0 ? parsed : 0;
+        return 0;
+    }
+
+    private static string? AntigravityDaemonString(JsonElement root, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (root.TryGetProperty(key, out var value) && value.ValueKind == JsonValueKind.String)
+            {
+                var text = value.GetString();
+                if (!string.IsNullOrWhiteSpace(text)) return text;
+            }
+        }
+        return null;
+    }
+
+    private static int? AntigravityDaemonPort(JsonElement root, params string[] keys)
+    {
+        foreach (var key in keys)
+        {
+            if (!root.TryGetProperty(key, out var value)) continue;
+            if (value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number) && number is > 0 and <= 65535)
+                return number;
+            if (value.ValueKind == JsonValueKind.String && int.TryParse(value.GetString(), out var parsed) && parsed is > 0 and <= 65535)
+                return parsed;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Enumerates only Antigravity-marked candidates, including daemon discovery files and legacy server names.
+    /// Daemon discovery files and ports named on a command line come first, so the bounded reader tries them before
+    /// guessing among a process's listening ports; those are tried over HTTPS with the token of the same process.
     /// </summary>
     /// <param name="readCommands">For tests: the process id and command line of each process with the given name.</param>
     /// <param name="listeningPorts">For tests: the loopback TCP listeners of a process id.</param>
+    /// <param name="readDaemonFiles">For tests: overrides reading <c>~/.gemini/antigravity/daemon/*.json</c>.</param>
     internal static IEnumerable<AntigravityEndpoint> FindAntigravityEndpoints(
         Func<string, IEnumerable<(int Pid, string CommandLine)>>? readCommands = null,
-        Func<int, IReadOnlyList<ListeningPorts.Listener>>? listeningPorts = null)
+        Func<int, IReadOnlyList<ListeningPorts.Listener>>? listeningPorts = null,
+        Func<IEnumerable<AntigravityEndpoint>>? readDaemonFiles = null)
     {
         var named = new HashSet<(string Host, int Port)>(); // 127.0.0.1:62173 and [::1]:62173 are different sockets
+        // a daemon file may be stale and name another token for a port a running process now listens on: it holds back
+        // only the same socket with the same token, so the process's own candidate is still tried
+        var fromFiles = new HashSet<(string Host, int Port, string Scheme, string CsrfToken)>();
+        var daemonEndpoints = readDaemonFiles is not null
+            ? readDaemonFiles()
+            : readCommands is null ? ReadAntigravityDaemonFiles() : Array.Empty<AntigravityEndpoint>();
+        foreach (var ep in daemonEndpoints)
+        {
+            fromFiles.Add((ep.Host, ep.Port, ep.Scheme, ep.CsrfToken));
+            yield return ep;
+        }
+
         var dynamic = new List<(int Pid, string CsrfToken)>();
         var candidates = readCommands is not null
             ? AntigravityProcessNames.SelectMany(name => readCommands(name).Select(c => (Name: name, c.Pid, c.CommandLine)))
@@ -816,7 +1011,7 @@ public sealed partial class QuotaMonitor
         foreach (var listener in (listeningPorts ?? (id => ListeningPorts.ForProcess(id)))(pid))
         {
             var host = ListeningPorts.UrlHost(listener.Address);
-            if (!named.Contains((host, listener.Port))) yield return new AntigravityEndpoint(listener.Port, csrf, "https", host);
+            if (!named.Contains((host, listener.Port)) && !fromFiles.Contains((host, listener.Port, "https", csrf))) yield return new AntigravityEndpoint(listener.Port, csrf, "https", host);
         }
     }
 

@@ -8,17 +8,12 @@
 // Merged deeply, like locale-zz-night.js: a plain top-level assign replaces each language's whole entry, which would
 // drop every panel string locale-existing.js filled in for that language.
 function pbWorkBuddyMerge(prev, extra) {
-  const next = { ...prev };
+  // into the dictionaries as they are: copying them for each of some 150 packs took most of the panel's start
   for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-      ...(pack.panel && { panel: { ...old.panel, ...pack.panel } }),
-    };
+    const into = prev[lang] || (prev[lang] = {});
+    for (const part of ['strings', 'catalog', 'panel']) if (pack[part]) into[part] = Object.assign(into[part] || {}, pack[part]);
   }
-  return next;
+  return prev;
 }
 window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
@@ -28,11 +23,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nothing is remembered.",
       "s.workbuddy.alwaysForget": "Forget",
       "s.workbuddy.alwaysForgetAll": "Forget all",
-      "s.workbuddy.alwaysError": "Could not read or change the list of what is allowed always"
+      "s.workbuddy.alwaysError": "Could not read or change the list of what is allowed always",
+      "s.workbuddy.quickReplies": "Quick replies",
+      "s.workbuddy.quickRepliesList": "Short answers offered on the phone beside the text field of a form that expects a typed answer, one per line. Up to six texts of at most 80 characters; an empty list turns them off. Forms with fixed choices are unchanged.",
+      "s.workbuddy.answerElicitations": "Answer WorkBuddy's forms on the phone",
+      "s.workbuddy.answerElicitationsHint": "Both switches must be on; the hook is added to settings.json by hand.",
+      "s.workbuddy.quickRepliesNone": "No quick replies yet."
     }
   },
   "tr": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy geçmişi",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy geçmişi kapalı. Ayarlar'dan WorkBuddy oturumlarını açın.",
+      "WorkBuddy history is not available on this computer.": "Bu bilgisayarda WorkBuddy geçmişi kullanılamıyor.",
+      "Load more": "Daha fazla yükle",
+      "Not marked ended": "Sonlandırılmamış",
+      "Retry": "Yeniden dene",
+      "No history yet": "Henüz geçmiş yok",
+      "Untitled session": "Adsız oturum",
       "All clear": "Her şey yolunda",
       "Work in progress": "Çalışma sürüyor",
       "Needs attention": "Dikkat gerektiriyor",
@@ -42,7 +50,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} dosya daha",
       "WorkBuddy usage": "WorkBuddy kullanımı",
       "This month": "Bu ay",
-      "Busiest models, all time": "En çok kullanılan modeller, tüm zamanlar",
+      "All time": "Tüm zamanlar",
+      "Models in this task": "Bu görevde kullanılan modeller",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} kredi",
       "{n} calls": "{n} çağrı"
@@ -53,11 +62,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Hatırlanan bir şey yok.",
       "s.workbuddy.alwaysForget": "Unut",
       "s.workbuddy.alwaysForgetAll": "Tümünü unut",
-      "s.workbuddy.alwaysError": "Her zaman izin verilenler listesi okunamadı veya değiştirilemedi"
+      "s.workbuddy.alwaysError": "Her zaman izin verilenler listesi okunamadı veya değiştirilemedi",
+      "s.workbuddy.quickReplies": "Hızlı yanıtlar",
+      "s.workbuddy.quickRepliesList": "Yazılan yanıt bekleyen bir formda telefondaki metin alanının yanında sunulan kısa yanıtlar, satırda bir tane. En fazla 80 karakterlik altı metin; liste boşsa özellik kapanır. Sabit seçenekli formlar değişmez.",
+      "s.workbuddy.answerElicitations": "WorkBuddy formlarını telefonda yanıtla",
+      "s.workbuddy.answerElicitationsHint": "Her iki anahtar da açık olmalı; kanca settings.json dosyasına elle eklenir.",
+      "s.workbuddy.quickRepliesNone": "Henüz hızlı yanıt yok."
     }
   },
   "de": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy-Verlauf",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy-Verlauf ist aus. Aktiviere WorkBuddy-Sitzungen in den Einstellungen.",
+      "WorkBuddy history is not available on this computer.": "WorkBuddy-Verlauf ist auf diesem Computer nicht verfügbar.",
+      "Load more": "Mehr laden",
+      "Not marked ended": "Nicht beendet",
+      "Retry": "Wiederholen",
+      "No history yet": "Noch kein Verlauf",
+      "Untitled session": "Unbenannte Sitzung",
       "All clear": "Alles in Ordnung",
       "Work in progress": "Arbeit läuft",
       "Needs attention": "Aufmerksamkeit nötig",
@@ -67,7 +89,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "noch {n} Dateien",
       "WorkBuddy usage": "WorkBuddy-Nutzung",
       "This month": "Diesen Monat",
-      "Busiest models, all time": "Meistgenutzte Modelle, gesamt",
+      "All time": "Gesamt",
+      "Models in this task": "In dieser Aufgabe verwendete Modelle",
       "{n} tokens": "{n} Tokens",
       "{n} credits": "{n} Credits",
       "{n} calls": "{n} Aufrufe"
@@ -78,11 +101,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nichts gemerkt.",
       "s.workbuddy.alwaysForget": "Vergessen",
       "s.workbuddy.alwaysForgetAll": "Alle vergessen",
-      "s.workbuddy.alwaysError": "Die Liste der immer erlaubten Anfragen konnte nicht gelesen oder geändert werden"
+      "s.workbuddy.alwaysError": "Die Liste der immer erlaubten Anfragen konnte nicht gelesen oder geändert werden",
+      "s.workbuddy.quickReplies": "Schnellantworten",
+      "s.workbuddy.quickRepliesList": "Kurze Antworten, die auf dem Telefon neben dem Textfeld eines Formulars angeboten werden, das eine eingegebene Antwort erwartet, eine pro Zeile. Höchstens sechs Texte mit jeweils höchstens 80 Zeichen; eine leere Liste schaltet die Funktion aus. Formulare mit festen Auswahlmöglichkeiten bleiben unverändert.",
+      "s.workbuddy.answerElicitations": "WorkBuddy-Formulare auf dem Telefon beantworten",
+      "s.workbuddy.answerElicitationsHint": "Beide Schalter müssen eingeschaltet sein; der Hook wird von Hand zu settings.json hinzugefügt.",
+      "s.workbuddy.quickRepliesNone": "Noch keine Schnellantworten."
     }
   },
   "fr": {
     "panel": {
+      "WorkBuddy history": "Historique WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "L'historique WorkBuddy est désactivé. Activez les sessions WorkBuddy dans les paramètres.",
+      "WorkBuddy history is not available on this computer.": "L'historique WorkBuddy n'est pas disponible sur cet ordinateur.",
+      "Load more": "Charger plus",
+      "Not marked ended": "Fin non signalée",
+      "Retry": "Réessayer",
+      "No history yet": "Aucun historique",
+      "Untitled session": "Session sans titre",
       "All clear": "Tout va bien",
       "Work in progress": "Travail en cours",
       "Needs attention": "Attention requise",
@@ -92,22 +128,36 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} fichiers de plus",
       "WorkBuddy usage": "Utilisation de WorkBuddy",
       "This month": "Ce mois-ci",
-      "Busiest models, all time": "Modèles les plus utilisés, depuis le début",
+      "All time": "Depuis le début",
+      "Models in this task": "Modèles utilisés dans cette tâche",
       "{n} tokens": "{n} jetons",
       "{n} credits": "{n} crédits",
       "{n} calls": "{n} appels"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "Proposer « Toujours autoriser » sur le téléphone pour les requêtes qui ne font que lire des fichiers de cet ordinateur (les lire, les lister, y chercher). L'espace de travail et l'outil sont mémorisés sur cet ordinateur, et les requêtes suivantes qui correspondent sont autorisées sans carte.",
+      "s.workbuddy.alwaysAllow": "Proposer « Toujours autoriser » sur le téléphone pour les demandes qui ne font que lire des fichiers de cet ordinateur (les lire, les lister, y chercher). L'espace de travail et l'outil sont mémorisés sur cet ordinateur, et les demandes suivantes qui correspondent sont autorisées sans carte.",
       "s.workbuddy.alwaysList": "Toujours autorisés (espace de travail et outil)",
       "s.workbuddy.alwaysNone": "Rien n'est mémorisé.",
       "s.workbuddy.alwaysForget": "Oublier",
       "s.workbuddy.alwaysForgetAll": "Tout oublier",
-      "s.workbuddy.alwaysError": "Impossible de lire ou de modifier la liste des autorisations permanentes"
+      "s.workbuddy.alwaysError": "Impossible de lire ou de modifier la liste des autorisations permanentes",
+      "s.workbuddy.quickReplies": "Réponses rapides",
+      "s.workbuddy.quickRepliesList": "Réponses courtes proposées sur le téléphone à côté du champ de texte d’un formulaire qui attend une réponse saisie, une par ligne. Jusqu’à six textes de 80 caractères maximum ; une liste vide désactive la fonction. Les formulaires à choix fixes ne changent pas.",
+      "s.workbuddy.answerElicitations": "Répondre aux formulaires WorkBuddy sur le téléphone",
+      "s.workbuddy.answerElicitationsHint": "Les deux interrupteurs doivent être activés ; le hook est ajouté à settings.json à la main.",
+      "s.workbuddy.quickRepliesNone": "Aucune réponse rapide pour le moment."
     }
   },
   "es": {
     "panel": {
+      "WorkBuddy history": "Historial de WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "El historial de WorkBuddy está desactivado. Activa las sesiones de WorkBuddy en Ajustes.",
+      "WorkBuddy history is not available on this computer.": "El historial de WorkBuddy no está disponible en este equipo.",
+      "Load more": "Cargar más",
+      "Not marked ended": "No finalizado",
+      "Retry": "Reintentar",
+      "No history yet": "Aún no hay historial",
+      "Untitled session": "Sesión sin título",
       "All clear": "Todo en orden",
       "Work in progress": "Trabajo en curso",
       "Needs attention": "Requiere atención",
@@ -117,7 +167,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} archivos más",
       "WorkBuddy usage": "Uso de WorkBuddy",
       "This month": "Este mes",
-      "Busiest models, all time": "Modelos más usados, desde siempre",
+      "All time": "Desde siempre",
+      "Models in this task": "Modelos usados en esta tarea",
       "{n} tokens": "{n} tokens",
       "{n} credits": "{n} créditos",
       "{n} calls": "{n} llamadas"
@@ -128,11 +179,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "No hay nada recordado.",
       "s.workbuddy.alwaysForget": "Olvidar",
       "s.workbuddy.alwaysForgetAll": "Olvidar todo",
-      "s.workbuddy.alwaysError": "No se pudo leer ni cambiar la lista de lo permitido siempre"
+      "s.workbuddy.alwaysError": "No se pudo leer ni cambiar la lista de lo permitido siempre",
+      "s.workbuddy.quickReplies": "Respuestas rápidas",
+      "s.workbuddy.quickRepliesList": "Respuestas cortas que se ofrecen en el teléfono junto al campo de texto de un formulario que espera una respuesta escrita, una por línea. Hasta seis textos de 80 caracteres como máximo; una lista vacía desactiva la función. Los formularios con opciones fijas no cambian.",
+      "s.workbuddy.answerElicitations": "Responder a los formularios de WorkBuddy en el teléfono",
+      "s.workbuddy.answerElicitationsHint": "Ambos interruptores deben estar activados; el hook se añade a settings.json manualmente.",
+      "s.workbuddy.quickRepliesNone": "Todavía no hay respuestas rápidas."
     }
   },
   "it": {
     "panel": {
+      "WorkBuddy history": "Cronologia WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "La cronologia WorkBuddy è disattivata. Attiva le sessioni WorkBuddy nelle impostazioni.",
+      "WorkBuddy history is not available on this computer.": "La cronologia WorkBuddy non è disponibile su questo computer.",
+      "Load more": "Carica altro",
+      "Not marked ended": "Non terminato",
+      "Retry": "Riprova",
+      "No history yet": "Nessuna cronologia",
+      "Untitled session": "Sessione senza titolo",
       "All clear": "Tutto a posto",
       "Work in progress": "Lavoro in corso",
       "Needs attention": "Richiede attenzione",
@@ -142,7 +206,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "altri {n} file",
       "WorkBuddy usage": "Utilizzo di WorkBuddy",
       "This month": "Questo mese",
-      "Busiest models, all time": "Modelli più usati, da sempre",
+      "All time": "Da sempre",
+      "Models in this task": "Modelli usati in questa attività",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} crediti",
       "{n} calls": "{n} chiamate"
@@ -153,11 +218,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nulla è memorizzato.",
       "s.workbuddy.alwaysForget": "Dimentica",
       "s.workbuddy.alwaysForgetAll": "Dimentica tutto",
-      "s.workbuddy.alwaysError": "Impossibile leggere o modificare l'elenco di ciò che è consentito sempre"
+      "s.workbuddy.alwaysError": "Impossibile leggere o modificare l'elenco di ciò che è consentito sempre",
+      "s.workbuddy.quickReplies": "Risposte rapide",
+      "s.workbuddy.quickRepliesList": "Risposte brevi offerte sul telefono accanto al campo di testo di un modulo che attende una risposta digitata, una per riga. Fino a sei testi di al massimo 80 caratteri; un elenco vuoto disattiva la funzione. I moduli con scelte fisse non cambiano.",
+      "s.workbuddy.answerElicitations": "Rispondi ai moduli WorkBuddy sul telefono",
+      "s.workbuddy.answerElicitationsHint": "Entrambi gli interruttori devono essere attivi; l'hook viene aggiunto a settings.json manualmente.",
+      "s.workbuddy.quickRepliesNone": "Non ci sono ancora risposte rapide."
     }
   },
   "pt": {
     "panel": {
+      "WorkBuddy history": "Histórico do WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "O histórico do WorkBuddy está desativado. Ative as sessões do WorkBuddy nas definições.",
+      "WorkBuddy history is not available on this computer.": "O histórico do WorkBuddy não está disponível neste computador.",
+      "Load more": "Carregar mais",
+      "Not marked ended": "Não terminado",
+      "Retry": "Tentar novamente",
+      "No history yet": "Ainda sem histórico",
+      "Untitled session": "Sessão sem título",
       "All clear": "Tudo em ordem",
       "Work in progress": "Trabalho em curso",
       "Needs attention": "Requer atenção",
@@ -167,7 +245,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "mais {n} ficheiros",
       "WorkBuddy usage": "Utilização do WorkBuddy",
       "This month": "Este mês",
-      "Busiest models, all time": "Modelos mais usados, desde sempre",
+      "All time": "Desde sempre",
+      "Models in this task": "Modelos usados nesta tarefa",
       "{n} tokens": "{n} tokens",
       "{n} credits": "{n} créditos",
       "{n} calls": "{n} chamadas"
@@ -178,11 +257,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nada memorizado.",
       "s.workbuddy.alwaysForget": "Esquecer",
       "s.workbuddy.alwaysForgetAll": "Esquecer tudo",
-      "s.workbuddy.alwaysError": "Não foi possível ler ou alterar a lista do que é permitido sempre"
+      "s.workbuddy.alwaysError": "Não foi possível ler ou alterar a lista do que é permitido sempre",
+      "s.workbuddy.quickReplies": "Respostas rápidas",
+      "s.workbuddy.quickRepliesList": "Respostas curtas oferecidas no telefone ao lado do campo de texto de um formulário que espera uma resposta digitada, uma por linha. Até seis textos com no máximo 80 caracteres; uma lista vazia desativa o recurso. Formulários com opções fixas não mudam.",
+      "s.workbuddy.answerElicitations": "Responder aos formulários do WorkBuddy no telemóvel",
+      "s.workbuddy.answerElicitationsHint": "Ambos os interruptores têm de estar ligados; o hook é adicionado ao settings.json manualmente.",
+      "s.workbuddy.quickRepliesNone": "Ainda não há respostas rápidas."
     }
   },
   "pt-BR": {
     "panel": {
+      "WorkBuddy history": "Histórico do WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "O histórico do WorkBuddy está desativado. Ative as sessões do WorkBuddy nas configurações.",
+      "WorkBuddy history is not available on this computer.": "O histórico do WorkBuddy não está disponível neste computador.",
+      "Load more": "Carregar mais",
+      "Not marked ended": "Não finalizado",
+      "Retry": "Tentar novamente",
+      "No history yet": "Ainda sem histórico",
+      "Untitled session": "Sessão sem título",
       "All clear": "Tudo certo",
       "Work in progress": "Trabalho em andamento",
       "Needs attention": "Precisa de atenção",
@@ -192,7 +284,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "mais {n} arquivos",
       "WorkBuddy usage": "Uso do WorkBuddy",
       "This month": "Este mês",
-      "Busiest models, all time": "Modelos mais usados, desde sempre",
+      "All time": "Desde sempre",
+      "Models in this task": "Modelos usados nesta tarefa",
       "{n} tokens": "{n} tokens",
       "{n} credits": "{n} créditos",
       "{n} calls": "{n} chamadas"
@@ -203,11 +296,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nada lembrado.",
       "s.workbuddy.alwaysForget": "Esquecer",
       "s.workbuddy.alwaysForgetAll": "Esquecer tudo",
-      "s.workbuddy.alwaysError": "Não foi possível ler ou alterar a lista do que é permitido sempre"
+      "s.workbuddy.alwaysError": "Não foi possível ler ou alterar a lista do que é permitido sempre",
+      "s.workbuddy.quickReplies": "Respostas rápidas",
+      "s.workbuddy.quickRepliesList": "Respostas curtas oferecidas no telefone ao lado do campo de texto de um formulário que espera uma resposta digitada, uma por linha. Até seis textos com no máximo 80 caracteres; uma lista vazia desativa o recurso. Formulários com opções fixas não mudam.",
+      "s.workbuddy.answerElicitations": "Responder aos formulários do WorkBuddy no celular",
+      "s.workbuddy.answerElicitationsHint": "Ambos os interruptores devem estar ligados; o hook é adicionado ao settings.json manualmente.",
+      "s.workbuddy.quickRepliesNone": "Ainda não há respostas rápidas."
     }
   },
   "ro": {
     "panel": {
+      "WorkBuddy history": "Istoricul WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Istoricul WorkBuddy este dezactivat. Activează sesiunile WorkBuddy în Setări.",
+      "WorkBuddy history is not available on this computer.": "Istoricul WorkBuddy nu este disponibil pe acest computer.",
+      "Load more": "Încarcă mai mult",
+      "Not marked ended": "Neîncheiat",
+      "Retry": "Reîncearcă",
+      "No history yet": "Niciun istoric",
+      "Untitled session": "Sesiune fără titlu",
       "All clear": "Totul e în regulă",
       "Work in progress": "Se lucrează",
       "Needs attention": "Necesită atenție",
@@ -217,7 +323,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "încă {n} fișiere",
       "WorkBuddy usage": "Utilizare WorkBuddy",
       "This month": "Luna aceasta",
-      "Busiest models, all time": "Modelele cele mai folosite, din totdeauna",
+      "All time": "Toată perioada",
+      "Models in this task": "Modele folosite în această sarcină",
       "{n} tokens": "{n} tokeni",
       "{n} credits": "{n} credite",
       "{n} calls": "{n} apeluri"
@@ -228,11 +335,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nu este reținut nimic.",
       "s.workbuddy.alwaysForget": "Uită",
       "s.workbuddy.alwaysForgetAll": "Uită tot",
-      "s.workbuddy.alwaysError": "Lista celor permise mereu nu a putut fi citită sau modificată"
+      "s.workbuddy.alwaysError": "Lista celor permise mereu nu a putut fi citită sau modificată",
+      "s.workbuddy.quickReplies": "Răspunsuri rapide",
+      "s.workbuddy.quickRepliesList": "Răspunsuri scurte oferite pe telefon lângă câmpul de text al unui formular care așteaptă un răspuns tastat, câte unul pe linie. Cel mult șase texte de maximum 80 de caractere; o listă goală dezactivează funcția. Formularele cu opțiuni fixe nu se schimbă.",
+      "s.workbuddy.answerElicitations": "Răspunde la formularele WorkBuddy pe telefon",
+      "s.workbuddy.answerElicitationsHint": "Ambele comutatoare trebuie să fie pornite; hook-ul se adaugă manual în settings.json.",
+      "s.workbuddy.quickRepliesNone": "Încă nu există răspunsuri rapide."
     }
   },
   "nl": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy-geschiedenis",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy-geschiedenis staat uit. Zet WorkBuddy-sessies aan in Instellingen.",
+      "WorkBuddy history is not available on this computer.": "WorkBuddy-geschiedenis is niet beschikbaar op deze computer.",
+      "Load more": "Meer laden",
+      "Not marked ended": "Niet beëindigd",
+      "Retry": "Opnieuw",
+      "No history yet": "Nog geen geschiedenis",
+      "Untitled session": "Sessie zonder titel",
       "All clear": "Alles in orde",
       "Work in progress": "Werk loopt",
       "Needs attention": "Aandacht nodig",
@@ -242,7 +362,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "nog {n} bestanden",
       "WorkBuddy usage": "WorkBuddy-gebruik",
       "This month": "Deze maand",
-      "Busiest models, all time": "Meest gebruikte modellen, altijd",
+      "All time": "Alle tijd",
+      "Models in this task": "Modellen gebruikt in deze taak",
       "{n} tokens": "{n} tokens",
       "{n} credits": "{n} credits",
       "{n} calls": "{n} aanroepen"
@@ -253,11 +374,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Er is niets onthouden.",
       "s.workbuddy.alwaysForget": "Vergeten",
       "s.workbuddy.alwaysForgetAll": "Alles vergeten",
-      "s.workbuddy.alwaysError": "De lijst van wat altijd is toegestaan kon niet worden gelezen of gewijzigd"
+      "s.workbuddy.alwaysError": "De lijst van wat altijd is toegestaan kon niet worden gelezen of gewijzigd",
+      "s.workbuddy.quickReplies": "Snelle antwoorden",
+      "s.workbuddy.quickRepliesList": "Korte antwoorden die op de telefoon naast het tekstveld worden aangeboden bij een formulier dat een getypt antwoord verwacht, één per regel. Maximaal zes teksten van hoogstens 80 tekens; een lege lijst zet de functie uit. Formulieren met vaste keuzes blijven ongewijzigd.",
+      "s.workbuddy.answerElicitations": "WorkBuddy-formulieren op de telefoon beantwoorden",
+      "s.workbuddy.answerElicitationsHint": "Beide schakelaars moeten aan staan; de hook wordt handmatig aan settings.json toegevoegd.",
+      "s.workbuddy.quickRepliesNone": "Nog geen snelle antwoorden."
     }
   },
   "pl": {
     "panel": {
+      "WorkBuddy history": "Historia WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Historia WorkBuddy jest wyłączona. Włącz sesje WorkBuddy w Ustawieniach.",
+      "WorkBuddy history is not available on this computer.": "Historia WorkBuddy nie jest dostępna na tym komputerze.",
+      "Load more": "Wczytaj więcej",
+      "Not marked ended": "Nie zakończono",
+      "Retry": "Ponów",
+      "No history yet": "Brak historii",
+      "Untitled session": "Sesja bez tytułu",
       "All clear": "Wszystko w porządku",
       "Work in progress": "Praca trwa",
       "Needs attention": "Wymaga uwagi",
@@ -267,7 +401,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "jeszcze {n} plików",
       "WorkBuddy usage": "Użycie WorkBuddy",
       "This month": "W tym miesiącu",
-      "Busiest models, all time": "Najczęściej używane modele, od początku",
+      "All time": "Cały czas",
+      "Models in this task": "Modele użyte w tym zadaniu",
       "{n} tokens": "tokeny: {n}",
       "{n} credits": "kredyty: {n}",
       "{n} calls": "wywołania: {n}"
@@ -278,11 +413,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nic nie jest zapamiętane.",
       "s.workbuddy.alwaysForget": "Zapomnij",
       "s.workbuddy.alwaysForgetAll": "Zapomnij wszystko",
-      "s.workbuddy.alwaysError": "Nie udało się odczytać ani zmienić listy tego, co jest zawsze dozwolone"
+      "s.workbuddy.alwaysError": "Nie udało się odczytać ani zmienić listy tego, co jest zawsze dozwolone",
+      "s.workbuddy.quickReplies": "Szybkie odpowiedzi",
+      "s.workbuddy.quickRepliesList": "Krótkie odpowiedzi oferowane na telefonie obok pola tekstowego formularza, który oczekuje wpisanej odpowiedzi, jedna na linię. Do sześciu tekstów o długości co najwyżej 80 znaków; pusta lista wyłącza funkcję. Formularze z ustalonymi opcjami pozostają bez zmian.",
+      "s.workbuddy.answerElicitations": "Odpowiadaj na formularze WorkBuddy na telefonie",
+      "s.workbuddy.answerElicitationsHint": "Oba przełączniki muszą być włączone; hook jest dodawany do settings.json ręcznie.",
+      "s.workbuddy.quickRepliesNone": "Nie ma jeszcze szybkich odpowiedzi."
     }
   },
   "ru": {
     "panel": {
+      "WorkBuddy history": "История WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "История WorkBuddy отключена. Включите сеансы WorkBuddy в настройках.",
+      "WorkBuddy history is not available on this computer.": "История WorkBuddy недоступна на этом компьютере.",
+      "Load more": "Загрузить ещё",
+      "Not marked ended": "Не завершено",
+      "Retry": "Повторить",
+      "No history yet": "Истории пока нет",
+      "Untitled session": "Сеанс без названия",
       "All clear": "Всё в порядке",
       "Work in progress": "Работа идёт",
       "Needs attention": "Требует внимания",
@@ -292,7 +440,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ещё файлов: {n}",
       "WorkBuddy usage": "Использование WorkBuddy",
       "This month": "В этом месяце",
-      "Busiest models, all time": "Самые используемые модели, за всё время",
+      "All time": "За всё время",
+      "Models in this task": "Модели, использованные в этой задаче",
       "{n} tokens": "токенов: {n}",
       "{n} credits": "кредитов: {n}",
       "{n} calls": "вызовов: {n}"
@@ -303,11 +452,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Ничего не запомнено.",
       "s.workbuddy.alwaysForget": "Забыть",
       "s.workbuddy.alwaysForgetAll": "Забыть всё",
-      "s.workbuddy.alwaysError": "Не удалось прочитать или изменить список того, что разрешено всегда"
+      "s.workbuddy.alwaysError": "Не удалось прочитать или изменить список того, что разрешено всегда",
+      "s.workbuddy.quickReplies": "Быстрые ответы",
+      "s.workbuddy.quickRepliesList": "Короткие ответы, которые предлагаются на телефоне рядом с полем ввода формы, ожидающей введённый ответ, по одному на строку. Не более шести текстов длиной не более 80 символов; пустой список отключает функцию. Формы с фиксированным выбором не меняются.",
+      "s.workbuddy.answerElicitations": "Отвечать на формы WorkBuddy на телефоне",
+      "s.workbuddy.answerElicitationsHint": "Оба переключателя должны быть включены; хук добавляется в settings.json вручную.",
+      "s.workbuddy.quickRepliesNone": "Быстрых ответов пока нет."
     }
   },
   "el": {
     "panel": {
+      "WorkBuddy history": "Ιστορικό WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Το ιστορικό WorkBuddy είναι κλειστό. Ενεργοποιήστε τις συνεδρίες WorkBuddy στις Ρυθμίσεις.",
+      "WorkBuddy history is not available on this computer.": "Το ιστορικό WorkBuddy δεν είναι διαθέσιμο σε αυτόν τον υπολογιστή.",
+      "Load more": "Φόρτωση περισσότερων",
+      "Not marked ended": "Δεν ολοκληρώθηκε",
+      "Retry": "Επανάληψη",
+      "No history yet": "Δεν υπάρχει ακόμη ιστορικό",
+      "Untitled session": "Συνεδρία χωρίς τίτλο",
       "All clear": "Όλα εντάξει",
       "Work in progress": "Εργασία σε εξέλιξη",
       "Needs attention": "Χρειάζεται προσοχή",
@@ -317,7 +479,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ακόμη {n} αρχεία",
       "WorkBuddy usage": "Χρήση WorkBuddy",
       "This month": "Αυτόν τον μήνα",
-      "Busiest models, all time": "Πιο χρησιμοποιούμενα μοντέλα, συνολικά",
+      "All time": "Από την αρχή",
+      "Models in this task": "Μοντέλα που χρησιμοποιήθηκαν σε αυτή την εργασία",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} πιστώσεις",
       "{n} calls": "{n} κλήσεις"
@@ -328,11 +491,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Δεν έχει απομνημονευτεί τίποτα.",
       "s.workbuddy.alwaysForget": "Διαγραφή",
       "s.workbuddy.alwaysForgetAll": "Διαγραφή όλων",
-      "s.workbuddy.alwaysError": "Δεν ήταν δυνατή η ανάγνωση ή η αλλαγή της λίστας όσων επιτρέπονται πάντα"
+      "s.workbuddy.alwaysError": "Δεν ήταν δυνατή η ανάγνωση ή η αλλαγή της λίστας όσων επιτρέπονται πάντα",
+      "s.workbuddy.quickReplies": "Γρήγορες απαντήσεις",
+      "s.workbuddy.quickRepliesList": "Σύντομες απαντήσεις που προσφέρονται στο τηλέφωνο δίπλα στο πεδίο κειμένου μιας φόρμας που περιμένει πληκτρολογημένη απάντηση, μία ανά γραμμή. Έως έξι κείμενα έως 80 χαρακτήρων το καθένα· μια κενή λίστα απενεργοποιεί τη λειτουργία. Οι φόρμες με σταθερές επιλογές δεν αλλάζουν.",
+      "s.workbuddy.answerElicitations": "Απάντηση στις φόρμες WorkBuddy στο τηλέφωνο",
+      "s.workbuddy.answerElicitationsHint": "Και οι δύο διακόπτες πρέπει να είναι ενεργοποιημένοι· το hook προστίθεται στο settings.json χειροκίνητα.",
+      "s.workbuddy.quickRepliesNone": "Δεν υπάρχουν ακόμη γρήγορες απαντήσεις."
     }
   },
   "vi": {
     "panel": {
+      "WorkBuddy history": "Lịch sử WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Lịch sử WorkBuddy đã tắt. Bật phiên WorkBuddy trong Cài đặt.",
+      "WorkBuddy history is not available on this computer.": "Lịch sử WorkBuddy không khả dụng trên máy tính này.",
+      "Load more": "Tải thêm",
+      "Not marked ended": "Chưa kết thúc",
+      "Retry": "Thử lại",
+      "No history yet": "Chưa có lịch sử",
+      "Untitled session": "Phiên không có tiêu đề",
       "All clear": "Mọi thứ ổn",
       "Work in progress": "Đang làm việc",
       "Needs attention": "Cần chú ý",
@@ -342,7 +518,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "thêm {n} tệp",
       "WorkBuddy usage": "Mức dùng WorkBuddy",
       "This month": "Tháng này",
-      "Busiest models, all time": "Mô hình dùng nhiều nhất, từ trước đến nay",
+      "All time": "Toàn bộ thời gian",
+      "Models in this task": "Các mô hình đã dùng trong tác vụ này",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} tín dụng",
       "{n} calls": "{n} lượt gọi"
@@ -353,11 +530,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Chưa ghi nhớ mục nào.",
       "s.workbuddy.alwaysForget": "Quên",
       "s.workbuddy.alwaysForgetAll": "Quên tất cả",
-      "s.workbuddy.alwaysError": "Không đọc hoặc thay đổi được danh sách những mục luôn cho phép"
+      "s.workbuddy.alwaysError": "Không đọc hoặc thay đổi được danh sách những mục luôn cho phép",
+      "s.workbuddy.quickReplies": "Câu trả lời nhanh",
+      "s.workbuddy.quickRepliesList": "Các câu trả lời ngắn được đưa lên điện thoại bên cạnh ô văn bản của biểu mẫu cần câu trả lời gõ vào, mỗi dòng một câu. Tối đa sáu câu, mỗi câu không quá 80 ký tự; danh sách trống sẽ tắt tính năng. Biểu mẫu có sẵn lựa chọn không thay đổi.",
+      "s.workbuddy.answerElicitations": "Trả lời biểu mẫu WorkBuddy trên điện thoại",
+      "s.workbuddy.answerElicitationsHint": "Cả hai công tắc phải được bật; hook được thêm vào settings.json bằng tay.",
+      "s.workbuddy.quickRepliesNone": "Chưa có câu trả lời nhanh."
     }
   },
   "zh": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy 历史",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy 历史已关闭。请在设置中打开 WorkBuddy 会话。",
+      "WorkBuddy history is not available on this computer.": "此电脑上无法使用 WorkBuddy 历史。",
+      "Load more": "加载更多",
+      "Not marked ended": "未标记结束",
+      "Retry": "重试",
+      "No history yet": "暂无历史",
+      "Untitled session": "未命名会话",
       "All clear": "一切正常",
       "Work in progress": "正在处理",
       "Needs attention": "需要关注",
@@ -367,7 +557,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "还有 {n} 个文件",
       "WorkBuddy usage": "WorkBuddy 用量",
       "This month": "本月",
-      "Busiest models, all time": "最常用的模型（全部时间）",
+      "All time": "全部时间",
+      "Models in this task": "此任务使用的模型",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} 额度",
       "{n} calls": "{n} 次调用"
@@ -378,11 +569,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "没有记住任何内容。",
       "s.workbuddy.alwaysForget": "忘记",
       "s.workbuddy.alwaysForgetAll": "全部忘记",
-      "s.workbuddy.alwaysError": "无法读取或更改始终允许的列表"
+      "s.workbuddy.alwaysError": "无法读取或更改始终允许的列表",
+      "s.workbuddy.quickReplies": "快捷回复",
+      "s.workbuddy.quickRepliesList": "在期待输入文字的表单中，手机上输入框旁提供的简短回答，每行一条。最多六条，每条最多 80 个字符；列表为空即关闭此功能。带固定选项的表单不受影响。",
+      "s.workbuddy.answerElicitations": "在手机上回答 WorkBuddy 的表单",
+      "s.workbuddy.answerElicitationsHint": "两个开关都必须打开；hook 需手动添加到 settings.json。",
+      "s.workbuddy.quickRepliesNone": "暂无快捷回复。"
     }
   },
   "ja": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy 履歴",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy 履歴はオフです。設定で WorkBuddy セッションをオンにしてください。",
+      "WorkBuddy history is not available on this computer.": "このコンピューターでは WorkBuddy 履歴を利用できません。",
+      "Load more": "さらに読み込む",
+      "Not marked ended": "未終了",
+      "Retry": "再試行",
+      "No history yet": "履歴はまだありません",
+      "Untitled session": "無題のセッション",
       "All clear": "すべて正常",
       "Work in progress": "作業中",
       "Needs attention": "要注意",
@@ -392,7 +596,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "他 {n} ファイル",
       "WorkBuddy usage": "WorkBuddy の使用量",
       "This month": "今月",
-      "Busiest models, all time": "よく使うモデル（全期間）",
+      "All time": "全期間",
+      "Models in this task": "このタスクで使用されたモデル",
       "{n} tokens": "{n} トークン",
       "{n} credits": "{n} クレジット",
       "{n} calls": "{n} 回の呼び出し"
@@ -403,11 +608,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "記録されているものはありません。",
       "s.workbuddy.alwaysForget": "削除",
       "s.workbuddy.alwaysForgetAll": "すべて削除",
-      "s.workbuddy.alwaysError": "常に許可の一覧を読み取りまたは変更できませんでした"
+      "s.workbuddy.alwaysError": "常に許可の一覧を読み取りまたは変更できませんでした",
+      "s.workbuddy.quickReplies": "クイック返信",
+      "s.workbuddy.quickRepliesList": "入力欄に答えを求めるフォームで、電話の入力欄のそばに表示する短い回答。1 行に 1 件。80 文字以内の回答を最大 6 件まで登録でき、空のリストでは機能をオフになります。選択肢が固定されたフォームは変更されません。",
+      "s.workbuddy.answerElicitations": "電話で WorkBuddy のフォームに回答する",
+      "s.workbuddy.answerElicitationsHint": "両方のスイッチをオンにする必要があります。フックは settings.json に手動で追加します。",
+      "s.workbuddy.quickRepliesNone": "クイック返信はまだありません。"
     }
   },
   "ko": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy 기록",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy 기록이 꺼져 있습니다. 설정에서 WorkBuddy 세션을 켜세요.",
+      "WorkBuddy history is not available on this computer.": "이 컴퓨터에서 WorkBuddy 기록을 사용할 수 없습니다.",
+      "Load more": "더 불러오기",
+      "Not marked ended": "종료되지 않음",
+      "Retry": "재시도",
+      "No history yet": "기록이 아직 없습니다",
+      "Untitled session": "제목 없는 세션",
       "All clear": "모두 정상",
       "Work in progress": "작업 중",
       "Needs attention": "확인 필요",
@@ -417,22 +635,36 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "파일 {n}개 더",
       "WorkBuddy usage": "WorkBuddy 사용량",
       "This month": "이번 달",
-      "Busiest models, all time": "가장 많이 쓴 모델 (전체 기간)",
+      "All time": "전체 기간",
+      "Models in this task": "이 작업에서 사용된 모델",
       "{n} tokens": "토큰 {n}",
       "{n} credits": "크레딧 {n}",
       "{n} calls": "호출 {n}회"
     },
     "strings": {
-      "s.workbuddy.alwaysAllow": "이 컴퓨터의 파일을 읽기만 하는 요청(읽기, 목록 보기, 검색)에 대해 휴대폰에 \"항상 허용\"을 표시합니다. 작업 공간과 도구는 이 컴퓨터에 기억되며, 이후 일치하는 요청은 카드 없이 허용됩니다.",
+      "s.workbuddy.alwaysAllow": "이 컴퓨터의 파일을 읽기만 하는 요청(읽기, 목록 보기, 검색)에 대해 핸드폰에 \"항상 허용\"을 표시합니다. 작업 공간과 도구는 이 컴퓨터에 기억되며, 이후 일치하는 요청은 카드 없이 허용됩니다.",
       "s.workbuddy.alwaysList": "항상 허용됨(작업 공간과 도구)",
       "s.workbuddy.alwaysNone": "기억된 항목이 없습니다.",
       "s.workbuddy.alwaysForget": "삭제",
       "s.workbuddy.alwaysForgetAll": "모두 삭제",
-      "s.workbuddy.alwaysError": "항상 허용 목록을 읽거나 변경할 수 없습니다"
+      "s.workbuddy.alwaysError": "항상 허용 목록을 읽거나 변경할 수 없습니다",
+      "s.workbuddy.quickReplies": "빠른 답변",
+      "s.workbuddy.quickRepliesList": "직접 입력하는 양식에서 핸드폰 입력란 옆에 표시할 짧은 답변입니다. 한 줄에 하나씩, 각 80자 이내로 최대 6개까지 등록하세요. 목록을 비우면 기능이 꺼집니다. 선택지가 정해진 양식에는 영향을 주지 않습니다.",
+      "s.workbuddy.answerElicitations": "핸드폰에서 WorkBuddy 양식에 답변하기",
+      "s.workbuddy.answerElicitationsHint": "두 스위치가 모두 켜져 있어야 합니다. 훅은 settings.json에 수동으로 추가됩니다.",
+      "s.workbuddy.quickRepliesNone": "아직 빠른 답변이 없습니다."
     }
   },
   "id": {
     "panel": {
+      "WorkBuddy history": "Riwayat WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Riwayat WorkBuddy nonaktif. Aktifkan sesi WorkBuddy di Pengaturan.",
+      "WorkBuddy history is not available on this computer.": "Riwayat WorkBuddy tidak tersedia di komputer ini.",
+      "Load more": "Muat lebih banyak",
+      "Not marked ended": "Belum diakhiri",
+      "Retry": "Coba lagi",
+      "No history yet": "Belum ada riwayat",
+      "Untitled session": "Sesi tanpa judul",
       "All clear": "Semua beres",
       "Work in progress": "Sedang bekerja",
       "Needs attention": "Perlu perhatian",
@@ -442,7 +674,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} berkas lagi",
       "WorkBuddy usage": "Penggunaan WorkBuddy",
       "This month": "Bulan ini",
-      "Busiest models, all time": "Model paling sering dipakai, sepanjang waktu",
+      "All time": "Sepanjang waktu",
+      "Models in this task": "Model yang digunakan dalam tugas ini",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} kredit",
       "{n} calls": "{n} panggilan"
@@ -453,11 +686,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Belum ada yang diingat.",
       "s.workbuddy.alwaysForget": "Lupakan",
       "s.workbuddy.alwaysForgetAll": "Lupakan semua",
-      "s.workbuddy.alwaysError": "Tidak dapat membaca atau mengubah daftar yang selalu diizinkan"
+      "s.workbuddy.alwaysError": "Tidak dapat membaca atau mengubah daftar yang selalu diizinkan",
+      "s.workbuddy.quickReplies": "Balasan cepat",
+      "s.workbuddy.quickRepliesList": "Jawaban singkat yang ditawarkan di ponsel di samping kolom teks pada formulir yang menunggu jawaban ketikan, satu per baris. Maksimal enam teks dengan panjang maksimal 80 karakter; daftar kosong mematikan fitur ini. Formulir dengan pilihan tetap tidak berubah.",
+      "s.workbuddy.answerElicitations": "Jawab formulir WorkBuddy di ponsel",
+      "s.workbuddy.answerElicitationsHint": "Kedua sakelar harus aktif; hook ditambahkan ke settings.json secara manual.",
+      "s.workbuddy.quickRepliesNone": "Belum ada balasan cepat."
     }
   },
   "th": {
     "panel": {
+      "WorkBuddy history": "ประวัติ WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "ปิดประวัติ WorkBuddy แล้ว เปิดใช้งานเซสชัน WorkBuddy ในการตั้งค่า",
+      "WorkBuddy history is not available on this computer.": "ประวัติ WorkBuddy ไม่พร้อมใช้งานบนคอมพิวเตอร์นี้",
+      "Load more": "โหลดเพิ่มเติม",
+      "Not marked ended": "ยังไม่สิ้นสุด",
+      "Retry": "ลองอีกครั้ง",
+      "No history yet": "ยังไม่มีประวัติ",
+      "Untitled session": "เซสชันไม่มีชื่อ",
       "All clear": "ปกติดี",
       "Work in progress": "กำลังทำงาน",
       "Needs attention": "ต้องดูแล",
@@ -467,7 +713,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "อีก {n} ไฟล์",
       "WorkBuddy usage": "การใช้งาน WorkBuddy",
       "This month": "เดือนนี้",
-      "Busiest models, all time": "โมเดลที่ใช้มากที่สุด ตลอดเวลา",
+      "All time": "ตลอดเวลา",
+      "Models in this task": "โมเดลที่ใช้ในงานนี้",
       "{n} tokens": "{n} โทเค็น",
       "{n} credits": "{n} เครดิต",
       "{n} calls": "เรียก {n} ครั้ง"
@@ -478,11 +725,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "ยังไม่มีสิ่งที่จดจำไว้",
       "s.workbuddy.alwaysForget": "ลืม",
       "s.workbuddy.alwaysForgetAll": "ลืมทั้งหมด",
-      "s.workbuddy.alwaysError": "ไม่สามารถอ่านหรือเปลี่ยนรายการที่อนุญาตเสมอได้"
+      "s.workbuddy.alwaysError": "ไม่สามารถอ่านหรือเปลี่ยนรายการที่อนุญาตเสมอได้",
+      "s.workbuddy.quickReplies": "คำตอบด่วน",
+      "s.workbuddy.quickRepliesList": "คำตอบสั้น ๆ ที่เสนอในโทรศัพท์ข้างช่องข้อความของฟอร์มที่ต้องการคำตอบที่พิมพ์ หนึ่งรายการต่อบรรทัด สูงสุดหกข้อความ โดยข้อความละไม่เกิน 80 อักขระ รายการที่ว่างเปล่าจะปิดใช้งานฟีเจอร์นี้ ฟอร์มที่มีตัวเลือกคงที่ไม่เปลี่ยนแปลง",
+      "s.workbuddy.answerElicitations": "ตอบแบบฟอร์ม WorkBuddy บนโทรศัพท์",
+      "s.workbuddy.answerElicitationsHint": "ต้องเปิดสวิตช์ทั้งสองตัว และคุณต้องเพิ่ม hook ลงใน settings.json เอง",
+      "s.workbuddy.quickRepliesNone": "ยังไม่มีคำตอบด่วน"
     }
   },
   "uk": {
     "panel": {
+      "WorkBuddy history": "Історія WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Історію WorkBuddy вимкнено. Увімкніть сеанси WorkBuddy у налаштуваннях.",
+      "WorkBuddy history is not available on this computer.": "Історія WorkBuddy недоступна на цьому комп'ютері.",
+      "Load more": "Завантажити ще",
+      "Not marked ended": "Не завершено",
+      "Retry": "Повторити",
+      "No history yet": "Історії поки немає",
+      "Untitled session": "Сеанс без назви",
       "All clear": "Усе гаразд",
       "Work in progress": "Робота триває",
       "Needs attention": "Потребує уваги",
@@ -492,7 +752,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ще файлів: {n}",
       "WorkBuddy usage": "Використання WorkBuddy",
       "This month": "Цього місяця",
-      "Busiest models, all time": "Найуживаніші моделі, за весь час",
+      "All time": "За весь час",
+      "Models in this task": "Моделі, використані в цьому завданні",
       "{n} tokens": "токенів: {n}",
       "{n} credits": "кредитів: {n}",
       "{n} calls": "викликів: {n}"
@@ -503,11 +764,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Нічого не запам'ятовано.",
       "s.workbuddy.alwaysForget": "Забути",
       "s.workbuddy.alwaysForgetAll": "Забути все",
-      "s.workbuddy.alwaysError": "Не вдалося прочитати або змінити список того, що дозволено завжди"
+      "s.workbuddy.alwaysError": "Не вдалося прочитати або змінити список того, що дозволено завжди",
+      "s.workbuddy.quickReplies": "Швидкі відповіді",
+      "s.workbuddy.quickRepliesList": "Короткі відповіді, які пропонуються на телефоні поруч із полем введення форми, що очікує введену відповідь, по одній на рядок. Не більше шести текстів довжиною до 80 символів; порожній список вимикає функцію. Форми з фіксованим вибором не змінюються.",
+      "s.workbuddy.answerElicitations": "Відповідати на форми WorkBuddy на телефоні",
+      "s.workbuddy.answerElicitationsHint": "Обидва перемикачі мають бути ввімкнені; хук додається до settings.json вручну.",
+      "s.workbuddy.quickRepliesNone": "Швидких відповідей ще немає."
     }
   },
   "hi": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy इतिहास",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy इतिहास बंद है। सेटिंग्स में WorkBuddy सत्र चालू करें।",
+      "WorkBuddy history is not available on this computer.": "इस कंप्यूटर पर WorkBuddy इतिहास उपलब्ध नहीं है।",
+      "Load more": "और लोड करें",
+      "Not marked ended": "समाप्त नहीं किया गया",
+      "Retry": "पुनः प्रयास करें",
+      "No history yet": "अभी कोई इतिहास नहीं",
+      "Untitled session": "बिना शीर्षक सत्र",
       "All clear": "सब ठीक है",
       "Work in progress": "काम चल रहा है",
       "Needs attention": "ध्यान चाहिए",
@@ -517,7 +791,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} और फ़ाइलें",
       "WorkBuddy usage": "WorkBuddy उपयोग",
       "This month": "इस महीने",
-      "Busiest models, all time": "सबसे अधिक उपयोग किए गए मॉडल, अब तक",
+      "All time": "पूरे समय में",
+      "Models in this task": "इस कार्य में उपयोग किए गए मॉडल",
       "{n} tokens": "{n} टोकन",
       "{n} credits": "{n} क्रेडिट",
       "{n} calls": "{n} कॉल"
@@ -528,11 +803,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "कुछ भी याद नहीं रखा गया है।",
       "s.workbuddy.alwaysForget": "भूलें",
       "s.workbuddy.alwaysForgetAll": "सब भूलें",
-      "s.workbuddy.alwaysError": "हमेशा अनुमत सूची पढ़ी या बदली नहीं जा सकी"
+      "s.workbuddy.alwaysError": "हमेशा अनुमत सूची पढ़ी या बदली नहीं जा सकी",
+      "s.workbuddy.quickReplies": "त्वरित उत्तर",
+      "s.workbuddy.quickRepliesList": "टाइप किया जाने वाला उत्तर मांगने वाले फ़ॉर्म में फ़ोन पर टेक्स्ट फ़ील्ड के पास दिए जाने वाले छोटे उत्तर, एक पंक्ति में एक। अधिकतम 80 अक्षरों के छह उत्तर; खाली सूची इस सुविधा को बंद कर देती है। निश्चित विकल्प वाले फ़ॉर्म अपरिवर्तित रहते हैं।",
+      "s.workbuddy.answerElicitations": "फ़ोन पर WorkBuddy के फ़ॉर्म का उत्तर दें",
+      "s.workbuddy.answerElicitationsHint": "दोनों स्विच चालू होने चाहिए; हुक settings.json में मैन्युअल रूप से जोड़ा जाता है।",
+      "s.workbuddy.quickRepliesNone": "अभी कोई त्वरित उत्तर नहीं है।"
     }
   },
   "cs": {
     "panel": {
+      "WorkBuddy history": "Historie WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "Historie WorkBuddy je vypnutá. Zapněte relace WorkBuddy v Nastavení.",
+      "WorkBuddy history is not available on this computer.": "Historie WorkBuddy není v tomto počítači dostupná.",
+      "Load more": "Načíst další",
+      "Not marked ended": "Nedokončeno",
+      "Retry": "Znovu",
+      "No history yet": "Zatím žádná historie",
+      "Untitled session": "Relace bez názvu",
       "All clear": "Vše v pořádku",
       "Work in progress": "Práce běží",
       "Needs attention": "Vyžaduje pozornost",
@@ -542,7 +830,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "ještě {n} souborů",
       "WorkBuddy usage": "Využití WorkBuddy",
       "This month": "Tento měsíc",
-      "Busiest models, all time": "Nejpoužívanější modely, celkově",
+      "All time": "Za celou dobu",
+      "Models in this task": "Modely použité v této úloze",
       "{n} tokens": "tokeny: {n}",
       "{n} credits": "kredity: {n}",
       "{n} calls": "volání: {n}"
@@ -553,11 +842,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "Nic není zapamatováno.",
       "s.workbuddy.alwaysForget": "Zapomenout",
       "s.workbuddy.alwaysForgetAll": "Zapomenout vše",
-      "s.workbuddy.alwaysError": "Seznam vždy povoleného se nepodařilo přečíst ani změnit"
+      "s.workbuddy.alwaysError": "Seznam vždy povoleného se nepodařilo přečíst ani změnit",
+      "s.workbuddy.quickReplies": "Rychlé odpovědi",
+      "s.workbuddy.quickRepliesList": "Krátké odpovědi nabízené v telefonu vedle textového pole formuláře, který očekává psanou odpověď, jedna na řádek. Až šest textů o maximálně 80 znacích; prázdný seznam funkci vypne. Formuláře s pevnými možnostmi se nemění.",
+      "s.workbuddy.answerElicitations": "Odpovídat na formuláře WorkBuddy v telefonu",
+      "s.workbuddy.answerElicitationsHint": "Oba přepínače musí být zapnuté; hook se do settings.json přidává ručně.",
+      "s.workbuddy.quickRepliesNone": "Zatím žádné rychlé odpovědi."
     }
   },
   "ar": {
     "panel": {
+      "WorkBuddy history": "سجل WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "سجل WorkBuddy متوقف. فعّل جلسات WorkBuddy في الإعدادات.",
+      "WorkBuddy history is not available on this computer.": "سجل WorkBuddy غير متاح على هذا الكمبيوتر.",
+      "Load more": "تحميل المزيد",
+      "Not marked ended": "لم ينته",
+      "Retry": "إعادة المحاولة",
+      "No history yet": "لا يوجد سجل بعد",
+      "Untitled session": "جلسة بدون عنوان",
       "All clear": "كل شيء على ما يرام",
       "Work in progress": "العمل جارٍ",
       "Needs attention": "يحتاج انتباهًا",
@@ -567,7 +869,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} ملفات أخرى",
       "WorkBuddy usage": "استخدام WorkBuddy",
       "This month": "هذا الشهر",
-      "Busiest models, all time": "النماذج الأكثر استخدامًا، منذ البداية",
+      "All time": "طوال الوقت",
+      "Models in this task": "النماذج المستخدمة في هذه المهمة",
       "{n} tokens": "{n} رمز",
       "{n} credits": "{n} رصيد",
       "{n} calls": "{n} استدعاء"
@@ -578,11 +881,24 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "لا شيء محفوظ.",
       "s.workbuddy.alwaysForget": "نسيان",
       "s.workbuddy.alwaysForgetAll": "نسيان الكل",
-      "s.workbuddy.alwaysError": "تعذّرت قراءة قائمة المسموح دائمًا أو تغييرها"
+      "s.workbuddy.alwaysError": "تعذّرت قراءة قائمة المسموح دائمًا أو تغييرها",
+      "s.workbuddy.quickReplies": "الردود السريعة",
+      "s.workbuddy.quickRepliesList": "ردود قصيرة تُعرض على الهاتف بجوار حقل النص في نموذج ينتظر إجابة مكتوبة، واحدة في كل سطر. حتى ستة نصوص بطول 80 حرفًا كحد أقصى لكل منها؛ القائمة الفارغة تُوقف الميزة. النماذج ذات الخيارات الثابتة لا تتغير.",
+      "s.workbuddy.answerElicitations": "الرد على نماذج WorkBuddy على الهاتف",
+      "s.workbuddy.answerElicitationsHint": "يجب تشغيل كلا المفتاحين؛ تتم إضافة الخطاف إلى settings.json يدويًا.",
+      "s.workbuddy.quickRepliesNone": "لا توجد ردود سريعة بعد."
     }
   },
   "zh-Hant": {
     "panel": {
+      "WorkBuddy history": "WorkBuddy 記錄",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "WorkBuddy 記錄已關閉。請在設定中開啟 WorkBuddy 工作階段。",
+      "WorkBuddy history is not available on this computer.": "此電腦上無法使用 WorkBuddy 記錄。",
+      "Load more": "載入更多",
+      "Not marked ended": "未標記結束",
+      "Retry": "重試",
+      "No history yet": "尚無記錄",
+      "Untitled session": "未命名工作階段",
       "All clear": "一切正常",
       "Work in progress": "正在處理",
       "Needs attention": "需要關注",
@@ -592,7 +908,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "還有 {n} 個檔案",
       "WorkBuddy usage": "WorkBuddy 用量",
       "This month": "本月",
-      "Busiest models, all time": "最常用的模型（全部時間）",
+      "All time": "全部時間",
+      "Models in this task": "此工作階段使用的模型",
       "{n} tokens": "{n} token",
       "{n} credits": "{n} 額度",
       "{n} calls": "{n} 次呼叫"
@@ -603,7 +920,12 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "沒有記住任何內容。",
       "s.workbuddy.alwaysForget": "忘記",
       "s.workbuddy.alwaysForgetAll": "全部忘記",
-      "s.workbuddy.alwaysError": "無法讀取或變更始終允許的清單"
+      "s.workbuddy.alwaysError": "無法讀取或變更始終允許的清單",
+      "s.workbuddy.quickReplies": "快捷回覆",
+      "s.workbuddy.quickRepliesList": "在期待輸入文字的表單中，手機上輸入框旁提供的簡短回答，每行一條。最多六條，每條最多 80 個字元；清單為空即關閉此功能。具固定選項的表單不受影響。",
+      "s.workbuddy.answerElicitations": "在手機上回答 WorkBuddy 的表單",
+      "s.workbuddy.answerElicitationsHint": "兩個開關都必須開啟；hook 需手動新增至 settings.json。",
+      "s.workbuddy.quickRepliesNone": "尚無快捷回覆。"
     }
   },
   "fa": {
@@ -613,9 +935,22 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "s.workbuddy.alwaysNone": "چیزی ذخیره نشده است.",
       "s.workbuddy.alwaysForget": "فراموش کردن",
       "s.workbuddy.alwaysForgetAll": "فراموش کردن همه",
-      "s.workbuddy.alwaysError": "خواندن یا تغییر فهرست موارد همیشه مجاز ممکن نشد"
+      "s.workbuddy.alwaysError": "خواندن یا تغییر فهرست موارد همیشه مجاز ممکن نشد",
+      "s.workbuddy.quickReplies": "پاسخ‌های سریع",
+      "s.workbuddy.quickRepliesList": "پاسخ‌های کوتاهی که در تلفن کنار کادر متن فرمی که منتظر پاسخ تایپشده است ارائه میشوند، هر سطر یک مورد. حداکثر شش متن با حداکثر ۸۰ نویسه؛ فهرست خالی این قابلیت را خاموش میکند. فرمهای دارای گزینههای ثابت تغییری نمیکنند.",
+      "s.workbuddy.answerElicitations": "پاسخ‌دادن به فرم‌های WorkBuddy در تلفن",
+      "s.workbuddy.answerElicitationsHint": "هر دو کلید باید روشن باشند؛ هوک به‌صورت دستی به settings.json اضافه می‌شود.",
+      "s.workbuddy.quickRepliesNone": "هنوز پاسخ سریعی وجود ندارد."
     },
     "panel": {
+      "WorkBuddy history": "تاریخچه WorkBuddy",
+      "WorkBuddy history is off. Turn on WorkBuddy sessions in Settings.": "تاریخچه WorkBuddy خاموش است. جلسات WorkBuddy را در تنظیمات روشن کنید.",
+      "WorkBuddy history is not available on this computer.": "تاریخچه WorkBuddy در این رایانه در دسترس نیست.",
+      "Load more": "بارگذاری بیشتر",
+      "Not marked ended": "پایان نیافته",
+      "Retry": "تلاش دوباره",
+      "No history yet": "هنوز تاریخچه‌ای نیست",
+      "Untitled session": "جلسه بدون عنوان",
       "All clear": "همه‌چیز روبه‌راه",
       "Work in progress": "کار در جریان",
       "Needs attention": "نیازمند توجه",
@@ -625,7 +960,8 @@ window.PhoneBoxLocaleData = Object.assign(pbWorkBuddyMerge(window.PhoneBoxLocale
       "{n} more files": "{n} فایل دیگر",
       "WorkBuddy usage": "مصرف WorkBuddy",
       "This month": "این ماه",
-      "Busiest models, all time": "پرکاربردترین مدل‌ها، در کل",
+      "All time": "تمام مدت",
+      "Models in this task": "مدل های استفاده شده در این وظیفه",
       "{n} tokens": "{n} توکن",
       "{n} credits": "{n} اعتبار",
       "{n} calls": "{n} فراخوانی"

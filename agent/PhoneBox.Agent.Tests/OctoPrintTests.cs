@@ -305,7 +305,7 @@ public sealed class OctoPrintTests : IDisposable
         public async ValueTask DisposeAsync()
         {
             try { _server.Close(); } catch (HttpListenerException) { }
-            try { await _loop; } catch { }
+            try { await _loop.WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
         }
     }
 }

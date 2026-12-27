@@ -78,6 +78,8 @@ async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }, 
         window.onHaVoiceSpeechChanged(true);
         return true;
       },
+      // shares the engine, but only the widget's own speech is reported to it (HaVoiceTts.kt)
+      speakNotification: (key, text, lang) => { window.__haVoiceTts.push({ text, lang }); return true; },
       stopHaVoice: () => {
         window.__haVoiceStopped += 1;
         window.__haVoiceSpeechActive = false;
@@ -115,6 +117,7 @@ async function layout(page, options, extraWidgets = [], size = { w: 12, h: 6 }, 
     localStorage.clear();
     localStorage.setItem('pb-demo-config', JSON.stringify({
       night: { enabled: false },
+      display: { notifySpeak: true },
       shortcuts: [],
       pages: [{
         id: 'test', title: 'Test', enabled: true,
@@ -166,13 +169,19 @@ test('HA voice keeps a long 1x1 response inside the card', async ({ page }) => {
   await stubConversation(page, { reply: 'A very long Home Assistant response. '.repeat(20) });
 
   await page.locator('.dc-mic').click();
-  await expect(page.locator('.w.ha-voice .dc-text')).not.toBeEmpty();
-  await expect(page.locator('.w.ha-voice .dc-text')).toBeVisible(); // measured once it is laid out, not while it swaps in
-
-  const box = await page.locator('.w.ha-voice').boundingBox();
-  const text = await page.locator('.w.ha-voice .dc-text').boundingBox();
-  expect(box).not.toBeNull();
-  expect(text).not.toBeNull();
+  // Both boxes in one step, while the answer is shown: the widget clears it 6 s after it came, and a slow runner can
+  // get past that between two separate reads (the text is then display: none and has no box).
+  const handle = await page.waitForFunction(() => {
+    const card = document.querySelector('.w.ha-voice');
+    const said = card?.querySelector('.dc-text');
+    // shown as toBeVisible means it: text, a box with a size, and not hidden by style
+    if (!said || !said.textContent || !said.getClientRects().length || getComputedStyle(said).visibility !== 'visible') return null;
+    const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+    const text = rect(said);
+    if (!(text.width > 0 && text.height > 0)) return null;
+    return { box: rect(card), text };
+  });
+  const { box, text } = await handle.jsonValue();
   expect(text.x).toBeGreaterThanOrEqual(box.x);
   expect(text.y).toBeGreaterThanOrEqual(box.y);
   expect(text.x + text.width).toBeLessThanOrEqual(box.x + box.width);
@@ -197,6 +206,23 @@ test('optional TTS speaks only when enabled', async ({ page }) => {
   await expect(page.locator('.w.ha-voice .dc-text')).toHaveText('A luz está acesa.');
   await expect.poll(() => page.evaluate(() => window.__haVoiceTts)).toEqual([{ text: 'A luz está acesa.', lang: 'pt-BR' }]);
   expect(await page.evaluate(() => window.__haVoiceListen)).toEqual([{ lang: 'pt-BR', offline: true }]);
+});
+
+test('an answer takes over from a spoken notification without a stop that would end the answer too', async ({ page }) => {
+  await layout(page, { language: 'en-US', offline: false, tts: true });
+  await stubConversation(page, { reply: 'The kitchen light is on.', hold: true });
+  await page.locator('.dc-mic').click();
+  await expect.poll(() => page.evaluate(() => typeof window.__haVoiceReleaseResponse)).toBe('function');
+  // the microphone is closed and the answer is on its way: a notification may speak
+  const notify = (speak) => page.evaluate(async (s) => (await import('/panel/main.js')).handleEvent({ kind: 'notify', data: { text: 'done', speak: s } }), speak);
+  await notify('build done');
+  await expect.poll(() => page.evaluate(() => window.__haVoiceTts.length)).toBe(1);
+  await page.evaluate(() => window.__haVoiceReleaseResponse());
+  await expect.poll(() => page.evaluate(() => window.__haVoiceTts.map((x) => x.text))).toEqual(['build done', 'The kitchen light is on.']);
+  // and while the answer is read, a notification leaves it alone
+  await notify('tests done');
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => [window.__haVoiceTts.length, window.__haVoiceStopped])).toEqual([2, 0]);
 });
 
 test('HA voice clears a response after six seconds without TTS', async ({ page }) => {

@@ -26,6 +26,9 @@ public sealed class ObsTests : IDisposable
     private volatile bool _virtualCamActive;
     // request types the fake OBS refuses (requestStatus.result false)
     private readonly HashSet<string> _refuse = [];
+    private object[] _inputs = [new { inputName = "Mic/Aux" }];
+    // inputs whose volume and mute requests the fake OBS refuses, with obs-websocket's status code
+    private readonly Dictionary<string, int> _refuseInput = [];
 
     public ObsTests()
     {
@@ -82,7 +85,7 @@ public sealed class ObsTests : IDisposable
                     "GetSceneList" => new { currentProgramSceneName = _scene, scenes = new[] { new { sceneName = "BRB" }, new { sceneName = "Desk" }, new { sceneName = "Camera" } } },
                     "GetSpecialInputs" => new { mic1 = "Mic/Aux" },
                     "GetInputMute" => new { inputMuted = true },
-                    "GetInputList" => new { inputs = new[] { new { inputName = "Mic/Aux" } } },
+                    "GetInputList" => new { inputs = _inputs },
                     "GetInputVolume" => new { inputVolumeMul = 0.65 },
                     "GetSceneItemList" => new { sceneItems = new[] { new { sceneItemId = 7, sourceName = "Webcam", sceneItemEnabled = true } } },
                     "GetSceneTransitionList" => new { transitions = new[] { new { transitionName = "Fade" } } },
@@ -93,9 +96,12 @@ public sealed class ObsTests : IDisposable
                 };
                 bool refused;
                 lock (_refuse) refused = _refuse.Contains(type);
+                var code = 500;
+                if (type is "GetInputVolume" or "GetInputMute" && _refuseInput.TryGetValue(d["requestData"]!["inputName"]!.GetValue<string>(), out var inputCode))
+                    (refused, code) = (true, inputCode);
                 if (refused)
                 {
-                    await Send(new { op = 7, d = new { requestType = type, requestId = d["requestId"]!.GetValue<string>(), requestStatus = new { result = false, code = 500, comment = "refused by the test" } } });
+                    await Send(new { op = 7, d = new { requestType = type, requestId = d["requestId"]!.GetValue<string>(), requestStatus = new { result = false, code, comment = "refused by the test" } } });
                     continue;
                 }
                 if (type == "StopVirtualCam") _virtualCamActive = false;
@@ -146,6 +152,25 @@ public sealed class ObsTests : IDisposable
     }
 
     [Fact]
+    public async Task SwitchedOffItKeepsNothingFromObs()
+    {
+        var obs = Monitor(Password);
+        using var cts = new CancellationTokenSource();
+        await obs.StartAsync(cts.Token);
+        await Until(() => obs.Snapshot().Connected);
+        Assert.NotEmpty(obs.Snapshot().Scenes);
+        File.WriteAllText(_configPath, JsonSerializer.Serialize(new { obs = new { enabled = false, url = _ws, password = Password } }));
+        File.SetLastWriteTimeUtc(_configPath, DateTime.UtcNow.AddSeconds(5));
+        // the connection looks at the setting every 2 s: a busy machine gets 15
+        for (var i = 0; i < 300 && !Gone(obs.Snapshot()); i++) await Task.Delay(50);
+        Assert.True(Gone(obs.Snapshot()));
+        await cts.CancelAsync();
+        await obs.StopAsync(default);
+
+        static bool Gone(ObsSnapshot s) => s is { Connected: false, Scene: null, MicName: null, MicMuted: null, Streaming: false, Recording: false } && s.Scenes.Count == 0;
+    }
+
+    [Fact]
     public async Task ButtonsNeedTheWidgetsPermission()
     {
         var obs = Monitor(Password, control: false);
@@ -178,6 +203,45 @@ public sealed class ObsTests : IDisposable
                 Assert.Contains("SetSceneItemEnabled:Desk",_requests);
                 Assert.Contains("SaveReplayBuffer",_requests);Assert.Contains("ToggleVirtualCam",_requests);
             }
+        }
+        finally { await obs.StopAsync(default); }
+    }
+
+    private static string[] InputNames(JsonObject deck) => [.. deck["inputs"]!.AsArray().Select(i => i!["name"]!.GetValue<string>())];
+
+    [Fact]
+    public async Task DeckListsOnlyInputsWithAudio()
+    {
+        // inputKindCaps are OBS's output flags: video 1, audio 2. More images than the list takes come before the microphone.
+        _inputs = [.. Enumerable.Range(0, 70).Select(i => (object)new { inputName = $"Image {i}", inputKindCaps = 1L }),
+            new { inputName = "Webcam", inputKindCaps = 3L }, new { inputName = "Mic/Aux", inputKindCaps = 0x80000002L }];
+        var obs = Monitor(Password);
+        await obs.StartAsync(default);
+        try
+        {
+            await Until(() => obs.Snapshot().Connected);
+            Assert.Equal(["Webcam", "Mic/Aux"], InputNames(await UntilDeck(obs)));
+            lock (_requests) Assert.Equal(2, _requests.Count(r => r == "GetInputVolume")); // the images were not even asked
+        }
+        finally { await obs.StopAsync(default); }
+    }
+
+    [Fact]
+    public async Task DeckWithoutInputCapsDropsWhatObsSaysHasNoAudio()
+    {
+        // more images than the list takes come first: they do not use up its places
+        _inputs = [.. Enumerable.Range(0, 70).Select(i => (object)new { inputName = $"Image {i}" }),
+            new { inputName = "Busy mic" }, new { inputName = "Mic/Aux" }];
+        for (var i = 0; i < 70; i++) _refuseInput[$"Image {i}"] = 604; // "The specified input does not support audio."
+        _refuseInput["Busy mic"] = 500; // any other refusal says nothing about audio: it stays, without a volume
+        var obs = Monitor(Password);
+        await obs.StartAsync(default);
+        try
+        {
+            await Until(() => obs.Snapshot().Connected);
+            var deck = await UntilDeck(obs);
+            Assert.Equal(["Busy mic", "Mic/Aux"], InputNames(deck));
+            Assert.Null(deck["inputs"]![0]!["volume"]);
         }
         finally { await obs.StopAsync(default); }
     }

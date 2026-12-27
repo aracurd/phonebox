@@ -45,7 +45,7 @@ internal static class ListeningPorts
     }
 
     /// <summary>An IPv4-mapped IPv6 address (::ffff:127.0.0.2) as the IPv4 address it stands for.</summary>
-    private static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
+    internal static IPAddress Plain(IPAddress address) => address.IsIPv4MappedToIPv6 ? address.MapToIPv4() : address;
 
     /// <summary>Whether a listener on this local address answers connections to the loopback address of its family.</summary>
     internal static bool ReachableOnLoopback(IPAddress address)
@@ -71,7 +71,7 @@ internal static class ListeningPorts
 
     // ---- Windows: GetExtendedTcpTable, never netstat (its state column is localized) ----
 
-    private const int AfInet = 2, AfInet6 = 23;
+    internal const int AfInet = 2, AfInet6 = 23;
     private const int TcpTableOwnerPidListener = 3;
     private const uint ErrorInsufficientBuffer = 122;
     private const int MibTcpStateListen = 2;
@@ -85,18 +85,21 @@ internal static class ListeningPorts
         ParseOwnerPidTable(ReadTcpTable(AfInet), ipv6: false, pid)
             .Concat(ParseOwnerPidTable(ReadTcpTable(AfInet6), ipv6: true, pid));
 
-    /// <summary>Reads the listener table of one address family; the table can grow between the size query and the read.</summary>
-    private static byte[] ReadTcpTable(int family)
+    /// <summary>
+    /// Reads a <c>TCP_TABLE_CLASS</c> table of one address family (the listeners by default); the table can grow between
+    /// the size query and the read. Empty on any failure.
+    /// </summary>
+    internal static byte[] ReadTcpTable(int family, int tableClass = TcpTableOwnerPidListener)
     {
         var size = 0;
         for (var attempt = 0; attempt < 4; attempt++)
         {
-            var result = GetExtendedTcpTable(0, ref size, false, family, TcpTableOwnerPidListener, 0);
+            var result = GetExtendedTcpTable(0, ref size, false, family, tableClass, 0);
             if (result != ErrorInsufficientBuffer || size <= 0 || size > 16 << 20) return [];
             var buffer = Marshal.AllocHGlobal(size);
             try
             {
-                result = GetExtendedTcpTable(buffer, ref size, false, family, TcpTableOwnerPidListener, 0);
+                result = GetExtendedTcpTable(buffer, ref size, false, family, tableClass, 0);
                 if (result == 0)
                 {
                     var bytes = new byte[size];
@@ -218,7 +221,7 @@ internal static class ListeningPorts
         return ports;
     }
 
-    private static IPAddress? ProcAddress(string hex)
+    internal static IPAddress? ProcAddress(string hex)
     {
         if (hex.Length is not (8 or 32)) return null;
         var bytes = new byte[hex.Length / 2];

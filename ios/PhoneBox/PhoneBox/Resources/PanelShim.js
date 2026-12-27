@@ -30,7 +30,7 @@
   }
 
   function trackpad(key, type, dx, dy, delta) {
-    var allowed = ['move', 'click', 'rightClick', 'mousedown', 'mouseup', 'scroll', 'hscroll',
+    var allowed = ['move', 'moveto', 'click', 'rightClick', 'mousedown', 'mouseup', 'scroll', 'hscroll',
       'swipe3up', 'swipe3down', 'swipe3left', 'swipe3right', 'swipe4up', 'swipe4down',
       'swipe4left', 'swipe4right', 'spread', 'pinch'];
     if (!bridgeAllowed(key) || allowed.indexOf(type) < 0) return;
@@ -50,10 +50,26 @@
       };
       trackpadQueue.splice(trackpadQueue.length - 1, 1);
       trackpadQueue.push(combined);
+    } else if (trackpadBusy && last && last.type === type && type === 'moveto') {
+      // a point, not a distance: only the newest one matters
+      trackpadQueue[trackpadQueue.length - 1] = message;
     } else {
       trackpadQueue.push(message);
     }
     drainTrackpad();
+  }
+
+  // The panel stopped controlling: of what still waits, only the release of a button already pressed goes out.
+  function trackpadDrop(key) {
+    if (!bridgeAllowed(key)) return;
+    var pressWaits = false;
+    trackpadQueue = trackpadQueue.filter(function (message) {
+      if (message.type === 'mousedown') pressWaits = true;
+      if (message.type !== 'mouseup') return false;
+      var keep = !pressWaits;
+      pressWaits = false;
+      return keep;
+    });
   }
 
   // Keep a single input sample from creating unbounded deferred requests.
@@ -119,6 +135,7 @@
         if (bridgeAllowed(key) && typeof id === 'string') nativeMessage('selectPc', { id: id });
       },
       trackpad: trackpad,
+      trackpadDrop: trackpadDrop,
       // Kept current by PhoneBattery.swift: level and plugged only (iOS has no temperature or charger type).
       battery: function (key) {
         return bridgeAllowed(key) && bridgeState.battery ? JSON.stringify(bridgeState.battery) : '{}';

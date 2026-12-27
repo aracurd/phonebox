@@ -1,0 +1,28 @@
+// Widget editor label for showing remaining quota instead of used.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": { "Show remaining quota instead of used": "Show remaining quota instead of used" } },
+  "tr": { "catalog": { "Show remaining quota instead of used": "Kullanılan yerine kalan kotayı göster" } },
+  "de": { "catalog": { "Show remaining quota instead of used": "Verbleibendes Kontingent statt genutztem anzeigen" } },
+  "fr": { "catalog": { "Show remaining quota instead of used": "Afficher le quota restant au lieu de l’utilisé" } },
+  "es": { "catalog": { "Show remaining quota instead of used": "Mostrar la cuota restante en lugar de la usada" } },
+  "it": { "catalog": { "Show remaining quota instead of used": "Mostra la quota rimanente invece di quella usata" } },
+  "pt": { "catalog": { "Show remaining quota instead of used": "Mostrar a quota restante em vez da usada" } },
+  "pt-BR": { "catalog": { "Show remaining quota instead of used": "Mostrar a cota restante em vez da usada" } },
+  "ro": { "catalog": { "Show remaining quota instead of used": "Afișează cota rămasă în loc de cea folosită" } },
+  "nl": { "catalog": { "Show remaining quota instead of used": "Resterend quotum tonen in plaats van gebruikt" } },
+  "pl": { "catalog": { "Show remaining quota instead of used": "Pokaż pozostały limit zamiast wykorzystanego" } },
+  "ru": { "catalog": { "Show remaining quota instead of used": "Показывать остаток квоты вместо использованной" } },
+  "el": { "catalog": { "Show remaining quota instead of used": "Εμφάνιση υπολειπόμενου ορίου αντί για χρησιμοποιημένο" } },
+  "vi": { "catalog": { "Show remaining quota instead of used": "Hiển thị hạn mức còn lại thay vì đã dùng" } },
+  "zh": { "catalog": { "Show remaining quota instead of used": "显示剩余额度而非已用比例" } },
+  "ja": { "catalog": { "Show remaining quota instead of used": "使用済みではなく残りクォータを表示" } },
+  "ko": { "catalog": { "Show remaining quota instead of used": "사용량 대신 남은 한도 표시" } },
+  "id": { "catalog": { "Show remaining quota instead of used": "Tampilkan sisa kuota alih-alih yang terpakai" } },
+  "th": { "catalog": { "Show remaining quota instead of used": "แสดงโควตาคงเหลือแทนที่ใช้ไป" } },
+  "uk": { "catalog": { "Show remaining quota instead of used": "Показувати залишок квоти замість використаної" } },
+  "hi": { "catalog": { "Show remaining quota instead of used": "उपयोग किए गए के बजाय शेष कोटा दिखाएँ" } },
+  "cs": { "catalog": { "Show remaining quota instead of used": "Zobrazit zbývající kvótu místo využité" } },
+  "ar": { "catalog": { "Show remaining quota instead of used": "إظهار الحصة المتبقية بدلاً من المستخدمة" } },
+  "fa": { "catalog": { "Show remaining quota instead of used": "نمایش سهمیه باقی‌مانده به جای مصرف‌شده" } },
+  "zh-Hant": { "catalog": { "Show remaining quota instead of used": "顯示剩餘額度而非已用比例" } }
+}));

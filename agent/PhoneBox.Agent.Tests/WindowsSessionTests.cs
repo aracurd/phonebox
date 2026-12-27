@@ -400,13 +400,13 @@ public sealed class WindowsSessionTests : IDisposable
             {
                 path = Path.Combine(_dir, "adb.cmd");
                 File.WriteAllText(path, string.Join("\r\n", "@echo off", ">>\"%~dp0calls.log\" echo %*",
-                    refuseKeyguard ? "if \"%6\"==\"dismiss-keyguard\" exit /b 1" : "rem", "exit /b 0", ""));
+                    refuseKeyguard ? "if \"%5\"==\"dismiss-keyguard\" exit /b 1" : "rem", "exit /b 0", ""));
             }
             else
             {
                 path = Path.Combine(_dir, "adb");
                 File.WriteAllText(path, string.Join("\n", "#!/bin/sh", "echo \"$*\" >> \"$(dirname \"$0\")/calls.log\"",
-                    refuseKeyguard ? "if [ \"$6\" = dismiss-keyguard ]; then exit 1; fi" : ":", "exit 0", ""));
+                    refuseKeyguard ? "if [ \"$5\" = dismiss-keyguard ]; then exit 1; fi" : ":", "exit 0", ""));
                 File.SetUnixFileMode(path, (UnixFileMode)0b111_101_101);
             }
             var cfgPath = Path.Combine(_dir, "config.json");
@@ -455,6 +455,7 @@ public sealed class WindowsSessionTests : IDisposable
         [
             "-s P1 shell input keyevent KEYCODE_WAKEUP",
             "-s P1 shell wm dismiss-keyguard",
+            "-s P1 shell dumpsys window", // only reads: whether a swipe lock stayed up
             "-s P1 shell am start -n " + AdbReverse.PanelActivity,
         ], t.Calls());
     }

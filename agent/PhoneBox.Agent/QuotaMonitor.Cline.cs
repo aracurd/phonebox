@@ -9,6 +9,12 @@ public sealed partial class QuotaMonitor
     /// <summary>The Cline CLI's settings file (read only). Tests point it at a file of their own.</summary>
     internal string ClineSettingsPath { get; init; } = ClineQuota.SettingsPath();
 
+    /// <summary>
+    /// For the reader of another account, which has no settings of its own: whether its account is still configured and
+    /// shown, asked again before the plan lookup that follows a balance. Null for the provider's own reader.
+    /// </summary>
+    internal Func<bool>? ClineStillWanted { get; init; }
+
     private volatile QuotaProvider? _cline;
     /// <summary>The card while no page shows Cline: put back when one does again before the next check is due, so a
     /// reading (or a wait Cline asked for) does not vanish until then.</summary>
@@ -200,7 +206,7 @@ public sealed partial class QuotaMonitor
         if (_clinePlan is { } cached && account == _clinePlanAccount && nowMs - _clinePlanAt is >= 0 and < ClinePlanCacheMs)
             return cached;
         var known = account == _clinePlanAccount ? _clinePlan : null;
-        if (!IsClineEnabled()) return known;
+        if (!IsClineEnabled() || ClineStillWanted?.Invoke() == false) return known;
         // a lookup that failed is not repeated at every balance check: it waits half an hour, or as long as Cline asks
         if (account == _clinePlanAccount && nowMs < _clinePlanRetryAt && _clinePlanRetryAt - nowMs <= ClinePlanCacheMs)
             return known;

@@ -123,14 +123,20 @@ test('a redraw keeps the scrolled place on the right side', async ({ page }) => 
   await show(page, { size: { w: 12, h: 2 }, viewport: { width: 780, height: 360 } });
   const right = page.locator('.dcf-right');
   await expect(page.locator('.dcf-chan').first()).toBeVisible();
-  const max = await right.evaluate((el) => el.scrollHeight - el.clientHeight);
-  expect(max).toBeGreaterThan(10);
-  await right.evaluate((el) => { el.scrollTop = el.scrollHeight; });
-  const before = await right.evaluate((el) => el.scrollTop);
+  // the first polls still draw the widget: scroll until the place holds, so the redraw under test is the mic's
+  const top = () => right.evaluate((el) => el.scrollTop);
+  let before = 0;
+  await expect(async () => {
+    before = await right.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; });
+    expect(before).toBeGreaterThan(10);
+    await page.waitForTimeout(300);
+    expect(await top()).toBe(before);
+    expect(await right.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(before + 1);
+  }).toPass({ timeout: 15_000 });
   // a change that redraws the widget (the mic): the place stays
   await page.locator('.dcf-call.mute').click();
   await expect(page.locator('.dcf-call.mute')).toHaveClass(/\bon\b/);
-  expect(await page.locator('.dcf-right').evaluate((el) => el.scrollTop)).toBe(before);
+  expect(await top()).toBe(before);
 });
 
 test('leaving the share tab for the server list drops the shared app name too', async ({ page }) => {

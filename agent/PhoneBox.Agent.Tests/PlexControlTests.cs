@@ -616,6 +616,58 @@ public sealed class PlexControlTests
         Assert.DoesNotContain("127.0.0.1:2000", json);
     }
 
+    [Theory]
+    [InlineData("play", "play")]
+    [InlineData("pause", "pause")]
+    [InlineData("next", "skipNext")]
+    [InlineData("prev", "skipPrevious")]
+    public async Task APlayerButtonGoesToThePlayerWithoutTheToken(string action, string command)
+    {
+        using var fixture = new Fixture();
+        using var plex = fixture.Create();
+        Assert.True((await plex.Act(action, "ignored", default)).Ok);
+        var call = fixture.Calls[^1];
+        Assert.Equal(("127.0.0.1", "/player/playback/" + command), (call.Uri.Host, call.Uri.AbsolutePath));
+        Assert.StartsWith("?type=music&commandID=", call.Uri.Query);
+        Assert.False(call.HasToken);
+        fixture.PlayerCommandStatus = HttpStatusCode.NotFound;
+        Assert.Equal("The Plex player refused the command", (await plex.Act(action, null, default)).Error);
+    }
+
+    [Fact]
+    public async Task APlayerButtonNeedsItsWidgetAndATrackOfThisServer()
+    {
+        const string off = """[{"id":"p1","title":"P","enabled":true,"widgets":[{"id":"w1","type":"plex-queue","x":0,"y":0,"w":4,"h":4,"options":{"controls":false}}]}]""";
+        using (var hidden = new Fixture(pages: off))
+        {
+            using var plex = hidden.Create();
+            Assert.False((await plex.Act("next", null, default)).Ok);
+            Assert.Empty(hidden.Calls);
+        }
+        foreach (var timeline in new[] { TimelineXml(state: "stopped"), TimelineXml(machine: "another-server") })
+        {
+            using var fixture = new Fixture { Timeline = timeline };
+            using var plex = fixture.Create();
+            Assert.False((await plex.Act("play", null, default)).Ok);
+            Assert.DoesNotContain(fixture.Calls, c => c.Uri.AbsolutePath.StartsWith("/player/playback/"));
+        }
+    }
+
+    [Fact]
+    public async Task WhatThePlayerDoesNotTakeIsToldToThePhone()
+    {
+        async Task<string> No(string timeline)
+        {
+            using var fixture = new Fixture { Timeline = timeline };
+            using var plex = fixture.Create();
+            return string.Join(",", (await plex.Snapshot(default))["disallows"]!.AsArray().Select(x => (string?)x));
+        }
+        Assert.Equal("", await No(TimelineXml()));
+        Assert.Equal("skipping_prev", await No(TimelineXml().Replace("skipPrevious,", "")));
+        Assert.Equal("pausing,resuming,skipping_next,skipping_prev", await No(TimelineXml().Replace("playPause,stop,skipPrevious,skipNext,seekTo,", "seekTo,")));
+        Assert.Equal("", await No(TimelineXml().Replace("controllable=", "other="))); // a player that lists nothing
+    }
+
     [Fact]
     public void ThePhoneMayReadTheQueueAndSendAnIdButNotListPlaylists()
     {

@@ -1,4 +1,4 @@
-import { LOCALE, PREVIEW, api, fmtHM, h, t } from '../main.js';
+import { LOCALE, PREVIEW, api, fmtHM, h, t, wallTime, wallShift } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -69,7 +69,7 @@ W.websites = {
       // the agent unreachable or the section off is never "all up": the widget shows why. Before the first answer it stays
       // as it is (hidden from the start)
       if (canHide && (data || failed)) hide(!failed && !!data?.enabled && allUp(shown));
-      const key = JSON.stringify([data, failed, o.times]);
+      const key = JSON.stringify([data, failed, o.times, wallShift()]);
       if (key === lastKey) return;
       lastKey = key;
       const empty = (text) => {
@@ -83,7 +83,7 @@ W.websites = {
       if (!shown.length) { empty(t('w.websites.none')); return; }
       const down = shown.filter((s) => s.state === 'down').length;
       title.querySelector('.w-sub').textContent = down ? t('w.websites.down', { n: down })
-        : (() => { const at = Math.max(0, ...shown.map((s) => s.checked || 0)); return at ? fmtHM(new Date(at)) : ''; })();
+        : (() => { const at = Math.max(0, ...shown.map((s) => s.checked || 0)); return at ? fmtHM(wallTime(at)) : ''; })();
       box.classList.toggle('ws-alert', down > 0);
       body.replaceChildren(h('div', 'ws-list', ...shown.map((s) => row(s, o))));
     };

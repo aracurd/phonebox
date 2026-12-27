@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s ने कोड स्वीकार नहीं किया। कोड एक बार इस्तेमाल किया जा सकता है और 5 मिनट तक मान्य है। कंप्यूटर पर फिर से पेयरिंग शुरू करें।</string>
     <string name="pair_failed_answer">%1$s ने प्रतिक्रिया कोड %2$d लौटाया।</string>
     <string name="pair_failed_certificate">कंप्यूटर का सर्टिफ़िकेट QR कोड में दिए गए सर्टिफ़िकेट से अलग है। फिर से पेयरिंग शुरू करें।</string>
+    <string name="pair_paste">जोड़ी लिंक पेस्ट करें</string>
+    <string name="pair_paste_empty">क्लिपबोर्ड में कोई जोड़ी लिंक नहीं है। कंप्यूटर पर “जोड़ी लिंक की नक़ल लें” चुनें, लिंक को इस फ़ोन पर भेजें, यहाँ कॉपी करें और फिर से कोशिश करें।</string>
+    <string name="pair_paste_invalid">क्लिपबोर्ड में PhoneBox का पूरा जोड़ी लिंक नहीं है। पूरा लिंक फिर से कॉपी करें और दोबारा कोशिश करें।</string>
     <string name="ok">ठीक है</string>
     <string name="webview_failed">इस फ़ोन पर पैनल नहीं चल सकता: Android अपना WebView शुरू नहीं कर सका। कुछ Android 5 फ़ोन वे WebView संस्करण नहीं चला सकते जिनकी PhoneBox को ज़रूरत है।</string>
     <string name="bridge_title">फ़ोन ब्रिज</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">कॉल, मैसेज और ऐप की सूचनाएँ उनके टेक्स्ट के साथ Mac पर दिखती हैं। अलग-अलग ऐप चुनें या सभी ऐप चालू करें। Mac की फ़ोन ब्रिज सेटिंग में भी फ़ोन की सूचनाएँ चालू करें।</string>
     <string name="bridge_media_switch">फ़ोन का संगीत «अभी चल रहा है» में दिखाएँ</string>
     <string name="bridge_media_help">जब कंप्यूटर कुछ नहीं बजा रहा हो, तब इस फ़ोन पर चल रहा गाना «अभी चल रहा है» विजेट में दिखता है और विजेट के बटन उसे नियंत्रित करते हैं। यह फ़ोन से बाहर कभी नहीं जाता। सूचना एक्सेस ज़रूरी है।</string>
+    <string name="bridge_badges_switch">ऐप्स विजेट में सूचना बैज दिखाएँ</string>
+    <string name="bridge_badges_help">ऐप्स विजेट का हर ऐप अपनी बाकी सूचनाएँ बिंदु या संख्या से दिखाता है, जो उन्हें पढ़ने या हटाने पर गायब हो जाती है। सूचनाएँ केवल गिनी जाती हैं: उनका टेक्स्ट सहेजा नहीं जाता और संख्याएँ कभी फ़ोन से बाहर नहीं जातीं। सूचना एक्सेस ज़रूरी है। फिर विजेट के सूचना बैज विकल्प में बिंदु या संख्या चुनें।</string>
     <string name="bridge_access_missing">सूचना एक्सेस की अनुमति अभी नहीं दी गई है। आपकी सूचनाएँ देखने के लिए PhoneBox को इसकी ज़रूरत है।</string>
     <string name="bridge_access_granted">सूचना एक्सेस की अनुमति है।</string>
     <string name="bridge_access_button">सूचना एक्सेस की अनुमति दें</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">आखिरी सूचना Mac तक नहीं पहुँची; उसे दो मिनट तक रखा जाता है</string>
     <string name="bridge_access_idle">सूचना एक्सेस की अनुमति है, लेकिन Android ने अभी लिस्नर शुरू नहीं किया है। यह स्क्रीन दोबारा खोलें या PhoneBox की बैटरी सेटिंग जाँचें।</string>
     <string name="no_clock_app">कोई घड़ी ऐप नहीं मिला</string>
+    <string name="safe_graphics_on">PhoneBox 15 मिनट में दो बार क्रैश हुआ, संभवतः इस फ़ोन के ग्राफ़िक्स ड्राइवर की वजह से। अब यह सुरक्षित ग्राफ़िक्स इस्तेमाल करता है (धुंधलापन और कांच के प्रभाव के बिना)। आप इसे पेज अवलोकन में «ग्राफ़िक्स» के तहत बदल सकते हैं।</string>
+    <string name="safe_graphics_software">PhoneBox अब पैनल को सॉफ़्टवेयर में बनाता है, जो धीमा हो सकता है: प्रभाव बंद होने पर यह फिर से क्रैश हुआ, संभवतः इस फ़ोन के ग्राफ़िक्स ड्राइवर की वजह से। आप इसे पेज अवलोकन में «ग्राफ़िक्स» के तहत बदल सकते हैं।</string>
+    <string name="conn_direct_wifi_standby">वाई-फ़ाई पर एजेंट का जवाब बंद होने पर स्क्रीन को सोने दें</string>
+    <string name="bridge_players_title">प्लेयर का क्रम</string>
+    <string name="bridge_players_help">«अभी चल रहा है» में दिखाए जाने वाले प्लेयर आइकनों का क्रम चुनें। आप पैनल पर आइकन को दबाकर खींच भी सकते हैं।</string>
+    <string name="bridge_players_empty">इस फ़ोन पर कोई मीडिया प्लेयर नहीं मिला।</string>
+    <string name="bridge_players_reset">क्रम रीसेट करें</string>
+    <string name="bridge_players_up">%1$s को ऊपर ले जाएँ</string>
+    <string name="bridge_players_down">%1$s को नीचे ले जाएँ</string>
+    <string name="conn_local_weather">फ़ोन की जगह के अनुसार मौसम</string>
+    <string name="conn_local_weather_hint">पैनल खुला होने पर अनुमानित स्थान Open-Meteo को भेजा जाता है। स्थान न मिलने पर सहेजे गए शहर का मौसम दिखता है।</string>
+    <string name="weather_here">वर्तमान स्थान</string>
 </resources>

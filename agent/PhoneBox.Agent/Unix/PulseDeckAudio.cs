@@ -397,14 +397,38 @@ internal sealed partial class PulseDeckAudio(Func<IReadOnlyList<string>, string?
             var audio = Read(fresh: true);
             if (audio is null || !audio.Devices.Any(d => d.Id == sink && d.Direction == "output")) return null;
             var streams = audio.Sessions.Where(s => AppKey(s.ProcessName) == wanted || AppKey(s.Name) == wanted).ToList();
-            foreach (var stream in streams.Where(s => s.DeviceId != sink))
-            {
-                if (ct.IsCancellationRequested) return null;
-                if (pactl(["move-sink-input", stream.Id, sink]) is null) { Forget(); return null; }
-                Patch(a => a with { Sessions = [.. a.Sessions.Select(s => s.Id == stream.Id ? s with { DeviceId = sink } : s)] });
-            }
-            return streams.Count;
+            return Move(streams, sink, ct);
         }
+    }
+
+    /// <summary>
+    /// Moves exactly the given streams to an output: the Application mixer's row (#2009), so two applications that share a
+    /// process name (<c>python3</c>) don't move together. Each stream is named by its sink-input index and the process id
+    /// it had in the listing the row came from; the listing is read again, and a stream moves only while both still
+    /// match, so an index the sound server gave to another application meanwhile is left alone. Returns as
+    /// <see cref="Route"/> does: how many of them there still are (0: none), or null.
+    /// </summary>
+    public int? RouteStreams(IReadOnlyCollection<(string Id, int Pid)> rows, string sink, CancellationToken ct = default)
+    {
+        lock (_writes)
+        {
+            var audio = Read(fresh: true);
+            if (audio is null || !audio.Devices.Any(d => d.Id == sink && d.Direction == "output")) return null;
+            var wanted = rows.ToHashSet();
+            return Move(audio.Sessions.Where(s => wanted.Contains((s.Id, s.Pid))).ToList(), sink, ct);
+        }
+    }
+
+    /// <summary>Under <see cref="_writes"/>: moves the streams that aren't on <paramref name="sink"/> yet.</summary>
+    private int? Move(List<DeckSession> streams, string sink, CancellationToken ct)
+    {
+        foreach (var stream in streams.Where(s => s.DeviceId != sink))
+        {
+            if (ct.IsCancellationRequested) return null;
+            if (pactl(["move-sink-input", stream.Id, sink]) is null) { Forget(); return null; }
+            Patch(a => a with { Sessions = [.. a.Sessions.Select(s => s.Id == stream.Id ? s with { DeviceId = sink } : s)] });
+        }
+        return streams.Count;
     }
 
     /// <summary>"Discord.exe", " discord " and "Discord" all name the same application.</summary>

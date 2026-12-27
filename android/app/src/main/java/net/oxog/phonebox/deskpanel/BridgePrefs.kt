@@ -48,6 +48,46 @@ object BridgePrefs {
         PhoneMediaMonitor.sync(context)
     }
 
+    /**
+     * Notification badges on the Apps (this device) widget (see [AppBadges]). Needs the notification listener, so it also keeps
+     * that listener enabled. Off until the owner turns it on; the widget has its own option for how they look.
+     */
+    fun badgesEnabled(context: Context): Boolean = prefs(context).getBoolean("badges", false)
+
+    fun setBadgesEnabled(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean("badges", on).apply()
+        if (on) PhoneNotificationListener.seedBadges() else AppBadges.clear()
+    }
+
+    /**
+     * Open an app's call screen when it rings while the panel is in front ([CallScreen], #2112). Set by the panel from the
+     * computer's Kiosk settings. Needs the notification listener, so it also keeps that listener enabled. Off by default.
+     */
+    fun callScreenEnabled(context: Context): Boolean = prefs(context).getBoolean("callScreen", false)
+
+    fun setCallScreenEnabled(context: Context, on: Boolean) {
+        if (callScreenEnabled(context) == on) return // the panel sends it at every config load
+        prefs(context).edit().putBoolean("callScreen", on).apply()
+        BridgeEntryPoints.update(context)
+        if (on) PhoneNotificationListener.seedCallScreen() else CallScreen.clear()
+    }
+
+    /** The user-selected phone media player package (stays pinned until unpinned or another is picked), or "". */
+    fun phoneMediaPlayer(context: Context): String = prefs(context).getString("phoneMediaPlayer", "").orEmpty()
+
+    fun setPhoneMediaPlayer(context: Context, pkg: String) {
+        prefs(context).edit().putString("phoneMediaPlayer", pkg).apply()
+    }
+
+    /** Optional user-defined player order (comma-separated package names); empty uses the default music-first sort. */
+    fun phoneMediaPlayerOrder(context: Context): List<String> =
+        prefs(context).getString("phoneMediaPlayerOrder", "").orEmpty()
+            .split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+    fun setPhoneMediaPlayerOrder(context: Context, pkgs: List<String>) {
+        prefs(context).edit().putString("phoneMediaPlayerOrder", pkgs.joinToString(",")).apply()
+    }
+
     /** Whether the phone has asked for Contacts already: it asks once, and the owner can still allow it in Android's settings. */
     fun askedContacts(context: Context): Boolean = prefs(context).getBoolean("askedContacts", false)
 

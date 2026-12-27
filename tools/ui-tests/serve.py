@@ -16,6 +16,14 @@ import sys
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    # HTTP/1.1 keeps a connection open for the next file. With Python's default, HTTP/1.0, every response closed its
+    # connection, and the panel loads about 140 scripts: each page load opened as many connections. A closed connection
+    # holds its local port for a while (TIME_WAIT, 2 minutes on Windows), so a full run went through the 16,384 ports
+    # Windows lends by default and pages failed in bursts with net::ERR_ADDRESS_IN_USE. Keep-alive needs a length on
+    # every response, and http.server gives one to files, directory listings, redirects and errors.
+    # Set here, not through http.server.test(protocol=...): test() sets it on the HandlerClass it is given, which below
+    # is the functools.partial, so it would never reach this class.
+    protocol_version = 'HTTP/1.1'
     extensions_map = {
         **http.server.SimpleHTTPRequestHandler.extensions_map,
         '.js': 'text/javascript',
@@ -23,6 +31,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         '.css': 'text/css',
         '.json': 'application/json',
     }
+
+    def log_request(self, code='-', size='-'):
+        # Keep errors and diagnostics visible without logging every asset load and cache hit.
+        if isinstance(code, int) and (200 <= code < 300 or code == 304):
+            return
+        super().log_request(code, size)
 
 
 class Server(http.server.ThreadingHTTPServer):

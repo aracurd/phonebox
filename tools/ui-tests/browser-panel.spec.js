@@ -8,12 +8,12 @@ const path = require('path');
 const WWW = path.resolve(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'assets', 'www');
 const rawIndex = fs.readFileSync(path.join(WWW, 'index.html'), 'utf-8');
 
-const config = (widgets) => ({ night: { enabled: false }, shortcuts: [],
+const config = (widgets) => ({ night: { enabled: false }, shortcuts: [{ id: 'calc', label: 'Calculator', cmd: 'calc.exe', icon: '🧮' }],
   pages: [{ id: 'test', title: 'Test', enabled: true, widgets }] });
 
 /** Opens /panel/ as a browser on another device would: the panel's own page, the agent's answers from `api`. */
-async function open(page, { session = 200, widgets = [], wakeLock = true } = {}) {
-  const calls = { wake: 0, claims: [] };
+async function open(page, { session = 200, widgets = [], wakeLock = true, viewOnly = false } = {}) {
+  const calls = { wake: 0, claims: [], runs: 0, viewOnly };
   await page.exposeFunction('__pbWakeRequested', () => { calls.wake++; });
   await page.addInitScript((stub) => {
     if (!stub) return;
@@ -25,7 +25,9 @@ async function open(page, { session = 200, widgets = [], wakeLock = true } = {})
   await page.route('**/agent/api/**', async (route) => {
     const url = new URL(route.request().url());
     const p = url.pathname.replace(/^\/agent\/api/, '');
-    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? '{"ok":true}' : '' });
+    if (p === '/browser/session') return route.fulfill({ status: session, contentType: 'application/json', body: session === 200 ? JSON.stringify({ ok: true, viewOnly: calls.viewOnly }) : '' });
+    // a view-only browser is refused every write, the way the agent's gate does it
+    if (p.startsWith('/run/')) { calls.runs++; return route.fulfill({ status: calls.viewOnly ? 403 : 200, contentType: 'application/json', body: calls.viewOnly ? '' : '{"ok":true}' }); }
     if (p === '/pair/browser') {
       calls.claims.push(route.request().postDataJSON());
       session = 200;
@@ -94,4 +96,102 @@ test('a web page on the panel\'s own address is not framed in a browser panel', 
   await expect(page.locator('.w-html .empty')).toHaveText('This web page is on the panel\'s own address, so the browser panel does not show it');
   await expect(page.locator(`.w-html iframe[src="${own}"]`)).toHaveCount(0);
   await expect(page.locator('.w-html iframe[src="https://example.com/dashboard"]')).toHaveCount(1);
+});
+
+const shortcutsWidget = { id: 'keys', type: 'shortcuts', x: 0, y: 0, w: 6, h: 6, options: {} };
+
+test('a view-only browser says so when a tap is refused', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
+});
+
+test('a browser made view only in Settings says so at the next refused tap', async ({ page }) => {
+  const calls = await open(page, { widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);
+  calls.viewOnly = true; // before the panel's own check a minute later
+  await page.getByText('Calculator').first().click();
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 4000 });
+});
+
+test('the view-only note does not wait for a session check that never ends, and comes once in four seconds', async ({ page }) => {
+  await page.clock.install();
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await page.clock.runFor(1000);
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(() => {
+    const real = window.fetch.bind(window);
+    window.__notes = 0;
+    new MutationObserver(() => { if (document.getElementById('toast').textContent.includes('view only')) window.__notes++; }).observe(document.getElementById('toast'), { childList: true });
+    let first = true;
+    window.fetch = (url, init) => {
+      if (!String(url).includes('/browser/session') || !first) return real(url, init);
+      first = false;
+      return new Promise(() => {});
+    };
+  });
+  const notes = () => page.evaluate(() => window.__notes);
+  const tap = async (n) => { await page.getByText('Calculator').first().click(); await expect.poll(() => calls.runs).toBe(n); };
+  await tap(1);
+  await page.clock.runFor(1500);
+  expect(await notes()).toBe(0);
+  await page.clock.runFor(1500); // the check was given up
+  await expect.poll(notes).toBe(1);
+  await page.clock.runFor(1200); // more than four seconds after the first tap, less after its note
+  await tap(2);
+  await page.waitForTimeout(300);
+  await page.clock.runFor(300);
+  expect(await notes()).toBe(1);
+});
+
+test('the view-only note does not take the place of a session that waits', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => (await import('/panel/main.js')).toast('Waiting for you', 'warn', 'Build the page', 8, () => { window.__opened = true; }));
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(600); // the note comes 120 ms after the refusal
+  await expect(page.locator('#toast')).toContainText('Build the page');
+  await page.locator('#toast').click();
+  expect(await page.evaluate(() => window.__opened)).toBe(true);
+});
+
+test('the view-only note waits until an alert without a title is gone', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => (await import('/panel/main.js')).toast('The backup failed', 'err', '', 3));
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(800);
+  await expect(page.locator('#toast')).toContainText('The backup failed');
+  await expect(page.locator('#toast')).toContainText('This screen is view only', { timeout: 6000 });
+});
+
+test('a view-only note that waits is dropped once the browser has full control', async ({ page }) => {
+  const calls = await open(page, { viewOnly: true, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(true);
+  await page.evaluate(async () => {
+    window.__notes = 0;
+    const up = document.getElementById('toast');
+    new MutationObserver(() => { if (up.textContent.includes('view only')) window.__notes++; }).observe(up, { childList: true, subtree: true, characterData: true });
+    (await import('/panel/main.js')).toast('The backup failed', 'err', '', 2);
+  });
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(500);
+  await page.evaluate(() => { window.__pbViewOnly = false; }); // as the next session check would
+  await expect(page.locator('#toast')).not.toHaveClass(/\bon\b/, { timeout: 5000 });
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => window.__notes)).toBe(0);
+});
+
+test('a full-control browser is not told it is view only', async ({ page }) => {
+  const calls = await open(page, { viewOnly: false, widgets: [shortcutsWidget] });
+  await expect.poll(() => page.evaluate(() => window.__pbViewOnly)).toBe(false);
+  await page.getByText('Calculator').first().click();
+  await expect.poll(() => calls.runs).toBe(1);
+  await page.waitForTimeout(500);
+  await expect(page.locator('#toast')).not.toContainText('view only');
 });

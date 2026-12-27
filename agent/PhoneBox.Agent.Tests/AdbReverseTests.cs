@@ -25,7 +25,8 @@ public sealed class AdbReverseTests : IDisposable
     /// refuses it (an error line, exit code 1).</summary>
     private string FakeAdb(string[] devices, string reverseList, string? homeRefused, bool installed = true,
         string? reverseRefused = null, string? usbKey = null, string? appVersion = null, bool ownsProvider = true, int? sdk = null,
-        string? transportId = null, string? reverseSet = null, string stayOn = "3")
+        string? transportId = null, string? reverseSet = null, string stayOn = "3", string? reverseSetRefusedOn = null,
+        string? stayOnPutRefused = null)
     {
         if (OperatingSystem.IsWindows())
         {
@@ -36,6 +37,8 @@ public sealed class AdbReverseTests : IDisposable
                 "if \"%1\"==\"devices\" if \"%2\"==\"-l\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "    device usb:1-1 product:x model:y device:z" + (transportId is null ? "" : " transport_id:" + transportId))) + "& exit /b 0)",
                 "if \"%1\"==\"devices\" (echo List of devices attached" + string.Concat(devices.Select(d => "& echo " + d + "\tdevice")) + "& exit /b 0)",
                 "if \"%2\"==\"" + reverseRefused + "\" if \"%3\"==\"reverse\" if \"%4\"==\"--list\" (exit /b 1)",
+                "if \"%2\"==\"" + reverseSetRefusedOn + "\" if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" (exit /b 1)",
+                "if \"%4\"==\"settings\" if \"%5\"==\"put\" if \"%7\"==\"stay_on_while_plugged_in\" if \"%8\"==\"" + stayOnPutRefused + "\" (exit /b 255)",
                 "if \"%3\"==\"reverse\" if \"%4\"==\"tcp:8765\" " + (reverseSet switch { "hang" => "goto hold", "fail" => "(exit /b 1)", _ => "(exit /b 0)" }),
                 "if \"%4\"==\"getprop\" (" + (sdk is null ? "exit /b 0)" : "echo " + sdk + "& exit /b 0)"),
                 "if \"%4\"==\"settings\" if \"%5\"==\"get\" if \"%6\"==\"global\" if \"%7\"==\"stay_on_while_plugged_in\" (echo " + stayOn + "& exit /b 0)",
@@ -59,6 +62,8 @@ public sealed class AdbReverseTests : IDisposable
             "if [ \"$1\" = devices ] && [ \"$2\" = -l ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "    device usb:1-1 product:x model:y device:z" + (transportId is null ? "" : " transport_id:" + transportId) + "\\n")) + "'; exit 0; fi",
             "if [ \"$1\" = devices ]; then printf 'List of devices attached\\n" + string.Concat(devices.Select(d => d + "\\tdevice\\n")) + "'; exit 0; fi",
             "if [ \"$2\" = '" + reverseRefused + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = --list ]; then exit 1; fi",
+            "if [ \"$2\" = '" + reverseSetRefusedOn + "' ] && [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then exit 1; fi",
+            "if [ \"$4\" = settings ] && [ \"$5\" = put ] && [ \"$7\" = stay_on_while_plugged_in ] && [ \"$8\" = '" + stayOnPutRefused + "' ]; then exit 255; fi",
             "if [ \"$3\" = reverse ] && [ \"$4\" = tcp:8765 ]; then " + (reverseSet switch
             {
                 "hang" => "while [ ! -e \"$(dirname \"$0\")/gate\" ]; do sleep 0.1; done; exit 0; fi",
@@ -620,9 +625,9 @@ public sealed class AdbReverseTests : IDisposable
         for (var i = 0; i < 400 && !Calls().Contains("-s FAKE1 reverse tcp:8765 tcp:8765"); i++) await Task.Delay(50);
         Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:8765", Calls());
         // the fake notes the call when it starts: a refusal must reach the agent first, or the stop would cut it short
-        if (reverseSet == "fail") await Assert.ThrowsAnyAsync<IOException>(() => round.WaitAsync(TimeSpan.FromSeconds(60)));
+        if (reverseSet == "fail") await round.WaitAsync(TimeSpan.FromSeconds(60)); // the refusal ends this phone's turn, not the round
         await stop.CancelAsync(); // the stop begins while the command is out (or after adb refused it)
-        await Assert.ThrowsAnyAsync<Exception>(() => round.WaitAsync(TimeSpan.FromSeconds(60)));
+        if (reverseSet != "fail") await Assert.ThrowsAnyAsync<Exception>(() => round.WaitAsync(TimeSpan.FromSeconds(60)));
 
         await adb.RemoveOwnRulesAsync(CancellationToken.None);
         Assert.Equal(removed, Calls().Contains("-s FAKE1 reverse --remove tcp:8765"));
@@ -725,6 +730,53 @@ public sealed class AdbReverseTests : IDisposable
             Assert.DoesNotContain(calls, c => c.Contains("dismiss-keyguard"));
         }
         else Assert.DoesNotContain(calls, c => c.StartsWith("-s FAKE2 "));
+    }
+
+    // A phone whose reverse rule adb refuses: the phones after it are still set up, and it is not asked again every round.
+    [Fact]
+    public async Task ARefusedReverseRuleNeitherEndsTheRoundNorIsRetriedEveryRound()
+    {
+        var fake = FakeAdb(["FAKE1", "FAKE2"], "", homeRefused: null, reverseSetRefusedOn: "FAKE1");
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = false, keepAwake = false, followComputerLock = false, openOnConnect = false } }));
+        using var adb = new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance);
+
+        await Pass(adb); // no exception: the round goes on past the refusal
+        var calls = Calls();
+        Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:8765", calls);
+        Assert.Contains("-s FAKE2 reverse tcp:8765 tcp:8765", calls);
+
+        var asked = calls.Count(c => c.StartsWith("-s FAKE1 "));
+        await Pass(adb);
+        await Pass(adb);
+        Assert.Equal(asked, Calls().Count(c => c.StartsWith("-s FAKE1 "))); // sits out the back-off, no adb started for it
+    }
+
+    // ColorOS and MIUI refuse "settings put" from adb: putting the saved stay_on value back is tried again later, not every round.
+    [Fact]
+    public async Task ARefusedStayOnRestoreIsNotRetriedEveryRound()
+    {
+        const string rule = "UsbFfs tcp:8765 tcp:8765";
+        var fake = FakeAdb(["FAKE1"], rule, null, stayOn: "3", stayOnPutRefused: "3");
+        var path = Path.Combine(_dir, "config.json");
+        void Settings(string standby) => File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            adbPath = fake,
+            deviceSerial = "FAKE1",
+            display = new { homeScreen = false, keepAwake = true, standby },
+        }));
+        Settings("power");
+        using var adb = new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance);
+        await Pass(adb);
+        Assert.Contains("-s FAKE1 shell settings put global stay_on_while_plugged_in 0", Calls()); // 3 saved, 0 written
+
+        Settings("off");
+        const string restore = "-s FAKE1 shell settings put global stay_on_while_plugged_in 3";
+        await Pass(adb);
+        Assert.Single(Calls(), c => c == restore); // asked, refused
+        await Pass(adb);
+        await Pass(adb);
+        Assert.Single(Calls(), c => c == restore); // not again within the back-off
     }
 
     [Fact]
@@ -1028,6 +1080,7 @@ public sealed class AdbReverseTests : IDisposable
         {
             // fake adb script has no TCP server; never reach the host's real adb on 5037
             UseTrackDevices = false,
+            PollInterval = TimeSpan.FromMilliseconds(200), // these tests count rounds, so skip the four-second wait
         };
         using var cts = new CancellationTokenSource();
         await adb.StartAsync(cts.Token);
@@ -1058,6 +1111,22 @@ public sealed class AdbReverseTests : IDisposable
         Assert.Contains("-s FAKE2 shell cmd package set-home-activity net.oxog.phonebox.deskpanel/.HomeAlias", calls);
         Assert.Contains("-s FAKE1 " + awake, calls);
         Assert.Contains("-s FAKE2 " + awake, calls);
+    }
+
+    // Refused until the app enables its home entry: asked again after a pause, not every round.
+    [Fact]
+    public async Task ARefusedHomeScreenIsNotAskedAgainEveryRound()
+    {
+        var fake = FakeAdb(["FAKE1", "FAKE2"], "UsbFfs tcp:8765 tcp:8765", homeRefused: "FAKE1");
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(new { adbPath = fake, display = new { homeScreen = true, keepAwake = false, followComputerLock = false } }));
+        using var adb = new AdbReverse(new ConfigStore(path), NullLogger<AdbReverse>.Instance);
+        const string home = "-s FAKE1 shell cmd package set-home-activity net.oxog.phonebox.deskpanel/.HomeAlias";
+        await Pass(adb);
+        await Pass(adb);
+        await Pass(adb);
+        Assert.Single(Calls(), c => c == home);
+        Assert.Contains("-s FAKE2 shell cmd package set-home-activity net.oxog.phonebox.deskpanel/.HomeAlias", Calls());
     }
 
     /// <summary>
@@ -1148,6 +1217,7 @@ public sealed class AdbReverseTests : IDisposable
         var calls = await RunUntil(fake, new { adbPath = fake, deviceSerial = "FAKE1",
                 display = new { homeScreen = false, keepAwake = false, followComputerLock = false, openOnConnect = true } },
             null, c => c.Count(x => x == "devices") >= 3);
+        Assert.True(calls.Count(c => c == "devices") >= 3, "the loop did not run three times");
         Assert.Equal(1, calls.Count(x => x == "-s FAKE1 shell am start -n net.oxog.phonebox.deskpanel/.MainActivity"));
         // and the rule is set once: setting it again drops the panel's open connection
         Assert.Equal(1, calls.Count(x => x == "-s FAKE1 reverse tcp:8765 tcp:8765"));
@@ -1341,5 +1411,124 @@ public sealed class AdbReverseTests : IDisposable
         var adb = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<AdbReverse>(provider);
         var target = typeof(AdbReverse).GetProperty("TargetRule", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!;
         Assert.Equal("tcp:45678", target.GetValue(adb));
+    }
+
+    /// <summary>The agent's AdbReverse gets the USB trust through dependency injection too, or every phone would be set up.</summary>
+    [Fact]
+    public void TheAgentsAdbReverseGetsTheUsbTrust()
+    {
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, "{\"trustedUsbSerials\":[]}");
+        var store = new ConfigStore(path);
+        var services = new Microsoft.Extensions.DependencyInjection.ServiceCollection();
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton(services, store);
+        Microsoft.Extensions.DependencyInjection.LoggingServiceCollectionExtensions.AddLogging(services);
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<UsbTrust>(services);
+        Microsoft.Extensions.DependencyInjection.ServiceCollectionServiceExtensions.AddSingleton<AdbReverse>(services);
+        using var provider = Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions.BuildServiceProvider(services);
+        var trust = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<UsbTrust>(provider);
+        var adb = Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions.GetRequiredService<AdbReverse>(provider);
+        trust.Filter(["STRANGER"], store.Get());
+        Assert.Equal(["STRANGER"], adb.Untrusted);
+    }
+
+    private (ConfigStore Store, UsbLink Usb, UsbTrust Trust, AdbReverse Adb) TrustSetup(string fake, object settings)
+    {
+        var path = Path.Combine(_dir, "config.json");
+        File.WriteAllText(path, JsonSerializer.Serialize(settings));
+        var store = new ConfigStore(path);
+        Assert.Equal(fake, AdbReverse.FindAdb(store.Get().AdbPath)); // never reach the real adb
+        var usb = new UsbLink(45678, Pin) { Trusted = s => UsbTrust.IsTrusted(store.Get(), s) };
+        var trust = new UsbTrust(store, NullLogger<UsbTrust>.Instance);
+        return (store, usb, trust, new AdbReverse(store, NullLogger<AdbReverse>.Instance, usb: usb, trust: trust));
+    }
+
+    private static readonly object QuietDisplay = new { homeScreen = false, keepAwake = true, followComputerLock = false, openOnConnect = false };
+
+    /// <summary>
+    /// A phone on the cable that nobody trusted on this computer gets nothing: no key read, no tunnel, not even the
+    /// app check or keep-awake. It waits until Trust in Settings, and the next round sets it up as any other.
+    /// </summary>
+    [Fact]
+    public async Task AnUntrustedPhoneIsLeftAloneUntilItIsTrusted()
+    {
+        var fake = FakeAdb(["FAKE1"], "", homeRefused: null, usbKey: UsbKey);
+        var (_, usb, trust, adb) = TrustSetup(fake, new { adbPath = fake, trustedUsbSerials = Array.Empty<string>(), display = QuietDisplay });
+        using (adb)
+        {
+            var announced = new List<string>();
+            trust.Waiting += announced.Add;
+            await Pass(adb);
+            Assert.DoesNotContain(Calls(), c => c.StartsWith("-s FAKE1 ", StringComparison.Ordinal));
+            Assert.Equal(["FAKE1"], adb.Untrusted);
+            Assert.False(adb.Connected);
+            Assert.False(usb.HasKey("FAKE1"));
+            Assert.False(adb.UsesDevice("FAKE1")); // installing and updating the app skip it too
+            await Pass(adb); // still waiting: said once, not every round
+            Assert.Equal(["FAKE1"], announced);
+
+            Assert.Equal(200, trust.Trust("FAKE1", null).Status);
+            File.Delete(CallLog);
+            await Pass(adb);
+            var calls = Calls();
+            Assert.Contains("-s FAKE1 reverse tcp:8765 tcp:45678", calls);
+            Assert.Contains(KeyQuery, calls);
+            Assert.True(usb.HasKey("FAKE1"));
+            Assert.True(adb.Connected);
+            Assert.True(adb.UsesDevice("FAKE1"));
+            Assert.Empty(adb.Untrusted);
+        }
+    }
+
+    /// <summary>"Phone to use" naming the serial is the user's choice on this computer: that phone is set up at once.</summary>
+    [Fact]
+    public async Task ThePhoneToUseIsTrusted()
+    {
+        var fake = FakeAdb(["FAKE1"], "", homeRefused: null, usbKey: UsbKey);
+        var (_, usb, trust, adb) = TrustSetup(fake, new { adbPath = fake, deviceSerial = "FAKE1", trustedUsbSerials = Array.Empty<string>(), display = QuietDisplay });
+        using (adb)
+        {
+            await Pass(adb);
+            Assert.Contains(KeyQuery, Calls());
+            Assert.True(usb.HasKey("FAKE1"));
+            Assert.Empty(trust.Pending);
+        }
+    }
+
+    /// <summary>Ignore puts the serial with the ignored devices: it no longer waits and is never set up.</summary>
+    [Fact]
+    public async Task AnIgnoredPhoneStopsWaitingAndIsNeverSetUp()
+    {
+        var fake = FakeAdb(["FAKE1"], "", homeRefused: null, usbKey: UsbKey);
+        var (store, usb, trust, adb) = TrustSetup(fake, new { adbPath = fake, trustedUsbSerials = Array.Empty<string>(), display = QuietDisplay });
+        using (adb)
+        {
+            await Pass(adb);
+            Assert.Equal(200, trust.Ignore("FAKE1", null).Status);
+            Assert.Contains("FAKE1", store.Get().IgnoredDeviceSerials);
+            await Pass(adb);
+            Assert.Empty(adb.Untrusted);
+            Assert.DoesNotContain(Calls(), c => c.StartsWith("-s FAKE1 ", StringComparison.Ordinal));
+            Assert.False(usb.HasKey("FAKE1"));
+        }
+    }
+
+    /// <summary>A phone taken off the list while plugged in (the settings file edited) loses its key at the next round.</summary>
+    [Fact]
+    public async Task APhoneThatLosesItsTrustLosesItsKey()
+    {
+        var fake = FakeAdb(["FAKE1"], "", homeRefused: null, usbKey: UsbKey);
+        var (store, usb, _, adb) = TrustSetup(fake, new { adbPath = fake, trustedUsbSerials = new[] { "FAKE1" }, display = QuietDisplay });
+        using (adb)
+        {
+            await Pass(adb);
+            Assert.True(usb.HasKey("FAKE1"));
+            File.WriteAllText(store.Path, JsonSerializer.Serialize(new { adbPath = fake, trustedUsbSerials = Array.Empty<string>(), display = QuietDisplay }));
+            Assert.Empty(store.Get().TrustedUsbSerials!); // read again: the file changed
+            await Pass(adb);
+            Assert.False(usb.HasKey("FAKE1"));
+            Assert.Equal(["FAKE1"], adb.Untrusted);
+            Assert.Equal(UsbLink.Access.Unauthorized, usb.Authorize("GET", "/api/pair", "", "Bearer " + UsbKey));
+        }
     }
 }

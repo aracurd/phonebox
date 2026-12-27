@@ -1,0 +1,28 @@
+// Application mixer: tick several applications to show (#2275). Uses the deep merge from locale-zz-night.js.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Applications to show (empty = all)": "Applications to show (empty = all)"} },
+  "tr": { "catalog": {"Applications to show (empty = all)": "Gösterilecek uygulamalar (boş = tümü)"} },
+  "de": { "catalog": {"Applications to show (empty = all)": "Anzuzeigende Anwendungen (leer = alle)"} },
+  "fr": { "catalog": {"Applications to show (empty = all)": "Applications à afficher (vide = toutes)"} },
+  "es": { "catalog": {"Applications to show (empty = all)": "Aplicaciones que mostrar (vacío = todas)"} },
+  "it": { "catalog": {"Applications to show (empty = all)": "Applicazioni da mostrare (vuoto = tutte)"} },
+  "pt": { "catalog": {"Applications to show (empty = all)": "Aplicações a mostrar (vazio = todas)"} },
+  "pt-BR": { "catalog": {"Applications to show (empty = all)": "Aplicativos para exibir (vazio = todos)"} },
+  "ro": { "catalog": {"Applications to show (empty = all)": "Aplicații de afișat (gol = toate)"} },
+  "nl": { "catalog": {"Applications to show (empty = all)": "Toepassingen om te tonen (leeg = alle)"} },
+  "pl": { "catalog": {"Applications to show (empty = all)": "Aplikacje do pokazania (puste = wszystkie)"} },
+  "ru": { "catalog": {"Applications to show (empty = all)": "Приложения для показа (пусто = все)"} },
+  "el": { "catalog": {"Applications to show (empty = all)": "Εφαρμογές που θα εμφανίζονται (κενό = όλες)"} },
+  "vi": { "catalog": {"Applications to show (empty = all)": "Ứng dụng để hiển thị (trống = tất cả)"} },
+  "zh": { "catalog": {"Applications to show (empty = all)": "要显示的应用（留空 = 全部）"} },
+  "ja": { "catalog": {"Applications to show (empty = all)": "表示するアプリ (空 = すべて)"} },
+  "ko": { "catalog": {"Applications to show (empty = all)": "표시할 앱(비어 있음 = 전체)"} },
+  "id": { "catalog": {"Applications to show (empty = all)": "Aplikasi yang ditampilkan (kosong = semua)"} },
+  "th": { "catalog": {"Applications to show (empty = all)": "แอปที่จะแสดง (ว่าง = ทั้งหมด)"} },
+  "uk": { "catalog": {"Applications to show (empty = all)": "Програми для показу (порожньо = всі)"} },
+  "hi": { "catalog": {"Applications to show (empty = all)": "दिखाने के ऐप (खाली = सभी)"} },
+  "cs": { "catalog": {"Applications to show (empty = all)": "Aplikace k zobrazení (prázdné = všechny)"} },
+  "ar": { "catalog": {"Applications to show (empty = all)": "التطبيقات للعرض (فارغ = الكل)"} },
+  "fa": { "catalog": {"Applications to show (empty = all)": "برنامه‌های نمایشی (خالی = همه)"} },
+  "zh-Hant": { "catalog": {"Applications to show (empty = all)": "要顯示的應用程式（留空 = 全部）"} }
+}));

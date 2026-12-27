@@ -13,6 +13,10 @@
     <string name="pair_failed_code">%1$s did not accept the code: it works once and for 5 minutes. Start pairing again on the computer.</string>
     <string name="pair_failed_answer">%1$s answered %2$d.</string>
     <string name="pair_failed_certificate">The computer has a different certificate than the QR code. Start pairing again.</string>
+    <!-- Pairing without a camera (#988): the app reads the clipboard only when this is tapped. -->
+    <string name="pair_paste">Paste a pairing link</string>
+    <string name="pair_paste_empty">There is no pairing link on the clipboard. On the computer, choose Copy the pairing link, send the link to this phone, copy it here and try again.</string>
+    <string name="pair_paste_invalid">The clipboard does not hold a complete PhoneBox pairing link. Copy the whole link again and try again.</string>
     <string name="ok">OK</string>
     <!-- Shown instead of the panel when Android cannot start its WebView (#385). -->
     <string name="webview_failed">The panel can\'t run on this phone: Android could not start its WebView. Some Android 5 phones can\'t run the WebView versions PhoneBox needs.</string>
@@ -36,6 +40,8 @@
     <string name="bridge_notifications_help">Calls, messages and app notifications appear on the Mac with their text. Choose individual apps or turn on All apps. Turn on phone notifications in the Mac’s Phone bridge settings too.</string>
     <string name="bridge_media_switch">Show the phone’s music in Now playing</string>
     <string name="bridge_media_help">The song playing on this phone appears in the Now playing widget when the computer plays nothing, and the widget’s buttons control it. It never leaves the phone. Needs notification access.</string>
+    <string name="bridge_badges_switch">Show notification badges in the Apps widget</string>
+    <string name="bridge_badges_help">Each app in the Apps widget shows its waiting notifications as a dot or a number, which goes away when you read or clear them. They are only counted: their text is not kept, and the numbers never leave the phone. Needs notification access. Then choose Dot or Count in the widget’s Notification badges option.</string>
     <string name="bridge_access_missing">Notification access is not allowed yet. PhoneBox needs it to see your notifications.</string>
     <string name="bridge_access_idle">Notification access is allowed, but Android has not started the listener yet. Open this screen again, or check PhoneBox\'s battery setting.</string>
     <string name="bridge_access_granted">Notification access is allowed.</string>
@@ -57,4 +63,19 @@
     <string name="bridge_pair_again">The Mac no longer knows this phone: connect it by USB once, or pair again.</string>
     <string name="bridge_send_unknown">No answer from the Mac: the text may have arrived. Check on the Mac before sending it again.</string>
     <string name="no_clock_app">No clock app found</string>
+    <!-- Shown once when PhoneBox switches to safe graphics by itself after crashes of the phone's graphics driver (SafeGraphics). -->
+    <string name="safe_graphics_on">PhoneBox crashed twice within 15 minutes, probably because of this phone\'s graphics driver. It now uses safe graphics (no blur or glass effects). You can change this under Graphics in the page overview.</string>
+    <!-- Shown once when safe graphics also draw the panel in software, after more crashes with the effects off (SafeGraphics).
+         The result comes first: Android 12 and later show a text toast in two lines at most. -->
+    <string name="safe_graphics_software">PhoneBox now draws the panel in software, which can be slower: it crashed again with the effects off, probably because of this phone\'s graphics driver. You can change this under Graphics in the page overview.</string>
+    <string name="conn_direct_wifi_standby">Let the display sleep when the Wi-Fi agent stops answering</string>
+    <string name="conn_local_weather">Follow this phone for weather</string>
+    <string name="conn_local_weather_hint">While the panel is open, send approximate coordinates to Open-Meteo for forecasts. If location is unavailable, use the saved city.</string>
+    <string name="weather_here">Current location</string>
+    <string name="bridge_players_title">Player order</string>
+    <string name="bridge_players_help">Choose the order of the player icons shown in Now playing. You can also hold and drag an icon on the panel.</string>
+    <string name="bridge_players_empty">No media players found on this phone.</string>
+    <string name="bridge_players_reset">Reset order</string>
+    <string name="bridge_players_up">Move %1$s up</string>
+    <string name="bridge_players_down">Move %1$s down</string>
 </resources>

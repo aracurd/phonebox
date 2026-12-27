@@ -208,6 +208,7 @@ public sealed class FeedMonitor(ConfigStore config, ILogger<FeedMonitor> log) : 
 internal static class FeedHttp
 {
     internal const int MaxBytes = 4 * 1024 * 1024;
+    private const string FeedAccept = "application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1";
     private const int MaxRedirects = 5;
 
     internal sealed record Response(byte[]? Body, Uri? FinalUri, bool NotModified, string? ETag, string? LastModified);
@@ -283,7 +284,10 @@ internal static class FeedHttp
     }
 
     /// <param name="client">The client for a hop: <c>client(true)</c> may reach private addresses, <c>client(false)</c> only public ones.</param>
-    internal static async Task<Response> GetAsync(Func<bool, HttpClient> client, string configured, string? etag, string? lastModified, CancellationToken ct)
+    /// <param name="maxBytes">The largest body taken (<see cref="MaxBytes"/> for a feed; a calendar may be larger).</param>
+    /// <param name="accept">The Accept header (a feed's types by default).</param>
+    internal static async Task<Response> GetAsync(Func<bool, HttpClient> client, string configured, string? etag, string? lastModified, CancellationToken ct,
+        int maxBytes = MaxBytes, string accept = FeedAccept)
     {
         var first = ParseTarget(configured) ?? throw new HttpRequestException("the address must start with http:// or https://");
         var uri = first;
@@ -295,7 +299,7 @@ internal static class FeedHttp
                 throw new HttpRequestException($"refused: {uri.Host} is not a public address");
             using var req = new HttpRequestMessage(HttpMethod.Get, uri);
             req.Headers.UserAgent.ParseAdd($"PhoneBox/{AppPaths.Version}");
-            req.Headers.Accept.ParseAdd("application/rss+xml, application/atom+xml, application/xml;q=0.9, text/xml;q=0.8, */*;q=0.1");
+            req.Headers.Accept.ParseAdd(accept);
             if (hop == 0 && etag is not null) req.Headers.TryAddWithoutValidation("If-None-Match", etag);
             if (hop == 0 && lastModified is not null) req.Headers.TryAddWithoutValidation("If-Modified-Since", lastModified);
             using var res = await client(allowPrivate).SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
@@ -309,14 +313,15 @@ internal static class FeedHttp
             }
             if (res.StatusCode == HttpStatusCode.NotModified) return new(null, uri, true, etag, lastModified);
             if (!res.IsSuccessStatusCode) throw new HttpRequestException($"HTTP {code}");
-            if (res.Content.Headers.ContentLength > MaxBytes) throw new HttpRequestException("the feed is larger than 4 MB");
+            var tooLarge = $"the {(maxBytes == MaxBytes ? "feed" : "file")} is larger than {maxBytes / (1024 * 1024)} MB";
+            if (res.Content.Headers.ContentLength > maxBytes) throw new HttpRequestException(tooLarge);
             await using var stream = await res.Content.ReadAsStreamAsync(ct);
             using var buf = new MemoryStream();
             var chunk = new byte[81920];
             int n;
             while ((n = await stream.ReadAsync(chunk, ct)) > 0)
             {
-                if (buf.Length + n > MaxBytes) throw new HttpRequestException("the feed is larger than 4 MB");
+                if (buf.Length + n > maxBytes) throw new HttpRequestException(tooLarge);
                 buf.Write(chunk, 0, n);
             }
             return new(buf.ToArray(), uri, false, res.Headers.ETag?.ToString(), res.Content.Headers.LastModified?.ToString("R"));
@@ -328,6 +333,9 @@ internal static class FeedHttp
 internal static partial class FeedParser
 {
     private const int MaxTitle = 300;
+
+    // .NET reads feeds in legacy encodings (windows-1251 and others) only with this provider
+    static FeedParser() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
     internal static List<FeedItem> Parse(byte[] xml, Uri baseUri, string feedKey, int max)
     {
@@ -351,7 +359,7 @@ internal static partial class FeedParser
         var list = new List<FeedItem>();
         foreach (var e in entries)
         {
-            var title = atom ? AtomText(Child(e, "title")) : Clean(Child(e, "title")?.Value);
+            var title = TitleOf(e, atom);
             var link = atom ? AtomLink(e, baseUri) : RssLink(e, baseUri);
             var key = (atom ? Child(e, "id")?.Value : Child(e, "guid")?.Value)?.Trim();
             if (string.IsNullOrEmpty(key)) key = link ?? title;
@@ -369,7 +377,18 @@ internal static partial class FeedParser
     internal static string IdOf(string feedKey, string itemKey) =>
         Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(feedKey + "\n" + itemKey)))[..16];
 
-    private static XElement? Child(XElement e, string local) => e.Elements().FirstOrDefault(c => c.Name.LocalName == local);
+    // the item's own element first (RSS 2.0's no namespace, RSS 1.0's or Atom's): an extension with the same local name
+    // that comes earlier, such as Media RSS's media:title (a picture's or a video's caption), is not the item's own; it is
+    // still taken when the item has nothing else
+    private static XElement? Child(XElement e, string local) =>
+        e.Element(e.Name.Namespace + local) ?? e.Elements().FirstOrDefault(c => c.Name.LocalName == local);
+
+    // the first title with text, the item's own before an extension's: an empty <title/> does not hide a media:title
+    private static string TitleOf(XElement e, bool atom) =>
+        e.Elements().Where(c => c.Name.LocalName == "title")
+            .OrderBy(c => c.Name.Namespace == e.Name.Namespace ? 0 : 1) // stable, so the feed's order holds within each group
+            .Select(c => atom ? AtomText(c) : Clean(c.Value))
+            .FirstOrDefault(t => t.Length > 0) ?? "";
 
     private static string AtomText(XElement? t)
     {
@@ -467,7 +486,7 @@ internal static partial class FeedParser
         return sb.Append(s, i, s.Length - i).ToString();
     }
 
-    [GeneratedRegex(@"^(?:[A-Za-z]+,?\s*)?(\d{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+(\d{2,4})\s+(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(.*)$")]
+    [GeneratedRegex(@"^(?:[A-Za-z]+,?\s*)?([0-9]{1,2})\s+([A-Za-z]{3})[A-Za-z]*\.?\s+([0-9]{2,4})\s+([0-9]{1,2}):([0-9]{2})(?::([0-9]{2}))?\s*(.*)$")]
     private static partial Regex Rfc822();
 
     private static readonly string[] Months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -484,6 +503,8 @@ internal static partial class FeedParser
         if (string.IsNullOrWhiteSpace(s)) return 0;
         s = s.Trim();
         if (s.Length > 64) return 0; // no real date is longer; keeps the patterns below cheap
+        // arabic-indic and such, int.Parse takes only 0-9; by rune, so a digit outside the BMP (mathematical bold) counts too
+        if (s.EnumerateRunes().Any(r => r.Value > '9' && Rune.IsDigit(r))) return 0;
         var m = Rfc822().Match(s);
         if (m.Success)
         {
@@ -492,6 +513,7 @@ internal static partial class FeedParser
             var year = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
             if (m.Groups[3].Value.Length == 2) year += year < 50 ? 2000 : 1900;
             var zone = m.Groups[7].Value.Trim();
+            if (zone.Length == 6 && zone[3] == ':') zone = zone.Remove(3, 1); // +05:30
             var offset = TimeSpan.Zero;
             if (zone.Length == 5 && zone[0] is '+' or '-' && int.TryParse(zone.AsSpan(1), NumberStyles.None, CultureInfo.InvariantCulture, out var hhmm))
                 offset = TimeSpan.FromMinutes((hhmm / 100 * 60 + hhmm % 100) * (zone[0] == '-' ? -1 : 1));

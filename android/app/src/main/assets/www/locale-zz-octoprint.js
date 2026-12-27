@@ -54,7 +54,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.octoprint.title": "Imprimantes OctoPrint",
       "s.octoprint.enable": "Lire les imprimantes OctoPrint (pour le widget Imprimante OctoPrint)",
-      "s.octoprint.hint": "Pour les imprimantes pilotées par OctoPrint, comme OctoPi sur un Raspberry Pi. L'agent lit uniquement la tâche et les températures sur votre réseau local, et seulement lorsqu'un widget l'affiche ; il n'envoie jamais de commande et ne peut donc pas démarrer, arrêter ou modifier une impression. Saisissez l'adresse IP (port 80 sur OctoPi, 5000 pour une installation manuelle) et une clé API issue de OctoPrint › Settings › Application Keys, puis appuyez sur Test. La clé n'atteint jamais le téléphone. Voir docs/OCTOPRINT.md.",
+      "s.octoprint.hint": "Pour les imprimantes pilotées par OctoPrint, comme OctoPi sur un Raspberry Pi. L'agent lit uniquement la tâche et les températures sur votre réseau local, et seulement lorsqu'un widget l'affiche ; il n'envoie jamais de commande et ne peut donc pas démarrer, arrêter ou modifier une impression. Saisissez l'adresse IP (port 80 sur OctoPi, 5000 pour une installation manuelle) et une clé API issue d'OctoPrint › Settings › Application Keys, puis appuyez sur Tester. La clé n'atteint jamais le téléphone. Voir docs/OCTOPRINT.md.",
       "s.octoprint.key": "Clé API",
       "s.octoprint.testOk": "Connecté : OctoPrint {version}, imprimante {state}.",
       "w.octoprint.turnOn": "Activez les imprimantes OctoPrint dans Paramètres › Général",
@@ -72,7 +72,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.octoprint.title": "Impresoras OctoPrint",
       "s.octoprint.enable": "Leer impresoras OctoPrint (para el widget Impresora OctoPrint)",
       "s.octoprint.hint": "Para impresoras gestionadas por OctoPrint, como OctoPi en una Raspberry Pi. El agente solo lee el trabajo y las temperaturas a través de tu red local, y solo mientras un widget la muestra; nunca envía comandos, así que no puede iniciar, detener ni cambiar una impresión. Introduce la dirección IP (puerto 80 en OctoPi, 5000 en una instalación manual) y una clave API de OctoPrint › Settings › Application Keys, y pulsa Probar. La clave nunca llega al teléfono. Consulta docs/OCTOPRINT.md.",
-      "s.octoprint.key": "Clave API",
+      "s.octoprint.key": "Clave de API",
       "s.octoprint.testOk": "Conectado: OctoPrint {version}, impresora {state}.",
       "w.octoprint.turnOn": "Activa las impresoras OctoPrint en Ajustes › General",
       "w.octoprint.disconnected": "No conectada",
@@ -275,7 +275,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.octoprint.title": "OctoPrint 프린터",
       "s.octoprint.enable": "OctoPrint 프린터 읽기(OctoPrint 프린터 위젯용)",
-      "s.octoprint.hint": "Raspberry Pi의 OctoPi처럼 OctoPrint로 운영하는 프린터용입니다. 에이전트는 로컬 네트워크를 통해 작업과 온도만, 위젯이 프린터를 표시하는 동안에만 읽습니다. 명령을 보내지 않으므로 출력을 시작, 중지 또는 변경할 수 없습니다. IP 주소(OctoPi는 포트 80, 수동 설치는 5000)와 OctoPrint › Settings › Application Keys에서 만든 API 키를 입력한 뒤 테스트를 누르세요. 키는 휴대폰으로 전송되지 않습니다. docs/OCTOPRINT.md를 참고하세요.",
+      "s.octoprint.hint": "Raspberry Pi의 OctoPi처럼 OctoPrint로 운영하는 프린터용입니다. 에이전트는 로컬 네트워크를 통해 작업과 온도만, 위젯이 프린터를 표시하는 동안에만 읽습니다. 명령을 보내지 않으므로 출력을 시작, 중지 또는 변경할 수 없습니다. IP 주소(OctoPi는 포트 80, 수동 설치는 5000)와 OctoPrint › Settings › Application Keys에서 만든 API 키를 입력한 뒤 테스트를 누르세요. 키는 핸드폰으로 전송되지 않습니다. docs/OCTOPRINT.md를 참고하세요.",
       "s.octoprint.key": "API 키",
       "s.octoprint.testOk": "연결됨: OctoPrint {version}, 프린터 {state}.",
       "w.octoprint.turnOn": "설정 › 일반에서 OctoPrint 프린터를 켜세요",

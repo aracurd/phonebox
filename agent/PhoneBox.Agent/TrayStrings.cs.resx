@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox nelze spustit: port {0} je rezervovaný systémem Windows. Restart počítače ho obvykle uvolní. Seznam rezervovaných portů zobrazíte příkazem: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} je připojený přes USB a čeká, až mu budete důvěřovat. Kliknutím otevřete nastavení.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox nemohl otevřít panel v telefonu. Zkontrolujte, že je telefon stále připojený, a zkuste to znovu.</value>
+    </data>
 </root>

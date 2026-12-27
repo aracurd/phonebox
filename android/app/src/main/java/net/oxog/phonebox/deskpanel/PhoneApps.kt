@@ -11,8 +11,10 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
+import android.provider.Settings
 import android.util.AtomicFile
 import android.webkit.WebResourceResponse
 import androidx.webkit.WebViewAssetLoader
@@ -75,6 +77,24 @@ class PhoneApps(context: Context, private val onChange: () -> Unit) {
             // launcher does; a second tap brings that task forward instead of stacking another copy on the panel.
             app.startActivity(Intent.makeMainActivity(ComponentName(pkg, activity))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED))
+            true
+        } catch (_: Exception) { false }
+    }
+
+    /**
+     * Android's App info screen for [pkg] (a long press on a tile, #2113). Only for a launcher app on the phone now, the same
+     * fresh query as [launch]: the widget lists exactly those, so any other name is refused.
+     */
+    fun openInfo(pkg: String): Boolean {
+        if (!PhoneAppRules.isPackageName(pkg) || pkg == app.packageName) return false
+        return try {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(pkg)
+            @Suppress("DEPRECATION")
+            val entries = pm.queryIntentActivities(intent, 0).filter(::launchable)
+                .map { it.activityInfo.packageName to it.activityInfo.name }
+            if (PhoneAppRules.launchActivity(pkg, app.packageName, entries) == null) return false
+            app.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", pkg, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             true
         } catch (_: Exception) { false }
     }

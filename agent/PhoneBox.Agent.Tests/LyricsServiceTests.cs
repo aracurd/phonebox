@@ -365,6 +365,39 @@ public sealed class LyricsServiceTests : IDisposable
     }
 
     [Fact]
+    public void AVideoLongerThanTheSongStillGetsLyricsFromTheWiderWindow()
+    {
+        // a YouTube upload is the song plus its intro and credits, so its length is rarely the one LRCLIB recorded
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":263,"syncedLyrics":"[00:01.00] wide"}]
+            """);
+        var best = LyricsService.Best(doc.RootElement, 279, "Song", "Artist");
+        Assert.Equal("[00:01.00] wide", best?.Synced);
+    }
+
+    [Fact]
+    public void TheExactWindowStillBeatsTheWiderOne()
+    {
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":215,"syncedLyrics":"[00:01.00] wide"},
+             {"trackName":"Song","artistName":"Artist","duration":200,"plainLyrics":"exact"}]
+            """);
+        var best = LyricsService.Best(doc.RootElement, 200, "Song", "Artist");
+        Assert.Equal("exact", best?.Plain);
+        Assert.Null(best?.Synced);
+    }
+
+    [Fact]
+    public void NothingIsTakenFromARecordingMuchFurtherAway()
+    {
+        // 172 s is another cut, not the same video with an intro: its line timings would not fit
+        using var doc = JsonDocument.Parse("""
+            [{"trackName":"Song","artistName":"Artist","duration":172,"syncedLyrics":"[00:01.00] other cut"}]
+            """);
+        Assert.Null(LyricsService.Best(doc.RootElement, 200, "Song", "Artist"));
+    }
+
+    [Fact]
     public async Task AnErrorIsReportedAndNotRememberedForLong()
     {
         long now = 0;
@@ -377,6 +410,116 @@ public sealed class LyricsServiceTests : IDisposable
         now += 61_000;
         await Ask(lyrics, Track("Song", "Artist"));
         Assert.Equal(2, calls);
+    }
+
+    [Theory]
+    [InlineData("", "https://lrclib.net")]
+    [InlineData(null, "https://lrclib.net")]
+    [InlineData(" https://lyrics.example.com/ ", "https://lyrics.example.com")]
+    [InlineData("https://lyrics.example.com:8443/lrc/", "https://lyrics.example.com:8443/lrc")]
+    [InlineData("https://lyrics.example.com/api/", "https://lyrics.example.com")]
+    [InlineData("http://lyrics.example.com", null)]
+    [InlineData("http://192.168.1.5:3300", null)]
+    [InlineData("https://me:secret@lyrics.example.com", null)]
+    [InlineData("https://lyrics.example.com/?key=1", null)]
+    [InlineData("https://lyrics.example.com/#x", null)]
+    [InlineData("lyrics.example.com", null)]
+    [InlineData("file:///C:/lyrics", null)]
+    public void OnlyAnHttpsAddressIsAServer(string? setting, string? server) => Assert.Equal(server, LyricsService.ServerOf(setting));
+
+    /// <summary>A config with the lookup on and <paramref name="server"/> as the user's own server, saved again on change.</summary>
+    private ConfigStore WithServer(string server)
+    {
+        var config = Config("lyrics");
+        SetServer(config, server);
+        return config;
+    }
+
+    private static void SetServer(ConfigStore config, string server) => Assert.Null(config.Save($$$"""
+        {"lyrics":{"server":"{{{server}}}"},"pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"w","type":"lyrics","x":0,"y":0,"w":6,"h":4,"options":{"lookup":true}}]}]}
+        """));
+
+    [Fact]
+    public async Task TheUsersOwnServerIsAskedInsteadOfLrclib()
+    {
+        var asked = new List<string>();
+        var handler = new Lrclib(req =>
+        {
+            asked.Add(req.RequestUri!.GetLeftPart(UriPartial.Path));
+            return req.RequestUri.AbsolutePath.EndsWith("/api/get") ? Json("{}", HttpStatusCode.NotFound)
+                : Json("""[{"trackName":"Song","artistName":"Artist","duration":200,"syncedLyrics":"[00:01.00] a","plainLyrics":"a"}]""");
+        });
+        using var lyrics = new LyricsService(WithServer("https://lyrics.example.com/lrc/"), NullLogger<LyricsService>.Instance, handler);
+        var result = await Ask(lyrics, Track("Song", "Artist", "Album"));
+        Assert.Equal("ok", result.Status);
+        Assert.Equal("server", result.Source);
+        Assert.Equal(["https://lyrics.example.com/lrc/api/get", "https://lyrics.example.com/lrc/api/search"], asked);
+    }
+
+    [Fact]
+    public async Task AnAddressThatCannotBeUsedAsksNobody()
+    {
+        var lrclib = new Lrclib(_ => Json("[]"));
+        using var lyrics = new LyricsService(WithServer("http://lyrics.example.com"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        Assert.Empty(lrclib.Asked);
+    }
+
+    [Fact]
+    public async Task AnotherServerStartsWithoutTheAnswersAndThePauseOfTheOneBefore()
+    {
+        var hosts = new List<string>();
+        var handler = new Lrclib(req =>
+        {
+            hosts.Add(req.RequestUri!.Host);
+            return req.RequestUri.Host == "lrclib.net" ? Json("oops", HttpStatusCode.InternalServerError) : Json("[]");
+        });
+        var config = WithServer("");
+        using var lyrics = new LyricsService(config, NullLogger<LyricsService>.Instance, handler, () => 0);
+        Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        SetServer(config, "https://lyrics.example.com");
+        Assert.Equal("notfound", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        Assert.Equal(["lrclib.net", "lyrics.example.com"], hosts);
+        SetServer(config, ""); // and its pause still stands when it is chosen again
+        Assert.Equal("error", (await Ask(lyrics, Track("Another", "Artist"))).Status);
+        Assert.Equal(2, hosts.Count);
+    }
+
+    [Fact]
+    public async Task ServersThatDifferInTheCaseOfTheirPathKeepTheirAnswersApart()
+    {
+        var lrclib = new Lrclib(_ => Json("[]"));
+        var config = WithServer("https://lyrics.example.com/A");
+        using var lyrics = new LyricsService(config, NullLogger<LyricsService>.Instance, lrclib);
+        await Ask(lyrics, Track("Song", "Artist"));
+        SetServer(config, "https://lyrics.example.com/a");
+        await Ask(lyrics, Track("Song", "Artist"));
+        Assert.Equal(["/A/api/search", "/a/api/search"], lrclib.Asked.Select(a => a.Split('?')[0]));
+    }
+
+    [Fact]
+    public async Task AnAddressThatIsTooLongIsNotCutIntoAUsableOne()
+    {
+        var lrclib = new Lrclib(_ => Json("[]"));
+        using var lyrics = new LyricsService(WithServer("https://lyrics.example.com/".PadRight(300, 'a') + "?x=1"), NullLogger<LyricsService>.Instance, lrclib);
+        Assert.Equal("error", (await Ask(lyrics, Track("Song", "Artist"))).Status);
+        Assert.Empty(lrclib.Asked);
+    }
+
+    [Fact]
+    public async Task AServerChangedDuringALookupGetsNoFurtherRequest()
+    {
+        var hosts = new List<string>();
+        ConfigStore config = WithServer("https://old.example.com");
+        var handler = new Lrclib(req =>
+        {
+            hosts.Add(req.RequestUri!.Host);
+            SetServer(config, "https://new.example.com");
+            return Json("{}", HttpStatusCode.NotFound); // the exact lookup: a search would follow
+        });
+        using var lyrics = new LyricsService(config, NullLogger<LyricsService>.Instance, handler);
+        await Ask(lyrics, Track("Song", "Artist", "Album"));
+        Assert.Equal(["old.example.com"], hosts);
     }
 
     [Fact]
@@ -398,6 +541,15 @@ public sealed class LyricsServiceTests : IDisposable
     [InlineData("Artist - Song [Lyrics]", "", "Song", "Artist")]
     [InlineData("Song - Remastered 2011", "The Beatles", "Song - Remastered 2011", "The Beatles")]
     [InlineData("Song (Live)", "Band - Topic", "Song (Live)", "Band")]
+    // a YouTube upload puts the show, the album or the featured artist after the song
+    [InlineData("Wren Evans - Thích Em Hơi Nhiều | NỔ The Album", "Wren Evans Official", "Thích Em Hơi Nhiều", "Wren Evans")]
+    [InlineData("Song | Live at Lab Radar | Zlab", "Artist", "Song", "Artist")]
+    [InlineData("Song ｜ Album", "Artist", "Song", "Artist")]
+    [InlineData("| Song", "Artist", "| Song", "Artist")]
+    [InlineData(" | Song", "Artist", "| Song", "Artist")]
+    [InlineData(" ｜ Song", "Artist", "｜ Song", "Artist")]
+    [InlineData("Song (ft. Itsnk)", "Artist", "Song", "Artist")]
+    [InlineData("Song (feat. A, B) [Official Audio]", "Artist", "Song", "Artist")]
     public void TitlesAreCleanedForTheSearch(string title, string artist, string expectedTitle, string expectedArtist)
     {
         var (t, a) = LyricsService.CleanQuery(title, artist);
@@ -435,6 +587,45 @@ public sealed class LyricsServiceTests : IDisposable
     }
 
     [Fact]
+    public void AMediaWidgetWithItsLyricsOptionIsWanted()
+    {
+        var path = Path.Combine(_dir, "media.json");
+        File.WriteAllText(path, """
+            {"pages":[{"id":"p","title":"P","enabled":true,"widgets":[
+              {"id":"on","type":"media","x":0,"y":0,"w":6,"h":4,"options":{"lyrics":true}},
+              {"id":"off","type":"media","x":6,"y":0,"w":6,"h":4,"options":{"lyrics":false}},
+              {"id":"plain","type":"media","x":0,"y":4,"w":6,"h":4}]}]}
+            """);
+        using var lyrics = new LyricsService(new ConfigStore(path), NullLogger<LyricsService>.Instance,
+            new Lrclib(_ => Json("[]")));
+
+        Assert.True(lyrics.Wanted(null, "p/on"));
+        Assert.False(lyrics.Wanted(null, "p/off"));
+        Assert.False(lyrics.Wanted(null, "p/plain"));
+        Assert.False(lyrics.Wanted(null, "p/missing"));
+    }
+
+    [Fact]
+    public async Task AMediaWidgetReachesTheSearchFallback()
+    {
+        var path = Path.Combine(_dir, "media-fallback.json");
+        File.WriteAllText(path, """
+            {"pages":[{"id":"p","title":"P","enabled":true,"widgets":[
+              {"id":"w","type":"media","x":0,"y":0,"w":6,"h":4,"options":{"lyrics":true}}]}]}
+            """);
+        var lrclib = new Lrclib(req => req.RequestUri!.AbsolutePath == "/api/get"
+            ? Json("""{"code":404,"name":"TrackNotFound"}""", HttpStatusCode.NotFound)
+            : Json("""[{"id":1,"duration":200,"instrumental":false,"plainLyrics":"plain","syncedLyrics":"[00:01.00] found"}]"""));
+        using var lyrics = new LyricsService(new ConfigStore(path), NullLogger<LyricsService>.Instance, lrclib);
+
+        // the exact lookup missed: with only a media widget wanting lyrics, the fallback search still runs
+        var result = await Ask(lyrics, Track("Song", "Artist"));
+        Assert.Equal("ok", result.Status);
+        Assert.Equal("[00:01.00] found", result.Synced);
+        Assert.Contains(lrclib.Asked, q => q.StartsWith("/api/search?"));
+    }
+
+    [Fact]
     public async Task FailuresInARowKeepLrclibAloneForLongerEachTime()
     {
         long now = 0;
@@ -458,6 +649,36 @@ public sealed class LyricsServiceTests : IDisposable
         await Ask(lyrics, Track("D", "Artist"));
         Assert.Equal(3, lrclib.Asked.Count);
     }
+
+    [Fact]
+    public async Task AnUnreachableLrclibIsLeftAloneForAShorterWhileThanARefusal()
+    {
+        // a timeout or a lost connection is not a request to slow down: a slow route often works on the next try (#2111)
+        long now = 0;
+        var lrclib = new Lrclib(_ => throw new HttpRequestException("connection reset"));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib, () => now);
+
+        Assert.Equal("error", (await Ask(lyrics, Track("A", "Artist"))).Status);
+        Assert.Single(lrclib.Asked);
+        now = LyricsService.FirstNetworkBackoffMs - 1;
+        await Ask(lyrics, Track("B", "Artist"));
+        Assert.Single(lrclib.Asked);
+        now = LyricsService.FirstNetworkBackoffMs + 1;
+        await Ask(lyrics, Track("B", "Artist"));
+        Assert.Equal(2, lrclib.Asked.Count);
+        // failures in a row still wait longer each time, up to a few minutes rather than half an hour
+        Assert.True(LyricsService.FirstNetworkBackoffMs < LyricsService.FirstBackoffMs);
+        Assert.True(LyricsService.MaxNetworkBackoffMs < LyricsService.MaxBackoffMs);
+        now += 2 * LyricsService.FirstNetworkBackoffMs - 1;
+        await Ask(lyrics, Track("C", "Artist"));
+        Assert.Equal(2, lrclib.Asked.Count);
+        now += 2;
+        await Ask(lyrics, Track("C", "Artist"));
+        Assert.Equal(3, lrclib.Asked.Count);
+    }
+
+    [Fact]
+    public void ASlowAnswerHasTwentySecondsToArrive() => Assert.Equal(TimeSpan.FromSeconds(20), LyricsService.RequestTimeout);
 
     [Fact]
     public async Task RetryAfterFromLrclibIsHonoured()
@@ -652,5 +873,67 @@ public sealed class LyricsServiceTests : IDisposable
 
         await Ask(lyrics, Track("C", "Artist"));
         Assert.Equal(2, lyrics.CachedSongs);
+    }
+
+    private const string WideCut = """[{"trackName":"Song (Live)","artistName":"Artist","duration":215,"syncedLyrics":"[00:01.00] wide"}]""";
+
+    [Fact]
+    public async Task ALaterSearchWithinFiveSecondsBeatsAnEarlierOneWithinTwenty()
+    {
+        // "Song (Live)" is searched as named, then without the bracketed note: the first search finds a cut 15 s longer,
+        // the second the song 2 s off. The closer one wins; before, the first search's 15 s match ended the lookup.
+        var lrclib = new Lrclib(req => Json(Uri.UnescapeDataString(req.RequestUri!.Query).Contains("track_name=Song (Live)", StringComparison.Ordinal)
+            ? WideCut
+            : """[{"trackName":"Song","artistName":"Artist","duration":202,"syncedLyrics":"[00:01.00] tight"}]"""));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        var found = await Ask(lyrics, Track("Song (Live)", "Artist"));
+        Assert.Equal("ok", found.Status);
+        Assert.Contains("tight", found.Synced);
+        Assert.Equal(2, lrclib.Asked.Count);
+    }
+
+    [Fact]
+    public async Task TheTitleAloneDoesNotTradeTheArtistsMatchForAnotherArtistsSong()
+    {
+        // the artist's searches find only the cut 15 s longer; the title alone would find another artist's song of the
+        // same name 1 s off, so it is not asked and the artist's match stands
+        var lrclib = new Lrclib(req =>
+        {
+            var q = Uri.UnescapeDataString(req.RequestUri!.Query);
+            if (!q.Contains("artist_name=", StringComparison.Ordinal))
+                return Json("""[{"trackName":"Song","artistName":"Someone Else","duration":201,"syncedLyrics":"[00:01.00] other"}]""");
+            return Json(q.Contains("track_name=Song (Live)", StringComparison.Ordinal) ? WideCut : "[]");
+        });
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib);
+        var found = await Ask(lyrics, Track("Song (Live)", "Artist"));
+        Assert.Contains("wide", found.Synced);
+        Assert.Equal(2, lrclib.Asked.Count);
+        Assert.All(lrclib.Asked, a => Assert.Contains("artist_name=", a, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ALaterSearchThatFailsKeepsTheMatchFoundAndStillStartsTheBackOff()
+    {
+        long now = 0;
+        var lrclib = new Lrclib(req => Uri.UnescapeDataString(req.RequestUri!.Query).Contains("track_name=Song (Live)", StringComparison.Ordinal)
+            ? Json(WideCut)
+            : Json("""{"message":"slow down"}""", HttpStatusCode.TooManyRequests));
+        using var lyrics = new LyricsService(Config("lyrics"), NullLogger<LyricsService>.Instance, lrclib, () => now);
+        var found = await Ask(lyrics, Track("Song (Live)", "Artist"));
+        Assert.Equal("ok", found.Status);
+        Assert.Contains("wide", found.Synced);
+        Assert.Equal(2, lrclib.Asked.Count);
+        // the 429 still leaves LRCLIB alone: another song is not asked during the back-off
+        now = LyricsService.FirstBackoffMs - 1000;
+        Assert.Equal("error", (await Ask(lyrics, Track("Other", "Artist"))).Status);
+        Assert.Equal(2, lrclib.Asked.Count);
+        // and it still counts as a failure in a row: the next refusal waits twice as long, not the first step again
+        var next = LyricsService.FirstBackoffMs + 1;
+        now = next;
+        Assert.Equal("error", (await Ask(lyrics, Track("Third", "Artist"))).Status);
+        Assert.Equal(3, lrclib.Asked.Count);
+        now = next + LyricsService.FirstBackoffMs + 1000;
+        Assert.Equal("error", (await Ask(lyrics, Track("Fourth", "Artist"))).Status);
+        Assert.Equal(3, lrclib.Asked.Count);
     }
 }

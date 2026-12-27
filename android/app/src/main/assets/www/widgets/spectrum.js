@@ -26,7 +26,7 @@ const PEAK_GRAVITY = 260;                           // %/s² once it drops
 // ms without a frame before the bars start to fall. Longer than a Wi-Fi reconnect takes (the panel's stream rotates to
 // look for USB every minute, AgentStream.WIFI_ROTATE_MS, and comes back after about 300 ms): on a short gap the bars
 // hold their last level instead of dropping and climbing again (#1568).
-const FRAME_GRACE = 1500;
+export const FRAME_GRACE = 1500;
 
 let lastEInkEmit = -Infinity;
 
@@ -43,14 +43,26 @@ function frame(d) {
 }
 window.addEventListener('phonebox-spectrum', (e) => frame(e.detail));
 
-// Every mounted Spectrum bars widget, with its page. A widget counts as on screen only while it is really visible:
-// not under the night screen, on the current page, and not in a Smart Stack card that is not showing. Mounted is not
-// enough: neighbouring pages and hidden stack cards stay mounted, and asking for them would keep the agent capturing.
-// Nor is a panel nobody can see (idle(): screen off, another app in front, a hidden tab).
+// Every mounted spectrum watcher (Spectrum bars, or a Custom HTML widget with "Receive the audio spectrum" on),
+// with its page. A widget counts as on screen only while it is really visible: not under the night screen, on the
+// current page, and not in a Smart Stack card that is not showing. Mounted is not enough: neighbouring pages and
+// hidden stack cards stay mounted, and asking for them would keep the agent capturing. Nor is a panel nobody can see
+// (idle(): screen off, another app in front, a hidden tab).
 const mountedBars = new Set();
-const shows = (m) => !idle() && !document.body.classList.contains('night')
-  && m.box.isConnected && pages[curPage] === m.page && !m.box.closest('.stack-item:not(.active)');
+export const spectrumShown = (box, page) => !idle() && !document.body.classList.contains('night')
+  && box.isConnected && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+const shows = (m) => (m.shown ? m.shown() : spectrumShown(m.box, m.page));
 const onScreen = () => [...mountedBars].some(shows);
+
+/**
+ * Registers a mounted widget that wants audio spectrum frames so the agent keeps capturing while it is on screen.
+ * [shown], when given, is the widget's own rule for being on screen (a Pet that fills the screen is, on any page).
+ */
+export function watchSpectrum(box, page, shown) {
+  const entry = { box, page, shown };
+  mountedBars.add(entry);
+  return () => mountedBars.delete(entry);
+}
 
 // Keep the agent capturing while a visualizer is on screen (it stops by itself a few seconds after the last request),
 // and poll the frames when there is no live stream (desktop live preview, or the stream is reconnecting).

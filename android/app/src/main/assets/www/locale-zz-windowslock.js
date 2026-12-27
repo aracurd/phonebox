@@ -18,7 +18,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
-      "s.kiosk.followWindowsLock": "Suivre le verrouillage, la mise en veille et la reprise de l'ordinateur : éteindre l'écran du téléphone quand Windows se verrouille ou se met en veille ; le réveiller et ouvrir PhoneBox quand Windows se déverrouille ou reprend (ADB requis ; uniquement le téléphone choisi dans Téléphone à utiliser ; un écran de verrouillage avec code PIN, schéma ou mot de passe demande toujours votre intervention)"
+      "s.kiosk.followWindowsLock": "Suivre le verrouillage, la mise en veille et la reprise de l'ordinateur : éteindre l'écran du téléphone quand Windows se verrouille ou se met en veille ; le réveiller et ouvrir PhoneBox quand Windows se déverrouille ou sort de veille (ADB requis ; uniquement le téléphone choisi dans Téléphone à utiliser ; un écran de verrouillage avec code PIN, schéma ou mot de passe demande toujours votre intervention)"
     }
   },
   "es": {
@@ -83,7 +83,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
-      "s.kiosk.followWindowsLock": "컴퓨터의 잠금, 절전, 복귀를 따릅니다. Windows가 잠기거나 절전 모드로 들어가면 휴대폰 화면을 끄고, Windows 잠금이 해제되거나 복귀하면 휴대폰을 깨워 PhoneBox를 엽니다 (ADB 필요, '사용할 전화'에서 선택한 휴대폰에만 적용, PIN·패턴·비밀번호 잠금 화면은 직접 해제해야 함)"
+      "s.kiosk.followWindowsLock": "Windows가 잠기거나 절전 모드로 전환되면 핸드폰 화면을 끄고, 잠금이 풀리거나 절전 모드에서 복귀하면 화면을 깨워 PhoneBox 열기(ADB 필요, ‘사용할 핸드폰’에서 선택한 기기에만 적용, PIN·패턴·비밀번호는 직접 입력)"
     }
   },
   "id": {

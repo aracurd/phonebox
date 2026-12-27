@@ -136,16 +136,18 @@ public sealed class SpectrumAnalyzerTests : IDisposable
     public void OnlyFullWindowsAreAnalyzed() =>
         Assert.Throws<ArgumentException>(() => SpectrumAnalyzer.Analyze(new float[100], 48000));
 
-    private SpectrumAnalyzer Analyzer(bool widget, bool pageEnabled = true)
+    private SpectrumAnalyzer Analyzer(string widgetsJson, bool pageEnabled = true)
     {
-        var path = Path.Combine(_dir, "config.json");
-        var widgets = widget ? """[{"id":"s","type":"spectrum","x":0,"y":0,"w":6,"h":3}]""" : "[]";
+        var path = Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".json");
         File.WriteAllText(path, $$"""
-            {"pages":[{"id":"p","title":"P","enabled":{{(pageEnabled ? "true" : "false")}},"widgets":{{widgets}} },
+            {"pages":[{"id":"p","title":"P","enabled":{{(pageEnabled ? "true" : "false")}},"widgets":{{widgetsJson}} },
                       {"id":"q","title":"Q","widgets":[{"id":"c","type":"clock","x":0,"y":0,"w":6,"h":4}]}]}
             """);
         return new SpectrumAnalyzer(new ConfigStore(path), NullLogger<SpectrumAnalyzer>.Instance);
     }
+
+    private SpectrumAnalyzer Analyzer(bool widget, bool pageEnabled = true) =>
+        Analyzer(widget ? """[{"id":"s","type":"spectrum","x":0,"y":0,"w":6,"h":3}]""" : "[]", pageEnabled);
 
     [Fact]
     public void CaptureIsRefusedWithoutTheWidgetOnAnEnabledPage()
@@ -165,6 +167,74 @@ public sealed class SpectrumAnalyzerTests : IDisposable
     {
         using var shown = Analyzer(widget: true);
         Assert.True(shown.Shown());
+    }
+
+    [Fact]
+    public void AScreenFacePetThatReactsToSoundCountsTowardCapture()
+    {
+        using var screen = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"screen"}}]""");
+        Assert.True(screen.Shown());
+
+        using var slime = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"slime"}}]""");
+        Assert.False(slime.Shown());
+
+        using var noLook = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3}]""");
+        Assert.False(noLook.Shown());
+
+        using var character = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"screen","sprites":"polvo"}}]""");
+        Assert.False(character.Shown());
+
+        using var blankCharacter = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"screen","sprites":"  "}}]""");
+        Assert.True(blankCharacter.Shown());
+
+        using var deaf = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"screen","reactMusic":false}}]""");
+        Assert.False(deaf.Shown());
+
+        using var disabledPage = Analyzer("""[{"id":"pt","type":"pet","x":0,"y":0,"w":3,"h":3,"options":{"look":"screen"}}]""", pageEnabled: false);
+        Assert.False(disabledPage.Shown());
+    }
+
+    [Fact]
+    public void CustomHtmlCountsTowardCaptureOnlyWithTheOptionOnAndAnEnabledPage()
+    {
+        using var withoutOption = Analyzer("""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"html":"<p>hi</p>"}}]""");
+        Assert.False(withoutOption.Shown());
+        Assert.False(withoutOption.Want());
+        Assert.False(withoutOption.Active);
+
+        using var optionFalse = Analyzer("""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"spectrum":false}}]""");
+        Assert.False(optionFalse.Shown());
+        Assert.False(optionFalse.Want());
+
+        using var disabledPage = Analyzer("""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"spectrum":true}}]""", pageEnabled: false);
+        Assert.False(disabledPage.Shown());
+        Assert.False(disabledPage.Want());
+
+        using var enabledHtml = Analyzer("""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"spectrum":true}}]""");
+        Assert.True(enabledHtml.Shown());
+
+        using var webAddress = Analyzer("""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"spectrum":true,"url":"https://example.com/viz"}}]""");
+        Assert.False(webAddress.Shown());
+
+        using var enabledStackCard = Analyzer("""[{"id":"st","type":"stack","x":0,"y":0,"w":4,"h":4,"options":{"widgets":[{"id":"h","type":"html","options":{"spectrum":true}}]}}]""");
+        Assert.True(enabledStackCard.Shown());
+
+        using var disabledStackCard = Analyzer("""[{"id":"st","type":"stack","x":0,"y":0,"w":4,"h":4,"options":{"widgets":[{"id":"h","type":"html","enabled":false,"options":{"spectrum":true}}]}}]""");
+        Assert.False(disabledStackCard.Shown());
+    }
+
+    // The address as JSON text. The panel tells a web page from page code with JavaScript's trim() and \s (pc.js httpUrl), whose
+    // whitespace has U+FEFF and lacks U+0085; the agent captures for exactly the widgets the panel sends the spectrum to.
+    [Theory]
+    [InlineData(@"\ufeffhttps://example.com/viz", false)] // trimmed: a web page
+    [InlineData(@"https://example.com/a\ufeffb", true)] // a space inside: page code
+    [InlineData(@"https://example.com/a\u0085b", false)] // not a space: a web page
+    [InlineData(@"https://example.com/viz\u0085", false)]
+    [InlineData(@" https://example.com/viz\n", false)]
+    public void CustomHtmlTellsAWebAddressAsThePanelDoes(string url, bool shown)
+    {
+        using var analyzer = Analyzer($$$"""[{"id":"h","type":"html","x":0,"y":0,"w":3,"h":2,"options":{"spectrum":true,"url":"{{{url}}}"}}]""");
+        Assert.Equal(shown, analyzer.Shown());
     }
 
     [Fact]

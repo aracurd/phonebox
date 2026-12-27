@@ -1,4 +1,5 @@
 import { API, PANEL_HEADERS, bridge, curPage, h, haptic, icon, pages, t } from '../main.js';
+import { stopNotifyVoice } from '../notify-voice.js';
 import { W } from '../registry.js';
 import { dictationErrors, dictationSessions } from './dictation-session.js';
 
@@ -7,6 +8,8 @@ const MAX_CHARS = 1000;
 const VOICE_REQUEST_TIMEOUT_MS = 40_000;
 const haVoiceSpeechHandlers = new Set();
 let haVoiceSpeechOwner = null;
+/** Whether a widget's answer is being read, so a spoken notification doesn't cut it off. */
+export const haVoiceSpeaking = () => haVoiceSpeechOwner !== null;
 window.onHaVoiceSpeechChanged = (active) => {
   const owner = haVoiceSpeechOwner;
   const playing = Boolean(active);
@@ -252,6 +255,7 @@ W['ha-voice'] = {
           if (o.tts === true && bridge?.speakHaVoice) {
             ttsResponsePending = true;
             haVoiceSpeechOwner = speechChanged;
+            stopNotifyVoice(); // after taking the engine: a stop sent to it now would report this answer as finished
             const started = bridge.speakHaVoice(answer, String(o.language || '').trim());
             if (started === true) {
               ownsSpeech = true;
@@ -367,6 +371,7 @@ W['ha-voice'] = {
       if (speechActive) stopSpeech();
       if (session) { bridge.stopListening(session); return; }
       if (!bridge.canListen()) { said.textContent = ''; note.textContent = t('w.dictate.unavailable'); return; }
+      stopNotifyVoice(); // the microphone would hear it
       session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
       if (!session) return;
       dictationSessions.set(session, onSpeech);

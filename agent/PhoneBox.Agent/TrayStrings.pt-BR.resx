@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>O PhoneBox não pode iniciar: a porta {0} está reservada pelo Windows. Reiniciar o computador costuma liberá-la. Para ver as portas reservadas, execute: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} está conectado por USB e esperando você confiar nele. Clique para abrir as configurações.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>O PhoneBox não conseguiu abrir o painel no celular. Verifique se o celular ainda está conectado e tente de novo.</value>
+    </data>
 </root>

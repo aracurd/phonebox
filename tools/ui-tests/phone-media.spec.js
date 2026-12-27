@@ -10,10 +10,14 @@ const mac = (extra = {}) => ({ app: 'Music', title: 'Mac song', artist: 'Mac art
 
 const PAGES = [{ id: 'music', title: 'Music', icon: '', enabled: true, widgets: [{ id: 'm', type: 'media', x: 0, y: 0, w: 12, h: 6 }] }];
 
-async function open(page, initial = null, pages = PAGES) {
-  await page.addInitScript((first) => {
+async function open(page, initial = null, pages = PAGES, players = null) {
+  await page.addInitScript(({ first, initPlayers }) => {
     window.__calls = [];
     window.__phone = first;
+    window.__selectedPlayers = [];
+    window.__openedPlayers = [];
+    window.__orderedPlayers = [];
+    window.__players = initPlayers;
     window.Android = {
       phoneMedia: () => JSON.stringify(window.__phone),
       phoneMediaArt: () => '',
@@ -22,7 +26,31 @@ async function open(page, initial = null, pages = PAGES) {
       phoneVolume: (key, percent) => { window.__calls.push(['volume', percent]); return true; },
       phoneMute: () => { window.__calls.push(['mute']); return true; },
     };
-  }, initial);
+    if (initPlayers !== null) {
+      window.Android.phoneMediaPlayers = () => JSON.stringify(window.__players);
+      window.Android.phoneMediaPlayerIcon = () => '';
+      window.Android.selectPhoneMediaPlayer = (key, pkg) => {
+        window.__selectedPlayers.push(pkg);
+        const alreadyPinned = window.__players.some((p) => p.pkg === pkg && p.pinned);
+        window.__players = window.__players.map((p) => ({
+          ...p,
+          pinned: alreadyPinned ? false : p.pkg === pkg,
+          selected: alreadyPinned ? false : p.pkg === pkg,
+        }));
+        return true;
+      };
+      window.Android.openPhoneMediaPlayer = (key, pkg) => { window.__openedPlayers.push(pkg); return true; };
+      window.Android.setPhoneMediaPlayerOrder = (key, csv) => {
+        const order = String(csv || '').split(',').map((s) => s.trim()).filter(Boolean);
+        window.__orderedPlayers.push(order);
+        const byPkg = new Map(window.__players.map((p) => [p.pkg, p]));
+        const next = order.map((pkg) => byPkg.get(pkg)).filter(Boolean);
+        for (const p of window.__players) if (!order.includes(p.pkg)) next.push(p);
+        window.__players = next;
+        return true;
+      };
+    }
+  }, { first: initial, initPlayers: players });
   await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
   await page.goto('/panel/');
   await page.evaluate((pages) => {
@@ -57,6 +85,29 @@ test('a song playing on the computer wins over the phone\'s', async ({ page }) =
   await open(page, song());
   await frame(page, mac());
   await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+});
+
+test('a player that is only shown (Kodi) has its buttons off, and they come back with the next one', async ({ page }) => {
+  await open(page);
+  await frame(page, mac({ app: 'Kodi', title: 'Film', artist: '', album: '2019', canSeek: false, readOnly: true }));
+  await expect(page.locator('.m-title').first()).toHaveText('Film');
+  await expect(page.locator('.m-artist').first()).toHaveText('2019');
+  for (const name of ['prev', 'playpause', 'next']) await expect(page.locator(`[data-media="${name}"]`).first()).toBeDisabled();
+  await frame(page, mac());
+  for (const name of ['prev', 'playpause', 'next']) await expect(page.locator(`[data-media="${name}"]`).first()).toBeEnabled();
+});
+
+test('a player elsewhere has no volume here: the row that follows the player is off for it', async ({ page }) => {
+  await open(page, null, [{ ...PAGES[0], widgets: [{ ...PAGES[0].widgets[0], options: { volume: true } }] }]);
+  const send = (media) => page.evaluate(async (m) => {
+    const main = await import('/panel/main.js');
+    main.applyState({ ts: Date.now() + 1e12 + (window.__n = (window.__n || 0) + 1), evSeq: 0, media: m, audio: { volume: 30, muted: false, canControl: true } });
+  }, media);
+  await send(mac({ app: 'Kodi', title: 'Film', readOnly: true }));
+  await expect(page.locator('.volr').first()).toBeDisabled();
+  await expect(page.locator('.mute').first()).toBeDisabled();
+  await send(mac());
+  await expect(page.locator('.volr').first()).toBeEnabled();
 });
 
 test('a paused song on the computer gives way to the phone\'s playing one, and when the phone pauses too the phone stays shown', async ({ page }) => {
@@ -337,6 +388,20 @@ test('offline with nothing on the phone the media card still says the computer i
   await expect(page.locator('.offline-msg').first()).toBeVisible();
 });
 
+test('the message has a button that opens the connection screen, in the app only (#988)', async ({ page }) => {
+  await computerOff(page);
+  await open(page, null);
+  await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('.offline-msg [data-wifi]')).toHaveCount(0); // this app version has no such screen
+  await page.addInitScript(() => { window.__conn = 0; Object.assign(window.Android, { connectionSettings: () => { window.__conn++; } }); });
+  await page.reload();
+  await page.evaluate(async () => { (await import('/panel/main.js')).setOnline(false); });
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toBeVisible();
+  await expect(page.locator('.offline-msg [data-wifi]').first()).toHaveText('Wi-Fi');
+  await page.locator('.offline-msg [data-wifi]').first().dispatchEvent('click'); // the clock stands still here, so a real click never finds it at rest
+  expect(await page.evaluate(() => window.__conn)).toBe(1);
+});
+
 test('the phone\'s volume is read from the bridge at most every few seconds, and again after the panel changes it', async ({ page }) => {
   await open(page, song());
   await frame(page, null);
@@ -539,4 +604,241 @@ test('tapping pause in an auto-phone widget keeps the phone track while the paus
   // once the phone confirms it paused, auto-phone switches to the playing PC track
   await phoneSays(page, song({ playing: false }));
   await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+});
+
+test('phone media player icons appear beside the switch, pin on tap, and unpin back to Auto on second tap', async ({ page }) => {
+  const players = [
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: true, paused: false, selected: true, pinned: false },
+    { pkg: 'com.amazon.mp3', name: 'Amazon Music', playing: false, paused: true, selected: false, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, song({ pkg: 'com.spotify.music', app: 'Spotify' }), PAGES, players);
+
+  // on PC side, phone player icons stay hidden; once switched to phone, they appear beside .m-swap
+  await frame(page, mac());
+  await expect(page.locator('.m-phone-players').first()).toBeHidden();
+  await page.locator('.m-swap').first().click();
+  await expect(page.locator('.m-phone-players').first()).toBeVisible();
+  const btns = page.locator('.m-phone-players .m-pbtn');
+  await expect(btns).toHaveCount(3);
+  await expect(btns.nth(0)).toHaveClass(/active/);
+  await expect(btns.nth(0)).not.toHaveClass(/pinned/);
+
+  // clicking Amazon Music pins it without leaving the phone side
+  await btns.nth(1).click();
+  expect(await page.evaluate(() => window.__selectedPlayers)).toEqual(['com.amazon.mp3']);
+  await expect(page.locator('.m-swap').first()).toHaveClass(/phone/);
+  await expect(btns.nth(1)).toHaveClass(/pinned/);
+
+  // clicking the already-pinned Amazon Music icon again unpins back to Auto
+  await btns.nth(1).click();
+  expect(await page.evaluate(() => window.__selectedPlayers)).toEqual(['com.amazon.mp3', 'com.amazon.mp3']);
+  await expect(btns.nth(1)).not.toHaveClass(/pinned/);
+
+  // tapping album cover while on phone side opens the current phone player
+  await page.locator('.art-wrap').first().click();
+  expect(await page.evaluate(() => window.__openedPlayers)).toEqual(['com.spotify.music']);
+
+  // tapping album cover while on PC side does not open any phone player
+  await page.locator('.m-swap').first().click();
+  await expect(page.locator('.m-title').first()).toHaveText('Mac song');
+  await page.locator('.art-wrap').first().click();
+  expect(await page.evaluate(() => window.__openedPlayers)).toEqual(['com.spotify.music']);
+});
+
+test('a standby pinned phone player stays shown as idle and Play resumes it', async ({ page }) => {
+  await open(page, {
+    phone: true, pkg: 'com.spotify.music', app: 'Spotify', title: '', artist: '', album: '',
+    playing: false, posMs: 0, durMs: 0, artId: 0, canSeek: false, playbackRate: 1, ageMs: 0, idle: true,
+  });
+  await frame(page, null);
+  await expect(page.locator('.w-media').first()).toHaveClass(/idle/);
+  await expect(page.locator('.m-app-name').first()).toHaveText('Spotify');
+  await expect(page.locator('.m-title').first()).toHaveText('Nothing playing');
+  await page.locator('[data-media="playpause"]').first().click();
+  expect(await page.evaluate(() => window.__calls.map((c) => c[0]))).toEqual(['playpause']);
+});
+
+test('phone side with discovered players and no active session routes controls, volume and mute to the phone only', async ({ page }) => {
+  const players = [
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, null, PAGES, players);
+  await page.evaluate(() => {
+    const inner = window.fetch.bind(window);
+    window.__posts = [];
+    window.fetch = (input, init = {}) => {
+      if ((init.method || 'GET').toUpperCase() === 'POST') window.__posts.push(new URL(typeof input === 'string' ? input : input.url, location.href).pathname);
+      return inner(input, init);
+    };
+  });
+  await frame(page, mac());
+  await page.locator('.m-swap').first().click(); // switch to phone side with no active phone track
+  await expect(page.locator('.m-swap').first()).toHaveClass(/phone/);
+  await expect(page.locator('.volr').first()).toHaveValue('40'); // phone's own volume, not computer's
+
+  await page.locator('[data-media="playpause"]').first().click();
+  await page.locator('[data-media="next"]').first().click();
+  await page.locator('.mute').first().click();
+  await page.locator('.volr').first().fill('65');
+  await page.clock.runFor(300);
+
+  expect(await page.evaluate(() => window.__calls)).toEqual([['playpause', 0], ['mute'], ['volume', 65]]);
+  expect(await page.evaluate(() => window.__posts.filter((p) => p.includes('/media/') || p.endsWith('/volume')))).toEqual([]);
+});
+
+test('holding and dragging a phone player icon reorders the bar and saves the new order without switching players', async ({ page }) => {
+  const players = [
+    { pkg: 'com.amazon.mp3', name: 'Amazon Music', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: true, paused: false, selected: true, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, song({ pkg: 'com.spotify.music', app: 'Spotify' }), PAGES, players);
+  await frame(page, null);
+
+  const bar = page.locator('.m-phone-players').first();
+  const btns = bar.locator('.m-pbtn');
+  await expect(btns).toHaveCount(3);
+
+  const orderNow = () => btns.evaluateAll((els) => els.map((el) => el.dataset.pkg));
+  expect(await orderNow()).toEqual(['com.amazon.mp3', 'com.spotify.music', 'deezer.android.app']);
+
+  const firstBox = await btns.nth(0).boundingBox();
+  const lastBox = await btns.nth(2).boundingBox();
+  await btns.nth(2).dispatchEvent('pointerdown', {
+    pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0,
+    clientX: lastBox.x + lastBox.width / 2, clientY: lastBox.y + lastBox.height / 2, bubbles: true,
+  });
+  await page.clock.runFor(350);
+  await expect(bar).toHaveClass(/reordering/);
+  await expect(btns.nth(2)).toHaveClass(/dragging/);
+
+  // A state frame arriving mid-drag does not rebuild or reset the bar.
+  await frame(page, null);
+  await expect(bar).toHaveClass(/reordering/);
+
+  await bar.dispatchEvent('pointermove', {
+    pointerId: 7, pointerType: 'touch', isPrimary: true,
+    clientX: firstBox.x + 2, clientY: firstBox.y + firstBox.height / 2, bubbles: true,
+  });
+  expect(await orderNow()).toEqual(['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']);
+
+  await bar.dispatchEvent('pointerup', {
+    pointerId: 7, pointerType: 'touch', isPrimary: true,
+    clientX: firstBox.x + 2, clientY: firstBox.y + firstBox.height / 2, bubbles: true,
+  });
+  // Synthetic click right after releasing a drag must not switch players.
+  await btns.nth(0).dispatchEvent('click', { bubbles: true });
+
+  await expect(bar).not.toHaveClass(/reordering/);
+  expect(await orderNow()).toEqual(['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']);
+  expect(await page.evaluate(() => window.__orderedPlayers)).toEqual([['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']]);
+  expect(await page.evaluate(() => window.__selectedPlayers)).toEqual([]);
+
+  // A normal tap still selects a player afterwards.
+  await btns.nth(0).click();
+  expect(await page.evaluate(() => window.__selectedPlayers)).toEqual(['deezer.android.app']);
+});
+
+test('cancelling a phone player drag restores the previous order without saving', async ({ page }) => {
+  const players = [
+    { pkg: 'com.amazon.mp3', name: 'Amazon Music', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: true, paused: false, selected: true, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, song({ pkg: 'com.spotify.music', app: 'Spotify' }), PAGES, players);
+  await frame(page, null);
+
+  const bar = page.locator('.m-phone-players').first();
+  const btns = bar.locator('.m-pbtn');
+  const orderNow = () => btns.evaluateAll((els) => els.map((el) => el.dataset.pkg));
+
+  const firstBox = await btns.nth(0).boundingBox();
+  const lastBox = await btns.nth(2).boundingBox();
+  await btns.nth(2).dispatchEvent('pointerdown', {
+    pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0,
+    clientX: lastBox.x + lastBox.width / 2, clientY: lastBox.y + lastBox.height / 2, bubbles: true,
+  });
+  await page.clock.runFor(350);
+  await bar.dispatchEvent('pointermove', {
+    pointerId: 9, pointerType: 'touch', isPrimary: true,
+    clientX: firstBox.x + 2, clientY: firstBox.y + firstBox.height / 2, bubbles: true,
+  });
+  expect(await orderNow()).toEqual(['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']);
+
+  await bar.dispatchEvent('pointercancel', { pointerId: 9, pointerType: 'touch', bubbles: true });
+  await expect(bar).not.toHaveClass(/reordering/);
+  expect(await orderNow()).toEqual(['com.amazon.mp3', 'com.spotify.music', 'deezer.android.app']);
+  expect(await page.evaluate(() => window.__orderedPlayers)).toEqual([]);
+});
+
+test('child lostpointercapture does not cancel an armed player drag, and releasing outside before arming cancels the pending hold', async ({ page }) => {
+  const players = [
+    { pkg: 'com.amazon.mp3', name: 'Amazon Music', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: true, paused: false, selected: true, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, song({ pkg: 'com.spotify.music', app: 'Spotify' }), PAGES, players);
+  await frame(page, null);
+
+  const bar = page.locator('.m-phone-players').first();
+  const btns = bar.locator('.m-pbtn');
+  const firstBox = await btns.nth(0).boundingBox();
+  const lastBox = await btns.nth(2).boundingBox();
+
+  // Press mouse on an icon and release outside the bar before 300 ms: hold must not arm later.
+  await btns.nth(2).dispatchEvent('pointerdown', {
+    pointerId: 11, pointerType: 'mouse', isPrimary: true, button: 0,
+    clientX: lastBox.x + lastBox.width / 2, clientY: lastBox.y + lastBox.height / 2, bubbles: true,
+  });
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 11, pointerType: 'mouse', bubbles: true })));
+  await page.clock.runFor(400);
+  await expect(bar).not.toHaveClass(/reordering/);
+
+  // Touch drag: lostpointercapture bubbling from the child button must not cancel the bar's drag.
+  await btns.nth(2).dispatchEvent('pointerdown', {
+    pointerId: 12, pointerType: 'touch', isPrimary: true, button: 0,
+    clientX: lastBox.x + lastBox.width / 2, clientY: lastBox.y + lastBox.height / 2, bubbles: true,
+  });
+  await page.clock.runFor(350);
+  await expect(bar).toHaveClass(/reordering/);
+  await btns.nth(2).dispatchEvent('lostpointercapture', { pointerId: 12, pointerType: 'touch', bubbles: true });
+  await expect(bar).toHaveClass(/reordering/);
+
+  await bar.dispatchEvent('pointermove', {
+    pointerId: 12, pointerType: 'touch', isPrimary: true,
+    clientX: firstBox.x + 2, clientY: firstBox.y + firstBox.height / 2, bubbles: true,
+  });
+  await bar.dispatchEvent('pointerup', {
+    pointerId: 12, pointerType: 'touch', isPrimary: true,
+    clientX: firstBox.x + 2, clientY: firstBox.y + firstBox.height / 2, bubbles: true,
+  });
+  expect(await page.evaluate(() => window.__orderedPlayers)).toEqual([['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']]);
+});
+
+test('returning from pause while offline redraws the phone player bar when the saved order changed', async ({ page }) => {
+  const players = [
+    { pkg: 'com.amazon.mp3', name: 'Amazon Music', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'com.spotify.music', name: 'Spotify', playing: false, paused: false, selected: false, pinned: false },
+    { pkg: 'deezer.android.app', name: 'Deezer', playing: false, paused: false, selected: false, pinned: false },
+  ];
+  await open(page, null, PAGES, players);
+  await frame(page, null);
+  await page.locator('.m-swap').first().click();
+
+  const btns = page.locator('.m-phone-players .m-pbtn');
+  const orderNow = () => btns.evaluateAll((els) => els.map((el) => el.dataset.pkg));
+  expect(await orderNow()).toEqual(['com.amazon.mp3', 'com.spotify.music', 'deezer.android.app']);
+
+  // Simulate computer offline and a reorder saved in BridgePlayersCard while the panel is paused.
+  await page.evaluate(async () => {
+    const main = await import('/panel/main.js');
+    main.setOnline(false);
+    window.__players = [window.__players[2], window.__players[0], window.__players[1]];
+    window.onAppPause(false);
+    window.onPhoneMedia('null');
+  });
+
+  await expect.poll(orderNow).toEqual(['deezer.android.app', 'com.amazon.mp3', 'com.spotify.music']);
 });

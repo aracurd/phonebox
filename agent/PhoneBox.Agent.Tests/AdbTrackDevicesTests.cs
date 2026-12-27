@@ -225,6 +225,57 @@ public sealed class AdbTrackDevicesTests : IDisposable
         await StopAsync(adb, stopping);
     }
 
+    // #1658: Windows kills the adb server first when it ends the session; the tracker's loss must not make the agent start a new one
+    [Fact]
+    public async Task AdbDevicesWaitsAfterTheTrackerIsLostAndIsSkippedWhenTheSessionEndsMeanwhile()
+    {
+        var listener = Listen();
+        var endpoint = Endpoint(listener);
+        listener.Stop();
+        var fake = FakeAdb(["FAKE1"]);
+        var lostAt = 0L;
+        var shuttingDown = AdbReverse.ShuttingDown;
+        // Windows reports the shutdown 150 ms after the tracker was lost, inside the 400 ms grace
+        AdbReverse.ShuttingDown = () => Interlocked.Read(ref lostAt) != 0 && Environment.TickCount64 - Interlocked.Read(ref lostAt) >= 150;
+        using var adb = Agent(fake, endpoint, trackerLossGrace: TimeSpan.FromMilliseconds(400), connectTrackServer: (_, _) =>
+        {
+            Interlocked.CompareExchange(ref lostAt, Math.Max(1, Environment.TickCount64), 0);
+            return Task.FromException<Stream>(new SocketException((int)SocketError.ConnectionRefused));
+        });
+        using var stopping = new CancellationTokenSource();
+        try
+        {
+            await adb.StartAsync(stopping.Token);
+            await Task.Delay(1200);
+            Assert.DoesNotContain("devices", Calls());
+        }
+        finally
+        {
+            AdbReverse.ShuttingDown = shuttingDown;
+            await StopAsync(adb, stopping);
+        }
+    }
+
+    [Fact]
+    public async Task AdbDevicesRunsAfterTheGraceWhenTheSessionGoesOn()
+    {
+        var listener = Listen();
+        var endpoint = Endpoint(listener);
+        listener.Stop();
+        var fake = FakeAdb(["FAKE1"]);
+        var lostAt = 0L;
+        using var adb = Agent(fake, endpoint, trackerLossGrace: TimeSpan.FromMilliseconds(400), connectTrackServer: (_, _) =>
+        {
+            Interlocked.CompareExchange(ref lostAt, Math.Max(1, Environment.TickCount64), 0);
+            return Task.FromException<Stream>(new SocketException((int)SocketError.ConnectionRefused));
+        });
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+        await WaitUntilAsync(() => Calls().Contains("devices"));
+        Assert.True(Environment.TickCount64 - Interlocked.Read(ref lostAt) >= 350, "adb devices ran before the grace was over");
+        await StopAsync(adb, stopping);
+    }
+
     [Fact]
     public async Task RememberedWifiPhonesDoNotListTheTransportsEveryRound()
     {
@@ -580,7 +631,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
         }));
         var hang = Path.Combine(_dir, "hang-restore-FAKE1");
         File.WriteAllText(hang, "");
-        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "UNPLUGGED");
+        var log = new ListLogger<AdbReverse>();
+        using var adb = Agent(fake, Endpoint(listener), deviceSerial: "UNPLUGGED", log: log);
         using var stopping = new CancellationTokenSource();
         await adb.StartAsync(stopping.Token);
         using var first = await AcceptTrackerAsync(listener);
@@ -594,15 +646,8 @@ public sealed class AdbTrackDevicesTests : IDisposable
         File.Delete(hang);
         using var second = await AcceptTrackerAsync(listener);
         await SendHandshakeAsync(second, "FAKE1\tdevice\nFAKE2\tdevice\n");
-        await WaitUntilAsync(() =>
-        {
-            try
-            {
-                return JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals)) is { } saved
-                    && !saved.ContainsKey("FAKE1");
-            }
-            catch (Exception ex) when (ex is IOException or JsonException) { return false; }
-        }, TimeSpan.FromSeconds(20));
+        // Polling the file can block the agent's exclusive write on Windows. The restore log follows the save attempt.
+        await WaitUntilAsync(() => log.Lines.Contains("FAKE1: stay_on_while_plugged_in restored"), TimeSpan.FromSeconds(20));
         Assert.True(Calls().Count(call =>
             call == "-s FAKE1 shell settings put global stay_on_while_plugged_in 3") >= 2);
         Assert.Empty(JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(originals))!);
@@ -610,16 +655,146 @@ public sealed class AdbTrackDevicesTests : IDisposable
         await StopAsync(adb, stopping);
     }
 
+    [Fact]
+    public void DetachedServerStartInfoUsesSystemdRunScopeOnlyInsideALinuxSystemdUnit()
+    {
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", "inv-1", isLinux: false));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", null, isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "/usr/bin/systemd-run", "", isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", null, "inv-1", isLinux: true));
+        Assert.Null(AdbReverse.DetachedServerStartInfo("/usr/bin/adb", "", "inv-1", isLinux: true));
+
+        var adbPath = "/opt/android tools/adb";
+        var psi = AdbReverse.DetachedServerStartInfo(adbPath, "/usr/bin/systemd-run", "inv-1", isLinux: true);
+        Assert.NotNull(psi);
+        Assert.Equal("/usr/bin/systemd-run", psi.FileName);
+        Assert.Equal(
+            ["--user", "--scope", "--quiet", "--collect", "--description=adb server", "--", adbPath, "start-server"],
+            psi.ArgumentList.ToArray());
+    }
+
+    [Fact]
+    public async Task RefusedTrackerStartsADetachedServerBeforeFallingBackToAdbDevices()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb([]);
+        var started = new List<string>();
+        var events = new List<string>();
+        var refusedOnce = 0;
+        using var adb = Agent(fake, Endpoint(listener),
+            connectTrackServer: async (ep, ct) =>
+            {
+                if (Interlocked.Exchange(ref refusedOnce, 1) == 0)
+                    throw new SocketException((int)SocketError.ConnectionRefused);
+                var socket = new Socket(ep.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                await socket.ConnectAsync(ep, ct);
+                return new NetworkStream(socket, ownsSocket: true);
+            },
+            startDetachedServer: (exe, _) =>
+            {
+                lock (events)
+                {
+                    started.Add(exe);
+                    events.Add(Calls().Contains("devices") ? "after-devices" : "before-devices");
+                }
+                return Task.CompletedTask;
+            });
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+
+        using var client = await AcceptTrackerAsync(listener);
+        await SendHandshakeAsync(client, "FAKE1\tdevice\n");
+        await WaitUntilAsync(() => adb.Connected && Calls().Contains("devices"));
+        await Task.Delay(200);
+
+        Assert.Equal([fake], started);
+        Assert.Equal(["before-devices"], events);
+        await StopAsync(adb, stopping);
+    }
+
+    [Fact]
+    public async Task FailReplyFromARunningServerDoesNotStartADetachedServer()
+    {
+        using var listener = Listen();
+        var fake = FakeAdb(["FAKE1"]);
+        var detachedStarts = 0;
+        using var adb = Agent(fake, Endpoint(listener),
+            startDetachedServer: (_, _) =>
+            {
+                Interlocked.Increment(ref detachedStarts);
+                return Task.CompletedTask;
+            });
+        using var stopping = new CancellationTokenSource();
+        await adb.StartAsync(stopping.Token);
+        using var client = await AcceptTrackerAsync(listener);
+        await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes("FAIL0004nope"));
+
+        await WaitUntilAsync(() => adb.Connected && Calls().Contains("devices"));
+        Assert.Equal(0, Volatile.Read(ref detachedStarts));
+        await StopAsync(adb, stopping);
+    }
+
+    [Fact]
+    public async Task StartDetachedServerCoreRunsSystemdRunAndSwallowsFailures()
+    {
+        var argsFile = Path.Combine(_dir, "systemd-run-args.log");
+        string fakeSystemdRun;
+        string failingSystemdRun;
+        if (OperatingSystem.IsWindows())
+        {
+            fakeSystemdRun = Path.Combine(_dir, "systemd-run.cmd");
+            File.WriteAllText(fakeSystemdRun, "@echo off\r\n>>\"%~dp0systemd-run-args.log\" echo %*\r\nexit /b 0\r\n");
+            failingSystemdRun = Path.Combine(_dir, "systemd-run-fail.cmd");
+            File.WriteAllText(failingSystemdRun, "@echo off\r\nexit /b 1\r\n");
+        }
+        else
+        {
+            fakeSystemdRun = Path.Combine(_dir, "systemd-run");
+            File.WriteAllText(fakeSystemdRun, "#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$(dirname \"$0\")/systemd-run-args.log\"\nexit 0\n");
+            File.SetUnixFileMode(fakeSystemdRun, (UnixFileMode)0b111_101_101);
+            failingSystemdRun = Path.Combine(_dir, "systemd-run-fail");
+            File.WriteAllText(failingSystemdRun, "#!/bin/sh\nexit 1\n");
+            File.SetUnixFileMode(failingSystemdRun, (UnixFileMode)0b111_101_101);
+        }
+
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", fakeSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+        var recorded = File.ReadAllText(argsFile);
+        Assert.Contains("--user", recorded);
+        Assert.Contains("--scope", recorded);
+        Assert.Contains("--collect", recorded);
+        Assert.Contains("/usr/bin/adb", recorded);
+        Assert.Contains("start-server", recorded);
+
+        // non-zero exit and missing binary fall back quietly to the next round's normal adb call
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", failingSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+        await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", Path.Combine(_dir, "no-such-systemd-run"), "inv-1", isLinux: true, CancellationToken.None);
+
+        // while the session is ending, nothing is started
+        File.Delete(argsFile);
+        AdbReverse.MarkSessionEnding();
+        try
+        {
+            await AdbReverse.StartDetachedServerCoreAsync("/usr/bin/adb", fakeSystemdRun, "inv-1", isLinux: true, CancellationToken.None);
+            Assert.False(File.Exists(argsFile));
+        }
+        finally
+        {
+            AdbReverse.ResetSessionEnding();
+        }
+    }
+
     private AdbReverse Agent(string fake, IPEndPoint endpoint,
         Microsoft.Extensions.Hosting.IHostApplicationLifetime? lifetime = null,
         TimeSpan? handshakeTimeout = null,
         ILogger<AdbReverse>? log = null,
         Func<IPEndPoint, CancellationToken, Task<Stream>>? connectTrackServer = null,
+        Func<string, CancellationToken, Task>? startDetachedServer = null,
         string deviceSerial = "",
         TimeSpan? healthInterval = null,
         AdbWatchdog? watchdog = null,
         TimeSpan? ruleCheckInterval = null,
-        AdbAutoConnect? auto = null)
+        AdbAutoConnect? auto = null,
+        TimeSpan? trackerLossGrace = null)
     {
         var path = Path.Combine(_dir, "config.json");
         File.WriteAllText(path, JsonSerializer.Serialize(new
@@ -633,12 +808,14 @@ public sealed class AdbTrackDevicesTests : IDisposable
         return new AdbReverse(store, log ?? NullLogger<AdbReverse>.Instance, lifetime: lifetime, auto: auto)
         {
             PollInterval = TimeSpan.FromMilliseconds(50),
+            TrackerLossGrace = trackerLossGrace ?? TimeSpan.FromMilliseconds(10),
             RuleCheckInterval = ruleCheckInterval ?? TimeSpan.FromMinutes(1),
             TrackHandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2),
             TrackHealthInterval = healthInterval ?? TimeSpan.FromMinutes(1),
             Watchdog = watchdog ?? new(),
             ResolveTrackEndpoint = () => endpoint,
             ConnectTrackServer = connectTrackServer,
+            StartDetachedServer = startDetachedServer ?? ((_, _) => Task.CompletedTask),
             StopBudget = TimeSpan.FromSeconds(10),
         };
     }

@@ -222,6 +222,47 @@ public class DockerTests
     }
 
     [Fact]
+    public async Task NoRequestForAWhileDropsTheContainersAndTheNextOneReadsThemAgain()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var cfgPath = Path.Combine(dir, "config.json");
+            File.WriteAllText(cfgPath, "{}");
+            var reads = 0;
+            var mon = new DockerMonitor(new ConfigStore(cfgPath), Microsoft.Extensions.Logging.Abstractions.NullLogger<DockerMonitor>.Instance)
+            {
+                ClisOverride = ["docker"],
+                IdleMs = 300,
+                RunnerOverride = (_, _, args) =>
+                {
+                    if (args is ["ps", ..]) Interlocked.Increment(ref reads);
+                    return Task.FromResult(args switch
+                    {
+                        ["ps", ..] => (0, """[{"Id":"c0ffee000001","Image":"nginx","Names":["web"],"State":"running","Status":"Up"}]""", ""),
+                        ["stats", ..] => (0, "[]", ""),
+                        _ => (1, "", "unexpected"),
+                    });
+                },
+            };
+            Assert.Equal("web", Assert.Single((await mon.SnapshotAsync()).Containers).Name);
+            using var cts = new CancellationTokenSource();
+            await mon.StartAsync(cts.Token);
+            for (var i = 0; i < 200 && mon.Held.Updated != 0; i++) await Task.Delay(50);
+            Assert.Equal(0, mon.Held.Updated);
+            Assert.Empty(mon.Held.Containers);
+            // and a widget that asks again gets them back
+            var before = Volatile.Read(ref reads);
+            Assert.Equal("web", Assert.Single((await mon.SnapshotAsync()).Containers).Name);
+            Assert.True(Volatile.Read(ref reads) > before);
+            await cts.CancelAsync();
+            await mon.StopAsync(default);
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
     public async Task AnOtherCommandThatHangsLeavesDockersEmptyAnswer()
     {
         var dir = Path.Combine(Path.GetTempPath(), "phonebox-docker-" + Guid.NewGuid().ToString("N"));

@@ -487,6 +487,35 @@ public sealed class BambuCamera : IDisposable
         return "no-picture";
     }
 
+    /// <summary>
+    /// The settings were saved: a stream of a printer that was removed, whose address or access code changed, or of
+    /// a Bambu switched off ends at once, not when its 30 s lease runs out (as CameraFeeds.SettingsSaved does).
+    /// </summary>
+    public void SettingsSaved()
+    {
+        List<ICameraRun> stop = [];
+        lock (_gate)
+        {
+            // read under the lock, as Frame does: an older save that runs late must not end a feed started on newer settings
+            var cfg = _config.Get();
+            foreach (var (name, feed) in _feeds.ToList())
+            {
+                var now = cfg.Bambu.Enabled
+                    ? cfg.Bambu.Printers.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase))
+                    : null;
+                if (now is not null && now.Host == feed.Printer.Host && now.AccessCode == feed.Printer.AccessCode) continue;
+                if (feed.Rtsp is not null) stop.Add(feed.Rtsp);
+                if (feed.Jpeg is not null) stop.Add(feed.Jpeg);
+                feed.Rtsp = feed.Jpeg = null;
+                // the feed is gone: a late address check must not start a stream nobody stops
+                feed.Generation++;
+                _feeds.Remove(name);
+                _log.LogInformation("bambu camera {Name}: stopped (the settings changed)", feed.Printer.Name);
+            }
+        }
+        foreach (var run in stop) run.Dispose();
+    }
+
     public void Dispose()
     {
         List<ICameraRun> stop;

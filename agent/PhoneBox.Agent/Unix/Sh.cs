@@ -26,7 +26,11 @@ public static class Sh
     public static string? Run(string tool, params string[] args) => RunWithTimeout(2000, tool, args);
 
     public static string? RunWithTimeout(int timeoutMs, string tool, params string[] args) =>
-        RunCore(timeoutMs, tool, args) is { ExitCode: 0 } result ? result.Output : null;
+        RunWithTimeout(timeoutMs, CancellationToken.None, tool, args);
+
+    /// <summary>As above, and a cancelled token stops the tool, or doesn't start it: for a request the caller gave up on.</summary>
+    internal static string? RunWithTimeout(int timeoutMs, CancellationToken cancel, string tool, params string[] args) =>
+        RunCore(timeoutMs, tool, args, cancel) is { ExitCode: 0 } result ? result.Output : null;
 
     /// <summary>
     /// Runs a tool and returns its standard output whatever its exit code: for a tool that prints what it could read and
@@ -35,7 +39,9 @@ public static class Sh
     /// </summary>
     public static string? RunKeepingOutput(string tool, params string[] args) => RunCore(2000, tool, args)?.Output;
 
-    private static ToolProcess.Result? RunCore(int timeoutMs, string tool, string[] args)
+    internal static ToolProcess.Result? RunKeepingResult(string tool, params string[] args) => RunCore(2000, tool, args);
+
+    private static ToolProcess.Result? RunCore(int timeoutMs, string tool, string[] args, CancellationToken cancel = default)
     {
         var path = tool.Contains('/') ? tool : Which(tool);
         if (path is null) return null;
@@ -45,7 +51,7 @@ public static class Sh
             foreach (var a in args) psi.ArgumentList.Add(a);
             // The subprocess and its output pipes share one deadline. Run off the caller's context
             // because this API waits synchronously for the asynchronous process helper.
-            return Task.Run(() => ToolProcess.RunAsync(psi, TimeSpan.FromMilliseconds(timeoutMs), CancellationToken.None))
+            return Task.Run(() => ToolProcess.RunAsync(psi, TimeSpan.FromMilliseconds(timeoutMs), cancel))
                 .GetAwaiter().GetResult();
         }
         catch { return null; }

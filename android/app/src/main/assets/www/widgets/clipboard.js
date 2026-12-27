@@ -2,7 +2,7 @@
 // widget's "Remember" option is on; a tap asks it to copy one back by id, naming this widget so that only its own
 // options decide (paste or not). Outside the app it shows the agent's answer
 // (the web demo has a mock) or an empty state.
-import { api, h, haptic, toast, tp, shortDur } from '../main.js';
+import { api, h, haptic, toast, tp, shortDur, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -19,7 +19,7 @@ W.clipboard = {
     box.append(h('div', 'w-head', h('span', 's-label', o.title || tp('Clipboard')), clear), list);
     let sig = '';
     let ages = []; // [node, copied at]: refreshed on every poll, also when the list itself did not change
-    const showAges = () => { for (const [node, at] of ages) node.textContent = shortDur(Date.now() - at); };
+    const showAges = () => { for (const [node, at] of ages) node.textContent = shortDur(clockNow() - at); };
     const empty = (text) => list.replaceChildren(h('div', 'empty', text));
     let asked = 0; // a reply to an older request never replaces a newer one (a poll from before Clear would bring its items back)
     const load = async () => {
@@ -35,7 +35,7 @@ W.clipboard = {
       if (!d.recording) return empty(tp('Turn on "Remember what is copied" in the widget\'s settings'));
       if (!d.items?.length) return empty(tp('Copy some text on the computer'));
       list.replaceChildren(...d.items.map((it) => {
-        const age = h('small', null, shortDur(Date.now() - it.at));
+        const age = h('small', null, shortDur(clockNow() - it.at));
         ages.push([age, it.at]);
         const row = h('button', 'cb-row', h('span', 'cb-text', it.text.replace(/\s+/g, ' ')), age);
         row.type = 'button';

@@ -1,7 +1,7 @@
 // The panel runs on old Android System WebViews (index.html lets Chromium 80 in; compat.js fills in the newer DOM
 // APIs). Newer syntax can't be filled in: one use stops the whole module from parsing, and the panel stays black with
 // "Unexpected token" (#654, a `||=` on Chromium 81). This keeps syntax newer than Chromium 80 out of the panel's code.
-// There is no JavaScript parser among the test dependencies, so a small lexer blanks out comments, strings, regular
+// Chromium syntax support spans several ECMAScript editions, so a small lexer blanks out comments, strings, regular
 // expressions and template text (keeping the code inside `${…}`), and the patterns below run on what is left.
 // Top-level await (Chromium 89) is not checked: telling it from an await inside a function needs a real parser.
 const { test, expect } = require('@playwright/test');
@@ -9,6 +9,20 @@ const fs = require('fs');
 const path = require('path');
 
 const WWW = path.join(__dirname, '../../android/app/src/main/assets/www');
+test('the error box and boot watchdog parse as ES5 without the optional recovery script', async ({ page }) => {
+  const html = fs.readFileSync(path.join(WWW, 'index.html'), 'utf8');
+  const script = Array.from(html.matchAll(/<script>([\s\S]*?)<\/script>/g), m => m[1])
+    .find(src => src.includes('window.__pbFail ='));
+  expect(script).toBeDefined();
+  require('acorn').parse(script, { ecmaVersion: 5 });
+
+  await page.clock.install({ time: 0 });
+  await page.setContent('<div id="jsfail" hidden></div>');
+  await page.addScriptTag({ content: script });
+  await page.clock.runFor(8500);
+  await expect(page.locator('#jsfail')).toContainText('the panel did not finish booting');
+});
+
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
   e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []);
 

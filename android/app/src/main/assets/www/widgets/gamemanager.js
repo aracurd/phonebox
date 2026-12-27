@@ -38,22 +38,22 @@ W.gamemanager = {
     let data = null, good = null, failed = false, lastKey = '';
     let armed = null, armTimer = 0;
 
-    box.classList.add('gm-shape-' + (['poster', 'square'].includes(o.shape) ? o.shape : 'banner'));
-    if (o.background === 'none' || o.background === 'cover') box.classList.add('gm-bg-' + o.background);
-    box.style.setProperty('--gm-r', Math.max(0, Math.min(18, Number(o.radius ?? 10) || 0)) + 'px');
+    box.classList.add('gml-shape-' + (['poster', 'square'].includes(o.shape) ? o.shape : 'banner'));
+    if (o.background === 'none' || o.background === 'cover') box.classList.add('gml-bg-' + o.background);
+    box.style.setProperty('--gml-r', Math.max(0, Math.min(18, Number(o.radius ?? 10) || 0)) + 'px');
 
-    const tabs = h('div', 'gm-tabs');
-    const head = h('div', 'w-title gm-head', h('span', 'gm-title', o.showTitle === false ? '' : (o.title || t('w.gamemanager.title'))), tabs);
+    const tabs = h('div', 'gml-tabs');
+    const head = h('div', 'w-title gml-head', h('span', 'gml-title', o.showTitle === false ? '' : (o.title || t('w.gamemanager.title'))), tabs);
     head.hidden = o.showTitle === false && rowsMode !== 'tabs';
-    const note = h('div', 'gm-note', t('w.loading'));
+    const note = h('div', 'gml-note', t('w.loading'));
     const rowEl = {};
-    for (const r of ROWS) rowEl[r] = h('section', 'gm-row', h('div', 'gm-cap', t('w.gamemanager.' + r)), h('div', 'gm-strip'));
-    const rowsBox = h('div', 'gm-rows', ...order.map((r) => rowEl[r]));
-    box.append(h('div', 'gm-body', head, note, rowsBox));
+    for (const r of ROWS) rowEl[r] = h('section', 'gml-row', h('div', 'gml-cap', t('w.gamemanager.' + r)), h('div', 'gml-strip'));
+    const rowsBox = h('div', 'gml-rows', ...order.map((r) => rowEl[r]));
+    box.append(h('div', 'gml-body', head, note, rowsBox));
 
     if (rowsMode === 'tabs') {
       for (const r of order) {
-        const b = h('button', 'gm-tab', t('w.gamemanager.' + r));
+        const b = h('button', 'gml-tab', t('w.gamemanager.' + r));
         b.type = 'button';
         b.dataset.tab = r;
         b.addEventListener('click', () => { haptic(); tab = r; render(true); });
@@ -76,7 +76,7 @@ W.gamemanager = {
       for (const [id, p] of covers) if (!keep.has(id)) { covers.delete(id); p.then((u) => u && URL.revokeObjectURL(u)); }
     };
 
-    const disarm = () => { clearTimeout(armTimer); if (armed) { armed.classList.remove('armed'); armed.querySelector('.gm-arm')?.remove(); armed = null; } };
+    const disarm = () => { clearTimeout(armTimer); if (armed) { armed.classList.remove('armed'); armed.querySelector('.gml-arm')?.remove(); armed = null; } };
     const send = async (g, action) => {
       try {
         const r = await fetch(`${API}/gamemanager/${action}?id=${encodeURIComponent(g.id)}&${wq}`, { method: 'POST', cache: 'no-store', headers: PANEL_HEADERS });
@@ -88,7 +88,7 @@ W.gamemanager = {
 
     const tile = (g, row) => {
       const action = ['play', 'open'].includes(tap[row]) ? tap[row] : null;
-      const art = h('div', 'gm-art', h('span', 'gm-initials', gameInitials(g.name)));
+      const art = h('div', 'gml-art', h('span', 'gml-initials', gameInitials(g.name)));
       art.style.backgroundColor = monogramColor(g.name);
       if (g.cover) {
         coverUrl(g).then((url) => {
@@ -106,10 +106,10 @@ W.gamemanager = {
       }
       const sub = row === 'latest' ? (o.subLatest === 'developer' ? g.developer || '' : o.subLatest === 'none' ? '' : addedLabel(g.addedAt)) : '';
       const showName = o.showName !== false;
-      const b = h('button', 'gm-tile' + (action ? '' : ' gm-still'), art,
-        showName || sub ? h('div', 'gm-meta', showName ? h('b', null, g.name) : null, sub ? h('i', null, sub) : null) : null);
-      if (row === 'continue' && o.playIcon !== false) b.append(h('span', 'gm-play', icon('play')));
-      if (row === 'latest' && o.newBadge !== false && g.addedAt && sameDay(new Date(g.addedAt), new Date())) b.append(h('span', 'gm-new', t('w.gamemanager.new')));
+      const b = h('button', 'gml-tile' + (action ? '' : ' gml-still'), art,
+        showName || sub ? h('div', 'gml-meta', showName ? h('b', null, g.name) : null, sub ? h('i', null, sub) : null) : null);
+      if (row === 'continue' && o.playIcon !== false) b.append(h('span', 'gml-play', icon('play')));
+      if (row === 'latest' && o.newBadge !== false && g.addedAt && sameDay(new Date(g.addedAt), new Date())) b.append(h('span', 'gml-new', t('w.gamemanager.new')));
       b.type = 'button';
       b.dataset.id = g.id;
       b.title = g.name;
@@ -121,7 +121,7 @@ W.gamemanager = {
           disarm();
           armed = b;
           b.classList.add('armed');
-          b.append(h('span', 'gm-arm', t('w.steamlib.tapAgain')));
+          b.append(h('span', 'gml-arm', t('w.steamlib.tapAgain')));
           armTimer = setTimeout(disarm, 4000);
           return;
         }
@@ -145,11 +145,11 @@ W.gamemanager = {
       note.textContent = text;
       note.hidden = !text;
       // after a failed read the last good lists stay, under the note that says so
-      note.classList.toggle('gm-alone', !good);
+      note.classList.toggle('gml-alone', !good);
       rowsBox.hidden = !good;
       const shown = rowsMode === 'both' ? order : rowsMode === 'tabs' ? [tab] : [rowsMode];
       for (const b of tabs.children) { const on = b.dataset.tab === tab; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
-      box.classList.toggle('gm-captions', rowsMode === 'both');
+      box.classList.toggle('gml-captions', rowsMode === 'both');
       // the covers of both rows stay, so switching tabs does not fetch them again
       const keep = new Set(ROWS.flatMap((r) => (Array.isArray(good?.[r]) ? good[r].slice(0, count) : [])).map((g) => g.cover).filter(Boolean));
       for (const r of ROWS) {
@@ -161,8 +161,8 @@ W.gamemanager = {
       }
       if (o.background === 'cover') {
         const first = good?.continue?.find((g) => g.cover);
-        if (first) coverUrl(first).then((url) => { if (url) box.style.setProperty('--gm-bg', `url("${url}")`); });
-        else box.style.removeProperty('--gm-bg');
+        if (first) coverUrl(first).then((url) => { if (url) box.style.setProperty('--gml-bg', `url("${url}")`); });
+        else box.style.removeProperty('--gml-bg');
       }
       dropCovers(keep);
     };

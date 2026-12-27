@@ -193,6 +193,7 @@ public sealed class OpenCodeApprovals : BackgroundService
         {
             if (_offered.Count >= MaxOffered) break;
             if (_offered.ContainsKey(id) || _expired.Contains(id)) continue;
+            if (Detail(request).Length > ApprovalStore.MaxPermissionDetail) continue; // asked on the computer: it takes no slot from the others
             var cancel = new CancellationTokenSource();
             // called directly, not via Task.Run: AskAsync registers the offer synchronously up to its first await,
             // so the phone's very next list request already sees it
@@ -475,7 +476,8 @@ public sealed class OpenCodeApprovals : BackgroundService
     internal static bool IsLoopbackService(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
-        if (u.Scheme != "http" || u.Authority.Length == 0) return false;
+        if (u.Scheme != "http" || u.Authority.Length == 0 || u.UserInfo.Length > 0
+            || u.Query.Length > 0 || u.Fragment.Length > 0) return false;
         return u.Host is "127.0.0.1" or "localhost" or "::1" or "[::1]";
     }
 
@@ -670,12 +672,12 @@ public sealed class OpenCodeApprovals : BackgroundService
         _ => "Use " + action,
     };
 
-    /// <summary>The message and the resources (command, paths, URLs) as the card shows them, capped like Claude's.</summary>
+    /// <summary>The message and the resources (command, paths, URLs) as the card shows them, whole: a request too long for
+    /// the card gets none (<see cref="ApprovalStore.MaxPermissionDetail"/>).</summary>
     internal static string Detail(OpenCodePermission req)
     {
         var s = (req.Message is { Length: > 0 } m ? m + "\n\n" : "") + string.Join('\n', req.Resources);
-        s = s.TrimEnd();
-        return s.Length > 3000 ? s[..3000] + "…" : s;
+        return s.TrimEnd();
     }
 
     private static string? Str(JsonElement e, string name) =>

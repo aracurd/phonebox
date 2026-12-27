@@ -31,6 +31,9 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     private X509Certificate2? _cert;
     private HttpClient? _http;
     private RequestGate? _gate;
+    private CommandRunner? _commands;
+    private int _commandRuns;
+    private readonly List<Task> _commandWork = [];
     private int _local, _usbPort, _wifi;
     private static readonly HashSet<string> Hosts = new(StringComparer.OrdinalIgnoreCase) { "127.0.0.1", "pc.tailnet.ts.net" };
 
@@ -47,7 +50,8 @@ public sealed class BrowserPanelTests : IAsyncLifetime
     {
         static string Bool(bool b) => b ? "true" : "false";
         File.WriteAllText(_config, "{\"lan\":{\"enabled\":" + Bool(wifiOn) + ",\"browserPanel\":" + Bool(panelOn) + ",\"token\":\"" + WifiKey
-            + "\",\"webhookToken\":\"" + WebhookKey + "\"}}");
+            + "\",\"webhookToken\":\"" + WebhookKey + "\"},\"pages\":[{\"id\":\"cmds\",\"enabled\":true,\"widgets\":[{\"id\":\"probe\","
+            + "\"type\":\"command\",\"options\":{\"command\":\"echo hi\",\"commandUnix\":\"echo hi\"}}]}]}");
         File.SetLastWriteTimeUtc(_config, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddSeconds(++_stamp));
     }
 
@@ -83,6 +87,18 @@ public sealed class BrowserPanelTests : IAsyncLifetime
             k.Listen(IPAddress.Loopback, _wifi, l => l.UseHttps(_cert!));
         });
         builder.Services.AddSingleton(_store);
+        // the real command widget route, with its runs counted (the command itself is a harmless echo)
+        _commands = new CommandRunner(_store, NullLogger<CommandRunner>.Instance)
+        {
+            StartWorker = work =>
+            {
+                Interlocked.Increment(ref _commandRuns);
+                var run = Task.Run(work);
+                lock (_commandWork) _commandWork.Add(run);
+                return run;
+            },
+        };
+        builder.Services.AddSingleton(_commands);
         var app = builder.Build();
         var usb = new UsbLink(_usbPort, "pin");
         _gate = new RequestGate(_local, [$"http://127.0.0.1:{_local}"], usb, _wifi, _store, _ => false, NullLogger.Instance,
@@ -93,7 +109,14 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         app.MapPost("/panel/{*file}", () => Results.Text("panel"));
         app.MapGet("/api/state", () => Results.Text("state"));
         app.MapGet(BrowserPanel.SessionPath, () => Results.Json(new { ok = true }));
+        app.MapGet("/api/widget/{page}/{widget}", CommandRunner.Answer);
+        app.MapGet("/api/push", () => Results.Text("values"));
+        app.MapGet("/api/push/{key}", () => Results.Text("value"));
         app.MapPost("/api/push/{key}", () => Results.Text("pushed"));
+        app.MapDelete("/api/push/{key}", () => Results.Text("deleted"));
+        app.MapDelete("/api/push", () => Results.Text("cleared"));
+        app.MapPost("/api/run/{id}", () => Results.Text("ran"));
+        app.MapPost("/api/volume", () => Results.Text("volume"));
         app.MapGet("/api/console", () => Results.Text("console"));
         app.MapPost("/api/clipboard/clear", () => Results.Text("cleared"));
         app.MapPost("/api/pair/claim", () => Results.Text("phone key"));
@@ -137,7 +160,173 @@ public sealed class BrowserPanelTests : IAsyncLifetime
 
     private string Paired() => _sessions.Add("Test", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Key;
 
+    private string PairedViewOnly() => _sessions.Add("Wall tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), viewOnly: true).Key;
+
     private string Code() => _codes.Start(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()).Code;
+
+    // ---- view only ----
+
+    [Fact]
+    public async Task AViewOnlyBrowserReadsButCannotRunOrChangeAnything()
+    {
+        var key = PairedViewOnly();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, BrowserPanel.SessionPath, key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
+        // a request that says it is not a write does not turn one into a read
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
+    }
+
+    private async Task<int> CommandRunsAfter(HttpRequestMessage request)
+    {
+        using (var res = await _http!.SendAsync(request)) Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        Task[] work;
+        lock (_commandWork) work = [.. _commandWork];
+        await Task.WhenAll(work).WaitAsync(TimeSpan.FromSeconds(30)); // a run in flight would hide the next start
+        return Volatile.Read(ref _commandRuns);
+    }
+
+    [Fact]
+    public async Task AViewOnlyBrowserCannotStartACommandWidgetWithForce()
+    {
+        var full = Paired();
+        var view = PairedViewOnly();
+        // the first read starts the command (nothing is cached yet); a full-control browser's force starts it again
+        Assert.Equal(1, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe", full)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", full)));
+        // a view-only browser reads the answer, and its force is ignored, as is the same force on a plain GET
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", view)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", view)));
+        Assert.Equal(2, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe", view)));
+        // and the browser that is switched to view only loses it at once
+        var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(3, await CommandRunsAfter(Panel(HttpMethod.Get, "/api/widget/cmds/probe?force=true", added.Key)));
+    }
+
+    [Fact]
+    public async Task AViewOnlyBrowserIsNeverAnsweredAsFullControlWhileItIsRevoked()
+    {
+        // FindAccess reads the match and the access under one lock: revoking from another thread cannot leave an id with full control
+        var wrong = 0;
+        for (var round = 0; round < 200; round++)
+        {
+            var added = _sessions.Add("Wall", 1, viewOnly: true);
+            var revoke = Task.Run(() => _sessions.Revoke(added.Id));
+            for (var i = 0; i < 20; i++)
+            {
+                var (id, viewOnly) = _sessions.FindAccess(added.Key, 2);
+                if (id is not null && !viewOnly) wrong++;
+            }
+            await revoke;
+        }
+        Assert.Equal(0, wrong);
+    }
+
+    [Fact]
+    public async Task AFullControlBrowserStillRunsShortcuts()
+    {
+        var key = Paired();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/volume", key, body: "{}")));
+    }
+
+    [Fact]
+    public async Task ABrowserIsPairedAsViewOnlyWhenItsCodeWasStartedThatWay()
+    {
+        var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var viewOnlyCode = _codes.Start(now, viewOnly: true).Code;
+        using var claim = Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, body: "{\"code\":\"" + viewOnlyCode + "\",\"name\":\"TV\"}");
+        using var res = await _http!.SendAsync(claim);
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var cookie = res.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=', 2)[1];
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", cookie)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", cookie, body: "{}")));
+        // the next code is full control again: the choice is made for one pairing, not remembered
+        var next = _codes.Start(now).Code;
+        using var claim2 = Panel(HttpMethod.Post, BrowserPanel.ClaimPath, null, body: "{\"code\":\"" + next + "\",\"name\":\"Laptop\"}");
+        using var res2 = await _http!.SendAsync(claim2);
+        var cookie2 = res2.Headers.GetValues("Set-Cookie").Single().Split(';')[0].Split('=', 2)[1];
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", cookie2, body: "{}")));
+    }
+
+    [Fact]
+    public async Task AnOpenBrowserChangesAccessAtOnceWithoutPairingAgain()
+    {
+        var added = _sessions.Add("Tablet", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, true));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/state", added.Key)));
+        Assert.Equal(BrowserSessions.AccessChange.Saved, _sessions.SetViewOnly(added.Id, false));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Post, "/api/run/x", added.Key, body: "{}")));
+        Assert.Equal(BrowserSessions.AccessChange.NoSuchBrowser, _sessions.SetViewOnly("nobody", true));
+    }
+
+    [Fact]
+    public void ViewOnlyIsKeptAcrossARestartAndOlderEntriesKeepFullControl()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-browser-viewonly-" + Guid.NewGuid());
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var file = Path.Combine(dir, "browsers.json");
+            var sessions = new BrowserSessions(file);
+            var (viewId, viewKey) = sessions.Add("wall", 1, viewOnly: true);
+            var (fullId, fullKey) = sessions.Add("desk", 2);
+            var again = new BrowserSessions(file);
+            Assert.Equal((viewId, true), again.FindAccess(viewKey, 3));
+            Assert.Equal((fullId, false), again.FindAccess(fullKey, 3));
+            Assert.Equal((null, false), again.FindAccess("nope", 3));
+            // a browsers.json written before access existed has no such field
+            var old = File.ReadAllText(file).Replace("\"viewOnly\": true,", "").Replace("\"viewOnly\": false,", "");
+            Assert.DoesNotContain("viewOnly", old);
+            File.WriteAllText(file, old);
+            var legacy = new BrowserSessions(file);
+            Assert.Equal((viewId, false), legacy.FindAccess(viewKey, 4));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ThePairedBrowsersListSaysWhichAreViewOnly()
+    {
+        var sessions = new BrowserSessions();
+        sessions.Add("wall", 1, viewOnly: true);
+        sessions.Add("desk", 2);
+        var json = System.Text.Json.JsonSerializer.Serialize(sessions.List());
+        Assert.Contains("\"viewOnly\":true", json);
+        Assert.Contains("\"viewOnly\":false", json);
+    }
+
+    [Fact]
+    public void TheSessionCheckSaysWhetherTheBrowserIsViewOnly()
+    {
+        var sessions = new BrowserSessions();
+        var wall = sessions.Add("wall", 1, viewOnly: true).Key;
+        var desk = sessions.Add("desk", 2).Key;
+        string Json(string? cookie) => System.Text.Json.JsonSerializer.Serialize(BrowserPanel.SessionAnswer(sessions, cookie, 3));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":true}", Json(wall));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":false}", Json(desk));
+        Assert.Equal("{\"ok\":true,\"viewOnly\":false}", Json(null)); // the local port has no cookie
+    }
+
+    [Fact]
+    public void ACodeKeepsItsAccessOnlyUntilTheNextOne()
+    {
+        var codes = PairingCodes.ForBrowsers();
+        var (first, _, _) = codes.Start(0, viewOnly: true);
+        var (second, _, _) = codes.Start(1);
+        Assert.False(codes.Claim(first, 2, out _));
+        Assert.True(codes.Claim(second, 2, out var viewOnly));
+        Assert.False(viewOnly);
+        var (third, _, _) = codes.Start(3, viewOnly: true);
+        Assert.True(codes.Claim(third, 4, out viewOnly));
+        Assert.True(viewOnly);
+    }
 
     // ---- the switch ----
 
@@ -381,6 +570,35 @@ public sealed class BrowserPanelTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(method, path, key, body: method == HttpMethod.Post ? "{}" : null)));
     }
 
+    // A Push value or Custom HTML widget in a browser panel reads the pushed values like the phone does; pushing and
+    // deleting them stays the webhook's (and the phone's)
+    [Fact]
+    public async Task ABrowserReadsThePushedValuesButCannotWriteThem()
+    {
+        var key = Paired();
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push", key)));
+        Assert.Equal(HttpStatusCode.OK, await Status(Panel(HttpMethod.Get, "/api/push/x", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Post, "/api/push/x", key, body: "{}")));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push/x", key)));
+        Assert.Equal(HttpStatusCode.Forbidden, await Status(Panel(HttpMethod.Delete, "/api/push", key)));
+        // without a session, no read either
+        Assert.Equal(HttpStatusCode.Unauthorized, await Status(Panel(HttpMethod.Get, "/api/push", "not-a-key")));
+    }
+
+    [Theory]
+    [InlineData("GET", "/api/push", true)]
+    [InlineData("HEAD", "/api/push/key", true)]
+    [InlineData("GET", "/api/push/key", true)]
+    [InlineData("GET", "/api/push/a/b", false)]
+    [InlineData("GET", "/api/pushx", false)]
+    [InlineData("POST", "/api/push/key", false)]
+    [InlineData("PUT", "/api/push/key", false)]
+    [InlineData("DELETE", "/api/push/key", false)]
+    [InlineData("DELETE", "/api/push", false)]
+    [InlineData("GET", "/api/notify", false)]
+    public void OnlyReadingThePushedValuesIsOpenToABrowser(string method, string path, bool open) =>
+        Assert.Equal(open, BrowserPanel.AllowedForBrowser(new PathString(path), method));
+
     // ---- the phone and the webhooks, unchanged ----
 
     [Fact]
@@ -438,7 +656,11 @@ public sealed class BrowserPanelUnitTests
     [InlineData("/api/clipboard")]
     [InlineData("/api/clipboard/clear")]
     [InlineData("/api/dictate")]
+    [InlineData("/api/dictate/clipboard")]
+    [InlineData("/api/camera/video")]
+    [InlineData("/api/camera/displays")]
     [InlineData("/api/conversation/process")]
+    [InlineData("/api/opencode/chat")] // the chat POST is phone-only, like the conversation process
     [InlineData("/api/controls/listen")]
     [InlineData("/api/phone/battery")]
     [InlineData("/api/push")]

@@ -13,7 +13,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {"w.microphoneMuted":"Stumm","w.microphoneUnmuted":"Nicht stumm"}
   },
   "fr": {
-    "catalog": {"Mute only":"Bouton de sourdine","Microphone gain, mute and live activity, with a Mute only layout.":"Réglez le gain, coupez le micro et suivez son activité en temps réel. Le bouton de sourdine permet de couper ou de réactiver le micro en un geste."},
+    "catalog": {"Mute only":"Bouton de sourdine","Microphone gain, mute and live activity, with a Mute only layout.":"Gain du micro, sourdine et activité en direct, avec une disposition « Bouton de sourdine »."},
     "strings": {"w.microphoneMuted":"Micro coupé","w.microphoneUnmuted":"Micro activé"}
   },
   "es": {

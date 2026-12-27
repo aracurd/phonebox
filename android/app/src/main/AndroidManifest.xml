@@ -3,7 +3,12 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+    <uses-feature android:name="android.hardware.location.network" android:required="false" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- the low-latency Wi-Fi lock held while the screen view plays (no prompt: granted at install) -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Phone bridge (clipboard sharing with the paired computer): a foreground service holds the connection, with a
          visible notification (POST_NOTIFICATIONS is asked when the switch is turned on); the receiver restarts it after a reboot. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -16,11 +21,17 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Dictation widget only: asked for the first time its microphone button is tapped -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Phone mic with a Bluetooth headset (BluetoothMic.kt): the headset's call link and the call audio mode (a normal
+         permission, never asked) -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Next alarm widget only: opens the Clock app's screen for a new alarm (a normal permission, never asked) -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The app's own update over the paired link, for a phone whose USB port only charges (#1274): only when the update
          notice is tapped, with the APK the agent checked; Android asks the user to allow it and to confirm each install -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Settings › Phone connection › Reconnect the phone when the computer starts (off by default): keeps the processor
+         on while the agent's script decides or tries (UsbWakeReceiver), never the screen, at most a minute after each ask -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Android 11+: the speech recognizer and optional text-to-speech engine have to be visible to the app -->
     <queries>
@@ -34,6 +45,13 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <!-- phone media players: discovered for the Now playing switcher without QUERY_ALL_PACKAGES -->
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MEDIA_BUTTON" />
         </intent>
     </queries>
 
@@ -65,7 +83,7 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|density"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape">
+            android:screenOrientation="userLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -99,6 +117,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
+
+        <!-- Starts the panel in a new process when the WebView lost the graphics chip (GraphicsLoss). In a process of its own,
+             because it ends the panel's. -->
+        <activity
+            android:name=".RestartActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":restart"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
 
         <!-- Phone bridge screen: the switches and status. Opened by the panel and the service's notification. -->
         <activity
@@ -191,6 +219,14 @@
 
         <!-- The package installer's answer for the app's own update (AppUpdate); only the installer's PendingIntent reaches it -->
         <receiver android:name=".AppUpdate$Receiver" android:exported="false" />
+
+        <!-- The agent's USB reconnect script asks for a wake lock here (am broadcast from adb's shell). DUMP: only the shell
+             and the system can send it, no ordinary app can (a developer can give DUMP to an app by hand with pm grant). -->
+        <receiver android:name=".UsbWakeReceiver" android:exported="true" android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="net.oxog.phonebox.deskpanel.USB_RECONNECT_WAKE" />
+            </intent-filter>
+        </receiver>
 
         <!-- Disabled until Phone bridge is turned on (BridgeEntryPoints): for everyone else the app does not start at boot. -->
         <receiver android:name=".BridgeBootReceiver" android:enabled="false" android:exported="true">

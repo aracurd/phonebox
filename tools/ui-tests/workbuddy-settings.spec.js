@@ -14,13 +14,32 @@ test('the usage switch sits with the WorkBuddy options, off by default and trans
   await expect(usage).toBeVisible();
   await expect(usage).not.toBeChecked();
   const label = page.locator('[data-i18n="s.workbuddy.showUsage"]');
-  await expect(label).toHaveText('Show token and credit totals in the session details (today, this month, busiest models)');
+  await expect(label).toHaveText("Show this task's token and credit totals in its details (today, this month, models used)");
   // every language carries its own label, never the English one
   const { langs, missing } = await page.evaluate(() => {
     const I = window.PhoneBoxI18n;
     const en = I.STRINGS.en['s.workbuddy.showUsage'];
     const langs = Object.keys(I.STRINGS).length;
     const missing = Object.entries(I.STRINGS).filter(([lang, s]) => lang !== 'en' && (!s['s.workbuddy.showUsage'] || s['s.workbuddy.showUsage'] === en)).map(([lang]) => lang);
+    return { langs, missing };
+  });
+  expect(langs).toBeGreaterThanOrEqual(24);
+  expect(missing).toEqual([]);
+});
+
+test('the Answer forms switch is visible, off by default and translated', async ({ page }) => {
+  await page.goto('/settings/#general');
+  const ae = page.locator('[data-bind="workBuddy.answerElicitations"]');
+  await expect(ae).toBeVisible();
+  await expect(ae).not.toBeChecked();
+  const label = page.locator('[data-i18n="s.workbuddy.answerElicitations"]');
+  await expect(label).toHaveText("Answer WorkBuddy's forms on the phone");
+  // every language carries its own label, never the English one
+  const { langs, missing } = await page.evaluate(() => {
+    const I = window.PhoneBoxI18n;
+    const en = I.STRINGS.en['s.workbuddy.answerElicitations'];
+    const langs = Object.keys(I.STRINGS).length;
+    const missing = Object.entries(I.STRINGS).filter(([lang, s]) => lang !== 'en' && (!s['s.workbuddy.answerElicitations'] || s['s.workbuddy.answerElicitations'] === en)).map(([lang]) => lang);
     return { langs, missing };
   });
   expect(langs).toBeGreaterThanOrEqual(24);

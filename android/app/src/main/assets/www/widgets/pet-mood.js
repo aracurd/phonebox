@@ -11,7 +11,7 @@ export const RAM_HIGH = 90;
 export const QUOTA_HIGH = 90;
 // With sounds on, it babbles when one of these starts (not while an AI session works or something plays: those last
 // long and come and go), at most once in BABBLE_GAP_MS, and a tap bloops.
-export const BABBLE_REASONS = ['ai-waiting', 'ci-failed', 'pc-hot', 'quota-high', 'ai-done', 'ci-passed'];
+export const BABBLE_REASONS = ['ai-waiting', 'ci-failed', 'pc-hot', 'pc-full', 'quota-high', 'ai-done', 'ci-passed'];
 export const BABBLE_GAP_MS = 20_000;
 
 const BUSY = new Set(['busy', 'shell']);
@@ -21,12 +21,16 @@ const CI_RANK = { FAILURE: 3, ERROR: 3, PENDING: 2, EXPECTED: 2, SUCCESS: 1 };
 export function petOptions(o = {}) {
   const num = (v, d, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
   return {
+    look: o.look === 'screen' ? 'screen' : 'slime',
+    tap: o.tap === 'fullscreen' ? 'fullscreen' : 'react',
     reactAi: o.reactAi !== false,
     reactPc: o.reactPc !== false,
     reactCi: o.reactCi !== false,
     reactMusic: o.reactMusic !== false,
     reactQuota: o.reactQuota !== false,
     cpuHigh: num(o.cpuHigh, 85, 50, 100),
+    // 0 = off: a disk that stays full would otherwise keep an existing pet uncomfortable for good
+    diskHigh: num(o.diskHigh, 0, 0, 100),
     sleepAfterMs: num(o.sleepAfter, 5, 1, 120) * 60_000,
     sound: o.sound === true,
     soundVolume: num(o.soundVolume, 50, 10, 100),
@@ -54,7 +58,7 @@ export function worstCi(prs) {
 
 /**
  * Turns what the panel knows into signals, and remembers what it needs to notice changes (a turn that ended, a CI
- * that turned green). [raw]: { sessions, approvalPending, cpu, ram, gpuTemp, prs, musicPlaying, quotaMax, quotaTop,
+ * that turned green). [raw]: { sessions, approvalPending, cpu, ram, disk, gpuTemp, prs, musicPlaying, quotaMax, quotaTop,
  * listening };
  * any of them may be missing. Returns { signals, memory }; pass memory back in on the next call.
  */
@@ -94,6 +98,7 @@ export function readSignals(raw = {}, memory = null, now = Date.now()) {
       ciPassedAt,
       cpu: num(raw.cpu),
       ram: num(raw.ram),
+      disk: num(raw.disk),
       gpuTemp: num(raw.gpuTemp),
       quotaMax: num(raw.quotaMax),
       quotaTop: raw.quotaTop || null,
@@ -115,6 +120,7 @@ export function petMood(s = {}, opts = petOptions(), now = Date.now()) {
   if (opts.reactAi && s.aiWaiting) return { mood: 'surprised', reason: 'ai-waiting' };
   if (opts.reactCi && s.ciFailed) return { mood: 'sad', reason: 'ci-failed' };
   if (opts.reactPc && ((s.gpuTemp ?? 0) >= GPU_HOT_C || (s.cpu ?? 0) >= opts.cpuHigh || (s.ram ?? 0) >= RAM_HIGH)) return { mood: 'hot', reason: 'pc-hot' };
+  if (opts.reactPc && opts.diskHigh > 0 && (s.disk ?? 0) >= opts.diskHigh) return { mood: 'hot', reason: 'pc-full' };
   // headphones on while this screen plays the computer's sound (the Listen widget), with the sound reactions on
   if (opts.reactMusic && s.listening) return { mood: 'headphones', reason: 'listening' };
   // a test result or a failed tool for a few seconds, then what the AI is doing

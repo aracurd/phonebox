@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox не может запуститься: порт {0} зарезервирован Windows. Обычно его освобождает перезагрузка компьютера. Чтобы увидеть зарезервированные порты, выполните: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} подключён по USB и ждёт, пока вы ему доверитесь. Нажмите, чтобы открыть настройки.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox не удалось открыть панель на телефоне. Проверьте, что телефон всё ещё подключён, и попробуйте снова.</value>
+    </data>
 </root>

@@ -1,0 +1,28 @@
+// Settings switch for the New Year fireworks (fireworks.js): a one-minute show over the pages at midnight on 1 January.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.display.newYearShow": "Fireworks for one minute at midnight on 1 January" } },
+  "tr": { "strings": { "s.display.newYearShow": "1 Ocak gece yarısı bir dakikalık havai fişek" } },
+  "de": { "strings": { "s.display.newYearShow": "Eine Minute Feuerwerk um Mitternacht am 1. Januar" } },
+  "fr": { "strings": { "s.display.newYearShow": "Feu d'artifice d'une minute à minuit le 1er janvier" } },
+  "es": { "strings": { "s.display.newYearShow": "Fuegos artificiales durante un minuto a medianoche del 1 de enero" } },
+  "it": { "strings": { "s.display.newYearShow": "Fuochi d'artificio per un minuto a mezzanotte del 1° gennaio" } },
+  "pt": { "strings": { "s.display.newYearShow": "Fogo de artifício durante um minuto à meia-noite de 1 de janeiro" } },
+  "pt-BR": { "strings": { "s.display.newYearShow": "Fogos de artifício por um minuto à meia-noite de 1º de janeiro" } },
+  "ro": { "strings": { "s.display.newYearShow": "Artificii timp de un minut la miezul nopții de 1 ianuarie" } },
+  "nl": { "strings": { "s.display.newYearShow": "Een minuut vuurwerk om middernacht op 1 januari" } },
+  "pl": { "strings": { "s.display.newYearShow": "Minuta fajerwerków o północy 1 stycznia" } },
+  "ru": { "strings": { "s.display.newYearShow": "Фейерверк на одну минуту в полночь 1 января" } },
+  "el": { "strings": { "s.display.newYearShow": "Πυροτεχνήματα για ένα λεπτό τα μεσάνυχτα της 1ης Ιανουαρίου" } },
+  "vi": { "strings": { "s.display.newYearShow": "Pháo hoa trong một phút vào nửa đêm ngày 1 tháng 1" } },
+  "zh": { "strings": { "s.display.newYearShow": "1月1日零点放一分钟烟花" } },
+  "ja": { "strings": { "s.display.newYearShow": "1月1日の午前0時に1分間の花火" } },
+  "ko": { "strings": { "s.display.newYearShow": "1월 1일 자정에 1분간 불꽃놀이" } },
+  "id": { "strings": { "s.display.newYearShow": "Kembang api selama satu menit pada tengah malam 1 Januari" } },
+  "th": { "strings": { "s.display.newYearShow": "ดอกไม้ไฟหนึ่งนาทีตอนเที่ยงคืนวันที่ 1 มกราคม" } },
+  "uk": { "strings": { "s.display.newYearShow": "Феєрверк на одну хвилину опівночі 1 січня" } },
+  "hi": { "strings": { "s.display.newYearShow": "1 जनवरी की आधी रात को एक मिनट की आतिशबाज़ी" } },
+  "cs": { "strings": { "s.display.newYearShow": "Minutový ohňostroj o půlnoci 1. ledna" } },
+  "ar": { "strings": { "s.display.newYearShow": "ألعاب نارية لمدة دقيقة عند منتصف ليل 1 يناير" } },
+  "zh-Hant": { "strings": { "s.display.newYearShow": "1月1日午夜放一分鐘煙火" } },
+  "fa": { "strings": { "s.display.newYearShow": "آتش‌بازی یک‌دقیقه‌ای در نیمه‌شب ۱ ژانویه" } }
+}));

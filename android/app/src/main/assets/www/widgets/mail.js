@@ -1,11 +1,12 @@
-import { LOCALE, api, fmtHM, h, t } from '../main.js';
+import { LOCALE, ago, api, fmtHM, h, t, tp, wallTime, wallShift } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
 // ---------------------------------------------------------------- Mail: unread counts of IMAP accounts
 // The agent counts the unread messages of each account set in Settings › General › Mail with IMAP STATUS (every two
 // minutes by default, only while a widget or a rule uses the account), so the widget reads /api/mail: each account's
-// name, state, total and per-folder counts. Never the server, the user name, the password, a sender or a subject.
+// name, state, total and per-folder counts. Never the server, the user name or the password; the latest unread senders
+// and subjects only with the widget's option on (#981), which the agent checks against this widget's own settings.
 
 const ERRORS = { auth: 'w.mail.err.auth', tls: 'w.mail.err.tls', dns: 'w.mail.err.network', refused: 'w.mail.err.network',
   timeout: 'w.mail.err.network', folder: 'w.mail.err.folder' };
@@ -23,6 +24,13 @@ export function shownAccounts(accounts, listed) {
 
 const num = (n) => Number(n || 0).toLocaleString(LOCALE);
 
+/** One of the latest unread messages: who sent it, its subject and how long ago. Each part keeps its own direction. */
+function message(m) {
+  const part = (cls, text) => { const el = h('span', cls, text); el.dir = 'auto'; return el; };
+  return h('div', 'ml-row ml-msg', part('ml-from', String(m.sender || '')), part('ml-subj', String(m.subject || '') || tp('(no subject)')),
+    h('span', 'ml-when', Number.isFinite(m.date) && m.date > 0 ? ago(m.date) : ''));
+}
+
 function row(a, o) {
   const ok = a.state === 'ok', failed = a.state === 'error';
   // ok with an error kind: some folders were counted and another could not be read; the count is of those read
@@ -34,22 +42,27 @@ function row(a, o) {
   // a folder's own count only with the folders option on, and when there is more than one to tell apart or one of
   // them could not be read
   const folders = Array.isArray(a.folders) ? a.folders : [];
-  if (o.folders === false || !folders.length || (folders.length === 1 && !failed && !partial)) return head;
-  return h('div', 'ml-acct', head, ...folders.map((f) => h('div', 'ml-row ml-folder' + (f.unread > 0 ? ' ml-new' : ''),
-    h('span', 'ml-name', f.name), h('span', 'ml-count', num(f.unread)))));
+  const showFolders = o.folders !== false && folders.length && (folders.length > 1 || failed || partial);
+  const latest = o.latest === true && ok && Array.isArray(a.latest) ? a.latest : [];
+  if (!showFolders && !latest.length) return head;
+  return h('div', 'ml-acct', head, ...(showFolders ? folders.map((f) => h('div', 'ml-row ml-folder' + (f.unread > 0 ? ' ml-new' : ''),
+    h('span', 'ml-name', f.name), h('span', 'ml-count', num(f.unread)))) : []), ...latest.map(message));
 }
 
 W.mail = {
   needs: ['tick'],
-  create(box, { o }) {
+  create(box, { o, w, page }) {
     const listed = listedAccounts(o.accounts);
     let data = null, failed = false, lastKey = '';
     const title = h('div', 'w-title', t('w.mail.title'), h('span', 'w-sub', ''));
     const body = h('div', 'ml-body');
     box.append(title, body);
-    const load = () => api('/mail', 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
+    // the page and the widget, so the agent can tell whether this one shows senders and subjects, and how many
+    const path = `/mail?page=${encodeURIComponent(page?.id || '')}&widget=${encodeURIComponent(w?.id || '')}`;
+    const load = () => api(path, 'GET', 8000).then((r) => { data = r; failed = false; }, () => { failed = true; return false; });
     const render = () => {
-      const key = JSON.stringify([data, failed]);
+      // the minute counts only while messages show how long ago they came
+      const key = JSON.stringify([data, failed, wallShift(), o.latest === true ? Math.floor(Date.now() / 60_000) : 0]);
       if (key === lastKey) return;
       lastKey = key;
       const sub = title.querySelector('.w-sub');
@@ -61,7 +74,7 @@ W.mail = {
       if (!shown.length) { empty(t(data.accounts?.length ? 'w.mail.noMatch' : 'w.mail.none')); return; }
       const total = shown.filter((a) => a.state === 'ok').reduce((n, a) => n + (a.unread || 0), 0);
       const at = Math.max(0, ...shown.map((a) => a.checked || 0));
-      sub.textContent = total ? t('w.mail.unread', { n: num(total) }) : at ? fmtHM(new Date(at)) : '';
+      sub.textContent = total ? t('w.mail.unread', { n: num(total) }) : at ? fmtHM(wallTime(at)) : '';
       box.classList.toggle('ml-has-new', total > 0);
       body.replaceChildren(h('div', 'ml-list', ...shown.map((a) => row(a, o))));
     };

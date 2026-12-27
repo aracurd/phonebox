@@ -1,0 +1,28 @@
+// The overview's version line when the app and the computer's agent are not the same version (#2199): "PhoneBox" itself is not translated.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "panel.appAgentVersion": "App {app} · Agent {agent}" } },
+  "tr": { "strings": { "panel.appAgentVersion": "Uygulama {app} · Ajan {agent}" } },
+  "de": { "strings": { "panel.appAgentVersion": "App {app} · Agent {agent}" } },
+  "fr": { "strings": { "panel.appAgentVersion": "Appli {app} · Agent {agent}" } },
+  "es": { "strings": { "panel.appAgentVersion": "App {app} · Agente {agent}" } },
+  "it": { "strings": { "panel.appAgentVersion": "App {app} · Agente {agent}" } },
+  "pt": { "strings": { "panel.appAgentVersion": "App {app} · Agente {agent}" } },
+  "pt-BR": { "strings": { "panel.appAgentVersion": "App {app} · Agente {agent}" } },
+  "ro": { "strings": { "panel.appAgentVersion": "App {app} · Agent {agent}" } },
+  "nl": { "strings": { "panel.appAgentVersion": "App {app} · Agent {agent}" } },
+  "pl": { "strings": { "panel.appAgentVersion": "Aplikacja {app} · Agent {agent}" } },
+  "ru": { "strings": { "panel.appAgentVersion": "Приложение {app} · Агент {agent}" } },
+  "el": { "strings": { "panel.appAgentVersion": "Εφαρμογή {app} · Πράκτορας {agent}" } },
+  "vi": { "strings": { "panel.appAgentVersion": "Ứng dụng {app} · Agent {agent}" } },
+  "zh": { "strings": { "panel.appAgentVersion": "应用 {app} · 代理 {agent}" } },
+  "ja": { "strings": { "panel.appAgentVersion": "アプリ {app} · エージェント {agent}" } },
+  "ko": { "strings": { "panel.appAgentVersion": "앱 {app} · 에이전트 {agent}" } },
+  "id": { "strings": { "panel.appAgentVersion": "Aplikasi {app} · Agen {agent}" } },
+  "th": { "strings": { "panel.appAgentVersion": "แอป {app} · เอเจนต์ {agent}" } },
+  "uk": { "strings": { "panel.appAgentVersion": "Застосунок {app} · Агент {agent}" } },
+  "hi": { "strings": { "panel.appAgentVersion": "ऐप {app} · एजेंट {agent}" } },
+  "cs": { "strings": { "panel.appAgentVersion": "Aplikace {app} · Agent {agent}" } },
+  "ar": { "strings": { "panel.appAgentVersion": "التطبيق {app} · الوكيل {agent}" } },
+  "zh-Hant": { "strings": { "panel.appAgentVersion": "應用程式 {app} · 代理 {agent}" } },
+  "fa": { "strings": { "panel.appAgentVersion": "برنامه {app} · عامل {agent}" } }
+}));

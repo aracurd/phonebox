@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
@@ -7,66 +5,22 @@ namespace PhoneBox.Agent;
 /// <summary>Reads the currently selected macOS output. DDC is only used when that output is a matching display.</summary>
 internal static class MacAudioProbe
 {
-    private const string CoreAudio = "/System/Library/Frameworks/CoreAudio.framework/CoreAudio";
-    private const string CoreFoundation = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation";
-    private const uint Global = 0x676c6f62; // 'glob'
-    private const uint Output = 0x6f757470; // 'outp'
-    private const uint DefaultOutput = 0x644f7574; // 'dOut'
-    private const uint Name = 0x6c6e616d; // 'lnam'
-    private const uint Volume = 0x766f6c6d; // 'volm'
-    private const uint Mute = 0x6d757465; // 'mute'
-    private const uint VirtualMain = 0x766d7663; // 'vmvc': the volume System Settings and AppleScript's "output volume" show
+    private const uint Global = MacCoreAudio.Global;
+    private const uint Output = MacCoreAudio.Output;
+    private const uint DefaultOutput = MacCoreAudio.DefaultOutput;
+    private const uint Volume = MacCoreAudio.Volume;
+    private const uint Mute = MacCoreAudio.Mute;
+    private const uint VirtualMain = MacCoreAudio.VirtualMain;
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Address(uint selector, uint scope, uint element)
-    {
-        public uint Selector = selector;
-        public uint Scope = scope;
-        public uint Element = element;
-    }
+    private static uint? UInt(uint id, uint selector, uint scope, uint element) => MacCoreAudio.ReadUInt(id, selector, scope, element);
 
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectGetPropertyData")]
-    private static extern int GetUInt(uint id, ref Address address, uint qualifierSize, nint qualifier, ref uint size, out uint value);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectGetPropertyData")]
-    private static extern int GetFloat(uint id, ref Address address, uint qualifierSize, nint qualifier, ref uint size, out float value);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectGetPropertyData")]
-    private static extern int GetPointer(uint id, ref Address address, uint qualifierSize, nint qualifier, ref uint size, out nint value);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectSetPropertyData")]
-    private static extern int SetFloat(uint id, ref Address address, uint qualifierSize, nint qualifier, uint size, ref float value);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectSetPropertyData")]
-    private static extern int SetUInt(uint id, ref Address address, uint qualifierSize, nint qualifier, uint size, ref uint value);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectIsPropertySettable")]
-    private static extern int IsSettable(uint id, ref Address address, out byte settable);
-    [DllImport(CoreAudio, EntryPoint = "AudioObjectHasProperty")]
-    private static extern byte HasProperty(uint id, ref Address address);
-    [DllImport(CoreFoundation)] [return: MarshalAs(UnmanagedType.I1)] private static extern bool CFStringGetCString(nint value, byte[] buffer, nint bufferSize, uint encoding);
-    [DllImport(CoreFoundation)] private static extern void CFRelease(nint value);
+    private static float? Float(uint id, uint selector, uint scope, uint element) => MacCoreAudio.ReadFloat(id, selector, scope, element);
 
-    private static uint? UInt(uint id, uint selector, uint scope, uint element)
-    {
-        var address = new Address(selector, scope, element);
-        uint size = sizeof(uint);
-        return GetUInt(id, ref address, 0, 0, ref size, out var value) == 0 ? value : null;
-    }
+    private static bool WriteFloat(uint device, uint selector, uint element, float value) =>
+        MacCoreAudio.WriteFloat(device, selector, Output, element, value);
 
-    private static float? Float(uint id, uint selector, uint scope, uint element)
-    {
-        var address = new Address(selector, scope, element);
-        uint size = sizeof(float);
-        return GetFloat(id, ref address, 0, 0, ref size, out var value) == 0 && float.IsFinite(value) ? value : null;
-    }
-
-    private static bool WriteFloat(uint device, uint selector, uint element, float value)
-    {
-        var address = new Address(selector, Output, element);
-        return SetFloat(device, ref address, 0, 0, sizeof(float), ref value) == 0;
-    }
-
-    private static bool WriteUInt(uint device, uint selector, uint element, uint value)
-    {
-        var address = new Address(selector, Output, element);
-        return SetUInt(device, ref address, 0, 0, sizeof(uint), ref value) == 0;
-    }
+    private static bool WriteUInt(uint device, uint selector, uint element, uint value) =>
+        MacCoreAudio.WriteUInt(device, selector, Output, element, value);
 
     /// <summary>
     /// Sets the selected output's volume (0-100) and unmutes it, in-process. The same as AppleScript's
@@ -138,11 +92,7 @@ internal static class MacAudioProbe
     internal static int EffectiveLevel(float[] written) => written.Length == 0 ? 0 : (int)Math.Round(Math.Clamp(written.Average(), 0f, 1f) * 100);
 
     /// <summary>Whether the output has the property at all (it can exist and still be read-only or unreadable).</summary>
-    private static bool Exists(uint device, uint selector, uint element)
-    {
-        var address = new Address(selector, Output, element);
-        return HasProperty(device, ref address) != 0;
-    }
+    private static bool Exists(uint device, uint selector, uint element) => MacCoreAudio.Exists(device, selector, Output, element);
 
     /// <summary>Channel writes, in order: null for a channel that does not exist. Done when at least one exists and all written.</summary>
     internal static bool AllWritten(IEnumerable<bool?> results)
@@ -166,28 +116,11 @@ internal static class MacAudioProbe
 
     public static bool CanControl(uint device)
     {
-        bool Writable(uint selector, uint element)
-        {
-            var address = new Address(selector, Output, element);
-            return IsSettable(device, ref address, out var writable) == 0 && writable != 0;
-        }
+        bool Writable(uint selector, uint element) => MacCoreAudio.Settable(device, selector, Output, element);
         return (Writable(Volume, 0) || Writable(Volume, 1) || Writable(Volume, 2)) && Writable(Mute, 0);
     }
 
-    private static string? DeviceName(uint device)
-    {
-        var address = new Address(Name, Global, 0);
-        uint size = (uint)IntPtr.Size;
-        if (GetPointer(device, ref address, 0, 0, ref size, out var cfString) != 0 || cfString == 0) return null;
-        try
-        {
-            var buffer = new byte[512];
-            if (!CFStringGetCString(cfString, buffer, buffer.Length, 0x08000100)) return null;
-            var length = Array.IndexOf(buffer, (byte)0);
-            return length >= 0 ? Encoding.UTF8.GetString(buffer, 0, length) : null;
-        }
-        finally { CFRelease(cfString); }
-    }
+    private static string? DeviceName(uint device) => MacCoreAudio.ReadString(device, MacCoreAudio.Name);
 
     /// <summary>The selected output's device id alone (one property read): enough to notice that another output was
     /// chosen, which <see cref="AudioControl.Snapshot"/> checks on every call, without its name, volume and mute.</summary>

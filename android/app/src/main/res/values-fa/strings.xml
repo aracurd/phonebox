@@ -11,6 +11,9 @@
     <string name="pair_failed_code">⁨%1$s⁩ کد را نپذیرفت: کد یک بار و به مدت ۵ دقیقه معتبر است. جفت‌سازی را دوباره روی رایانه آغاز کنید.</string>
     <string name="pair_failed_answer">⁨%1$s⁩ پاسخ ⁨%2$d⁩ را برگرداند.</string>
     <string name="pair_failed_certificate">گواهی رایانه با گواهی موجود در کد QR متفاوت است. جفت‌سازی را از نو آغاز کنید.</string>
+    <string name="pair_paste">چسباندن پیوند جفت‌سازی</string>
+    <string name="pair_paste_empty">هیچ پیوند جفت‌سازی‌ای در کلیپ‌بورد نیست. در رایانه «کپی پیوند جفت‌سازی» را انتخاب کنید، پیوند را به این تلفن بفرستید، اینجا کپی کنید و دوباره تلاش کنید.</string>
+    <string name="pair_paste_invalid">کلیپ‌بورد یک پیوند جفت‌سازی کامل PhoneBox ندارد. کل پیوند را دوباره کپی کنید و دوباره تلاش کنید.</string>
     <string name="ok">تأیید</string>
     <string name="webview_failed">پنل روی این گوشی اجرا نمی‌شود: اندروید نتوانست WebView خود را راه‌اندازی کند. برخی گوشی‌های Android 5 نمی‌توانند نسخه‌های WebView مورد نیاز PhoneBox را اجرا کنند.</string>
     <string name="bridge_title">پل گوشی</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">تماس‌ها، پیام‌ها و اعلان‌های برنامه‌ها با متنشان روی Mac ظاهر می‌شوند. برنامه‌ها را تک‌تک انتخاب کنید یا «همه برنامه‌ها» را روشن کنید. اعلان‌های گوشی را در تنظیمات پل گوشی روی Mac نیز روشن کنید.</string>
     <string name="bridge_media_switch">نمایش موسیقی گوشی در «در حال پخش»</string>
     <string name="bridge_media_help">آهنگی که روی این گوشی پخش می‌شود، وقتی رایانه چیزی پخش نمی‌کند در ویجت «در حال پخش» نمایش داده می‌شود و دکمه‌های ویجت آن را کنترل می‌کنند. هرگز از گوشی خارج نمی‌شود. نیازمند دسترسی به اعلان‌هاست.</string>
+    <string name="bridge_badges_switch">نمایش نشان‌های اعلان در ابزارک برنامه‌ها</string>
+    <string name="bridge_badges_help">هر برنامه در ابزارک برنامه‌ها اعلان‌های در انتظار خود را با نقطه یا عدد نشان می‌دهد و با خواندن یا پاک کردن آن‌ها ناپدید می‌شود. اعلان‌ها فقط شمرده می‌شوند: متن آن‌ها ذخیره نمی‌شود و عددها هرگز از تلفن خارج نمی‌شوند. به دسترسی اعلان‌ها نیاز دارد. سپس در گزینه نشان‌های اعلان ابزارک، نقطه یا تعداد را انتخاب کنید.</string>
     <string name="bridge_access_missing">دسترسی به اعلان‌ها هنوز داده نشده است. PhoneBox برای دیدن اعلان‌هایتان به آن نیاز دارد.</string>
     <string name="bridge_access_granted">دسترسی به اعلان‌ها مجاز است.</string>
     <string name="bridge_access_button">اجازه دسترسی به اعلان‌ها</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">آخرین اعلان به Mac نرسید؛ به مدت دو دقیقه نگه داشته می‌شود</string>
     <string name="bridge_access_idle">دسترسی به اعلان‌ها مجاز است، اما اندروید هنوز شنونده را شروع نکرده است. این صفحه را دوباره باز یا تنظیم باتری PhoneBox را بررسی کنید.</string>
     <string name="no_clock_app">برنامه ساعتی یافت نشد</string>
+    <string name="safe_graphics_on">PhoneBox در ۱۵ دقیقه دو بار از کار افتاد، احتمالاً به‌دلیل درایور گرافیک این گوشی. اکنون از گرافیک ایمن استفاده می‌کند (بدون محو و جلوه شیشه‌ای). می‌توانید آن را در «گرافیک» در نمای کلی صفحه‌ها تغییر دهید.</string>
+    <string name="safe_graphics_software">PhoneBox اکنون پنل را به‌صورت نرم‌افزاری ترسیم می‌کند که ممکن است کندتر باشد: با خاموش بودن جلوه‌ها دوباره از کار افتاد، احتمالاً به‌دلیل درایور گرافیک این گوشی. می‌توانید آن را در «گرافیک» در نمای کلی صفحه‌ها تغییر دهید.</string>
+    <string name="conn_direct_wifi_standby">اجازه به خاموش شدن صفحه وقتی عامل از طریق Wi-Fi پاسخ نمی‌دهد</string>
+    <string name="bridge_players_title">ترتیب پخش‌کننده‌ها</string>
+    <string name="bridge_players_help">ترتیب آیکون پخش‌کننده‌ها در «در حال پخش» را انتخاب کنید. همچنین می‌توانید آیکون را مستقیماً روی پنل نگه دارید و بکشید.</string>
+    <string name="bridge_players_empty">هیچ پخش‌کننده رسانه‌ای روی این گوشی پیدا نشد.</string>
+    <string name="bridge_players_reset">بازنشانی ترتیب</string>
+    <string name="bridge_players_up">انتقال %1$s به بالا</string>
+    <string name="bridge_players_down">انتقال %1$s به پایین</string>
+    <string name="conn_local_weather">آب‌وهوا بر اساس مکان گوشی</string>
+    <string name="conn_local_weather_hint">وقتی پنل باز است مکان تقریبی به Open-Meteo فرستاده می‌شود. اگر مکان در دسترس نباشد از شهر ذخیره‌شده استفاده می‌شود.</string>
+    <string name="weather_here">مکان فعلی</string>
 </resources>

@@ -91,6 +91,8 @@ test('a wallpaper that could not be loaded at first is loaded again later', asyn
 });
 
 test('going back to the picture on screen drops a load still on its way', async ({ page }) => {
+  // the browser keeps 250 entries unless told otherwise, and the panel's scripts alone come close to that
+  await page.addInitScript(() => performance.setResourceTimingBufferSize(2000));
   let hold = null;
   await page.route('**/agent/api/wallpaper*', (route) => {
     if (route.request().url().includes('v=2')) { hold = route; return; } // Y never answers until released

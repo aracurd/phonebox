@@ -1,4 +1,5 @@
 import { API, PANEL_HEADERS, bridge, curPage, h, haptic, icon, pages, t, toast } from '../main.js';
+import { stopNotifyVoice } from '../notify-voice.js';
 import { W } from '../registry.js';
 import { dictationErrors, dictationSessions } from './dictation-session.js';
 
@@ -167,6 +168,7 @@ W.dictate = {
       if (session) { bridge.stopListening(session); return; }
       if (!bridge.canListen()) { say('w.dictate.unavailable'); return; }
       // a session another widget runs is cancelled by the bridge, and that widget hears so through its own id
+      stopNotifyVoice(); // the microphone would hear it and type it on the computer
       session = bridge.listen(String(o.language || '').trim(), o.offline === true) || 0;
       if (!session) return;
       dictationSessions.set(session, onSpeech);

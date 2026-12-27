@@ -231,7 +231,9 @@ public sealed class MqttSubscriptionTests : IDisposable
         var changes = 0;
         push.Emitted += () => Interlocked.Increment(ref changes);
         for (var i = 1; i <= 50; i++) await broker.Publish("chatty", i.ToString());
-        await Until(() => push.Get("chatty")?.Data.GetDouble() == 50, "the last value");
+        // the value is stored before Emitted is raised for it: wait for both, or the count can be read one short (it came
+        // out 1 once on osx-arm64)
+        await Until(() => push.Get("chatty")?.Data.GetDouble() == 50 && Volatile.Read(ref changes) >= 2, "the last value");
         // the first message at once, then about one write a second (a slow runner may spread the burst over a few seconds);
         // without the throttle this is 50
         Assert.InRange(Volatile.Read(ref changes), 2, 10);

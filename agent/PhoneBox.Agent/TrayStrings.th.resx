@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox เริ่มทำงานไม่ได้: พอร์ต {0} ถูก Windows จองไว้ โดยปกติการรีสตาร์ทคอมพิวเตอร์จะทำให้พอร์ตว่าง หากต้องการดูพอร์ตที่ถูกจองไว้ ให้เรียกใช้: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} เสียบผ่าน USB และกำลังรอให้คุณเชื่อถือ คลิกเพื่อเปิดการตั้งค่า</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox เปิดแผงบนโทรศัพท์ไม่ได้ ตรวจสอบว่าโทรศัพท์ยังเชื่อมต่ออยู่ แล้วลองอีกครั้ง</value>
+    </data>
 </root>

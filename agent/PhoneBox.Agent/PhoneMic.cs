@@ -58,6 +58,8 @@ public sealed class PhoneMic : BackgroundService
     private volatile string? _problem;
     private volatile string? _outputDevice;
     private volatile string? _outputProblem;
+    /// <summary>The adb serial of the phone being recorded (or reconnected to); null while no phone is.</summary>
+    private volatile string? _captured;
     private long _liveSince, _lostAt;
     public int Reconnects { get; private set; }
     /// <summary>How long the last reconnect took, from losing the stream to audio again (ms), or -1.</summary>
@@ -89,15 +91,40 @@ public sealed class PhoneMic : BackgroundService
 
     public bool Enabled => _cfg.Get().PhoneMic.Enabled && _outputFactory is not null;
 
+    /// <summary>What a key says when the mic can't be switched on yet; the phone shows it as it is.</summary>
+    internal const string SetupHint = "Set up the phone mic in Settings first";
+
+    /// <summary>
+    /// Switches the setting on or off (null: the other one) and saves it; the capture loop follows within a second.
+    /// Returns an error message or null. It is not switched on before Set up in Settings has fetched what it needs.
+    /// </summary>
+    public string? SetEnabled(bool? on)
+    {
+        var c = _cfg.Get().PhoneMic;
+        var next = on ?? !c.Enabled; // decided once: what is checked here is what is saved
+        if (next)
+        {
+            if (_outputFactory is null) return "The phone mic works on Windows only";
+            if (ServerFile(c) is not { } file || !File.Exists(file)) return SetupHint;
+        }
+        return _cfg.SetPhoneMic(next);
+    }
+
     /// <summary>Loudest recent level in dBFS (-90 for silence), from what was played in the last second or two.</summary>
     public int LevelDb => Buffer.HeldPeak is var p and > 0 ? (int)Math.Round(Math.Max(-90, 20 * Math.Log10(p))) : -90;
 
-    /// <summary>What the phone's /api/state carries (null while the mic is off): enough for a Custom HTML widget.</summary>
-    public object? PhoneState() => !Enabled ? null : new
+    /// <summary>
+    /// What the phone's /api/state carries (null while the mic is off): enough for a Custom HTML widget.
+    /// <paramref name="captured"/>: the asking phone is the one whose mic is recorded (see <see cref="IsCaptured"/>).
+    /// Only that phone is told to hold its Bluetooth headset's call link; another phone on the agent keeps its music.
+    /// </summary>
+    public object? PhoneState(bool captured = false) => !Enabled ? null : new
     {
         state = _state,
         text = StateText,
         muted = Buffer.Muted,
+        // the PhoneBox app holds the Bluetooth headset's call link while this is on and the mic is not muted
+        bluetooth = _cfg.Get().PhoneMic.Bluetooth && captured,
         live = _state == "live" && _outputDevice is not null,
         level = LevelDb,
         output = _outputDevice,
@@ -124,8 +151,17 @@ public sealed class PhoneMic : BackgroundService
         liveForS = _state == "live" ? (Environment.TickCount64 - Interlocked.Read(ref _liveSince)) / 1000 : 0,
     };
 
+    /// <summary>Whether one of <paramref name="serials"/> is the phone being recorded. Unknown (no serials) is no.</summary>
+    public bool IsCaptured(IReadOnlyCollection<string>? serials) =>
+        _captured is { } serial && serials is not null && serials.Contains(serial, StringComparer.Ordinal);
+
+    /// <summary>Tests: the phone the capture loop picked, without running a session.</summary>
+    internal void CaptureForTest(string? serial) => _captured = serial;
+
     private void SetState(string state, string? problem = null)
     {
+        // no phone is recorded any more: none should keep its headset's call link
+        if (state is "off" or "waiting") _captured = null;
         if (state == _state && problem == _problem) return;
         _state = state; _problem = problem;
         if (problem is not null) _log.LogWarning("phone mic: {State}: {Problem}", state, problem);
@@ -168,6 +204,7 @@ public sealed class PhoneMic : BackgroundService
                 continue;
             }
             var liveMs = -1L;
+            _captured = serial;
             try { liveMs = await RunSession(adb, serial, c, ct); }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { break; }
             catch (PhoneMicUnsupportedException ex)
@@ -226,7 +263,7 @@ public sealed class PhoneMic : BackgroundService
         {
             await Delay(1000, ct);
             var now = _cfg.Get().PhoneMic;
-            if (!now.Enabled || now.Source != c.Source || _adb?.DeviceList.FirstOrDefault() != serial) return;
+            if (!now.Enabled || ScrcpyAudio.EffectiveSource(now) != ScrcpyAudio.EffectiveSource(c) || _adb?.DeviceList.FirstOrDefault() != serial) return;
         }
     }
 
@@ -286,7 +323,7 @@ public sealed class PhoneMic : BackgroundService
     /// <summary>One server run: push if needed, start, connect, stream until it ends. How long audio flowed (ms), or -1.</summary>
     private async Task<long> RunSession(string adb, string serial, PhoneMicConfig c, CancellationToken ct)
     {
-        var source = ScrcpyAudio.MicSources.Contains(c.Source) ? c.Source : "mic-camcorder";
+        var source = ScrcpyAudio.EffectiveSource(c);
         SetState("connecting", _problem);
         await EnsureServer(adb, serial, c, ct);
 
@@ -324,7 +361,7 @@ public sealed class PhoneMic : BackgroundService
                     checkedAt = Environment.TickCount64;
                     var now = _cfg.Get().PhoneMic;
                     // and another phone chosen in Settings › Phone connection: this one's stream ends, the loop starts that one
-                    if (!now.Enabled || now.Source != c.Source || _adb?.DeviceList.FirstOrDefault() != serial) break;
+                    if (!now.Enabled || ScrcpyAudio.EffectiveSource(now) != ScrcpyAudio.EffectiveSource(c) || _adb?.DeviceList.FirstOrDefault() != serial) break;
                 }
                 if (!await ReadExactly(stream, header, ct, eofOk: true)) { _log.LogInformation("phone mic: the stream ended"); break; }
                 var h = ScrcpyAudio.ParseHeader(header);
@@ -375,6 +412,7 @@ public sealed class PhoneMic : BackgroundService
 
     private Process StartServer(string adb, string serial, int scid, string source)
     {
+        ToolProcess.RefuseAdbWhileSessionEnds(adb); // started here without ToolProcess, which would have checked
         var psi = new ProcessStartInfo(adb)
         {
             UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,

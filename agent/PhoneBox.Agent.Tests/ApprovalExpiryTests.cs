@@ -16,13 +16,14 @@ public sealed class ApprovalExpiryTests : IDisposable
     private readonly Clock _clock = new();
     private readonly long _phone = Interlocked.Read(ref ApprovalStore.PhoneLastSeen);
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "pb-approval-expiry-" + Guid.NewGuid().ToString("N"));
+    private readonly PushStore _events;
     private readonly ApprovalStore _store;
 
     public ApprovalExpiryTests()
     {
         Directory.CreateDirectory(_dir);
-        _store = new ApprovalStore(new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "events.json")),
-            NullLogger<ApprovalStore>.Instance, _clock);
+        _events = new PushStore(NullLogger<PushStore>.Instance, Path.Combine(_dir, "events.json"));
+        _store = new ApprovalStore(_events, NullLogger<ApprovalStore>.Instance, _clock);
         Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, long.MaxValue);
     }
     private Approval Request(long expires) => new("test", "test", "s", "p", "/work/p", "tool", "detail", null, _clock.Now, expires);
@@ -55,9 +56,28 @@ public sealed class ApprovalExpiryTests : IDisposable
         Assert.Empty(_store.Snapshot());
     }
 
+    [Fact]
+    public async Task ASupersededOfferDoesNotEmitApprovalDoneForItsReplacement()
+    {
+        using var first = new CancellationTokenSource();
+        using var second = new CancellationTokenSource();
+        var ask1 = _store.AskAsync(Request(160_000), first.Token);
+        var ask2 = _store.AskAsync(Request(170_000), second.Token);
+        var seqAfterReoffer = _events.Seq;
+
+        first.Cancel();
+        Assert.Null(await ask1);
+        Assert.DoesNotContain(_events.Since(seqAfterReoffer), e => e.Kind == "approval-done");
+
+        Assert.True(_store.Decide("test", "allow"));
+        Assert.Equal("allow", await ask2);
+        Assert.Single(_events.Since(seqAfterReoffer), e => e.Kind == "approval-done");
+    }
+
     public void Dispose()
     {
         Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, _phone);
+        _events.Dispose();
         Directory.Delete(_dir, recursive: true);
     }
 }

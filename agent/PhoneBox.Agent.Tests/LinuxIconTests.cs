@@ -151,5 +151,27 @@ public sealed class LinuxIconTests : IDisposable
         Assert.Contains("breeze", themes);
     }
 
+    [Fact]
+    public void ARequestedNameIsNeverTakenAsAPath()
+    {
+        // /api/procs/icon?name= reaches the icon lookup: only a desktop entry's Icon= may be a file, the name never is
+        Assert.Null(UnixProc.IconLookup("/etc/secret.png", null));
+        Assert.Null(UnixProc.IconLookup("../../etc/secret.png", null));
+        Assert.Null(UnixProc.IconLookup("share/secret", null));
+        Assert.Null(UnixProc.IconLookup(@"C:\secret.png", null));
+        Assert.Null(UnixProc.IconLookup(" ", null));
+        Assert.Equal("firefox", UnixProc.IconLookup("firefox", null));
+        Assert.Equal("/opt/app/icon.png", UnixProc.IconLookup("app", "/opt/app/icon.png"));
+        Assert.Equal("org.kde.dolphin", UnixProc.IconLookup("dolphin", "org.kde.dolphin"));
+    }
+
+    [Fact]
+    public void AnAbsoluteNameReadsNoFile()
+    {
+        if (!OperatingSystem.IsLinux()) return; // the Linux icon lookup
+        var file = Put("secret.png", "not an icon but readable");
+        Assert.Null(UnixProc.Icon(file, null));
+    }
+
     private const string Svg = """<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="#3daee9"/></svg>""";
 }

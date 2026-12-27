@@ -26,11 +26,11 @@ const DEMO_NAMES = [
   '0.9.16 (up to date)',
   // deck controls, radio slots and shortcut sample data the demo config carries
   'AI quotas', 'Deep work', 'Audio deck', 'Streaming deck', 'Meeting deck', 'Development deck',
-  'Music deck', 'Music visualizer', 'Computer controls', 'Hacker News', 'Smart Stack', 'Workflow GitHub',
+  'Music deck', 'Music visualizer', 'Computer controls', 'Hacker News', 'Smart Stack', 'Workflow GitHub', '🧠 Second brain', 'Second brain',
   'Radio internet', 'Mixer OBS', 'Screen Off', 'Run tests', 'Web dev server', 'API dev server',
   'Mute in meeting', 'Raise hand',
   // placeholder paths shown as example values inside inputs
-  'C:\\Users\\you\\Pictures\\Frame', 'C:\\ffmpeg\\bin\\ffmpeg.exe',
+  'C:\\Users\\you\\Pictures\\Frame', 'C:\\ffmpeg\\bin\\ffmpeg.exe', 'C:\\Users\\you\\.dsh',
 ];
 
 // Any run of two English words with no Vietnamese diacritics. Ids, codes, units, urls and single words (product names
@@ -104,8 +104,9 @@ test('the settings page shows no English left in Vietnamese, with every section 
 
   // Product names and platform names that are not translated on purpose, and demo/sample data the config carries.
   const leftoversKept = englishLeftovers(texts, [
+    'Microsoft To Do', 'Microsoft Graph',
     'Control Deck', 'PhoneBox', 'Spotify', 'Claude', 'Claude Code', 'Codex', 'GitHub', 'OBS Studio', 'Home Assistant',
-    'Discord', 'Antigravity', 'Mistral Vibe', 'Command Code', 'Tailscale', 'Windows', 'macOS', 'Linux', 'Android', 'WebView',
+    'Discord', 'Antigravity', 'Mistral Vibe', 'Command Code', 'OpenCode Go', 'Kimi for Coding', 'StepFun', 'DeepSeek Harness', 'NaN Builders', 'Tailscale', 'Windows', 'macOS', 'Linux', 'Android', 'WebView',
     'Windows Terminal', 'File Explorer (args: folder)', 'Task Manager', 'AppID', 'PowerShell',
     'JSON', 'HTTPS', 'USB', 'Wi-Fi', 'MIDI', 'OSC', 'SPA', 'CodexBar', 'radio-browser.info',
     'SoundVolumeView', 'xdotool', 'wtype', 'soffice', 'POWERPNT', 'VS Code', 'Strip[0].Gain',
@@ -118,6 +119,10 @@ test('the settings page shows no English left in Vietnamese, with every section 
     'Enable WebSocket server', 'Show Connect Info', 'Secret address in iCal format',
     // names the machine reports, so they are data and not interface text
     'UMIDIGI BISON', 'samsung SM-X200',
+    // an example path in an empty field
+    'C:\\Users\\you\\Music',
+    // a media app the computer reports, offered in Settings › Now playing (the demo's)
+    'Spotify (Spotify.exe)',
     // literal values the API accepts, shown inside <code>: translating them would break the examples
     '(ok / warn / error)', '(ok / warn / error),',
   ].concat(
@@ -202,8 +207,8 @@ test('settings.html keeps no English literal in a position that reaches the scre
     'an AI session needs me', 'an AI session is working', 'music or video plays', 'an app is running',
     'an app is in front', 'the microphone is in use', 'the camera is in use', 'a calendar event is on', 'a calendar event starts in',
     'OBS is recording or streaming', 'the CPU is busy', 'the CPU temperature is above',
-    'the phone battery temperature is above', 'I am away from the PC', 'it is between',
-    'a pushed value', 'an AI quota is above', 'a GitHub review is requested', 'CI fails on my pull request',
+    'the phone battery temperature is above', 'the phone battery is at or below', 'the phone battery is at or above', 'I am away from the PC', 'it is between',
+    'a pushed value', 'an AI quota is above', 'an AI quota is left at or below', 'an AI quota has an error', 'an AI quota has not been updated for', 'a GitHub review is requested', 'CI fails on my pull request',
     'a device battery is below', 'the network is slow', 'a website is down', 'a Trello card is due (today or overdue)', 'there is unread mail', 'always (use the days and hours below)',
     'show the page', 'show a notification', 'push a value', 'run a shortcut',
     'Control Deck',

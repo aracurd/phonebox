@@ -1,20 +1,7 @@
 // PhoneBox interface translations for the Clipboard history widget. See docs/DEVELOPMENT.md for the locale checks.
 // Merged deeply into the other packs: a plain top-level assign would replace whole language entries, and this file
 // loads last among the locale-*.js files.
-function pbClipboardMerge(prev, extra) {
-  const next = { ...prev };
-  for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-      ...(pack.panel && { panel: { ...old.panel, ...pack.panel } }),
-    };
-  }
-  return next;
-}
-window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocaleData || {}, {
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "tr": {
     "catalog": {
       "Clipboard history": "Pano geçmişi",
@@ -57,7 +44,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
     "catalog": {
       "Clipboard history": "Historique du presse-papiers",
       "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "Les 10 derniers textes copiés sur l’ordinateur (Windows), gardés en mémoire uniquement ; les copies que Windows marque comme privées sont ignorées. Touchez-en un pour le recopier. Rien n’est enregistré tant que vous ne l’activez pas.",
-      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "Mémoriser ce qui est copié sur l’ordinateur et l’afficher sur le téléphone, y compris les mots de passe des applications qui ne les marquent pas comme privés (en mémoire seulement, jusqu’à ce que vous désactiviez)",
+      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "Mémoriser ce qui est copié sur l’ordinateur et l’afficher sur le téléphone, y compris les mots de passe des applications qui ne les marquent pas comme privés (en mémoire seulement, jusqu’à ce que vous désactiviez cette option)",
       "Also paste it into the window in front after a tap": "Le coller aussi dans la fenêtre au premier plan après un appui"
     },
     "panel": {
@@ -304,7 +291,7 @@ window.PhoneBoxLocaleData = Object.assign(pbClipboardMerge(window.PhoneBoxLocale
     "catalog": {
       "Clipboard history": "클립보드 기록",
       "The last 10 texts copied on the computer (Windows), kept in memory only; copies Windows marks as private are skipped. Tap one to copy it again. Nothing is recorded until you switch it on.": "컴퓨터에서 최근 복사한 텍스트 10개(Windows), 메모리에만 보관; Windows가 비공개로 표시한 복사본은 건너뜁니다. 하나를 탭하면 다시 복사합니다. 켜기 전까지는 아무것도 기록하지 않습니다.",
-      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "컴퓨터에서 복사한 내용을 기억해 휴대폰에 표시(비공개로 표시하지 않는 앱의 비밀번호 포함, 메모리에만, 끌 때까지)",
+      "Remember what is copied on the computer and show it on the phone, including passwords from apps that don't mark them private (in memory only, until you turn this off)": "컴퓨터에서 복사한 내용을 기억해 핸드폰에 표시(비공개로 표시하지 않는 앱의 비밀번호 포함, 메모리에만, 끌 때까지)",
       "Also paste it into the window in front after a tap": "탭한 뒤 앞에 있는 창에도 붙여넣기"
     },
     "panel": {

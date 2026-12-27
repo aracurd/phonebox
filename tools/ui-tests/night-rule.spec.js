@@ -7,9 +7,9 @@ test('the night preset only runs while the rule is active', async ({ page }) => 
   const rule = page.locator('#ruleList .rule').last();
   await expect(rule.getByRole('button', { name: 'Test', exact: true })).toHaveCount(0);
   await expect(rule).toContainText('then the night screen turns off');
-  // the switch and the condition's "not" only: no "only while it lasts" box
-  await expect(rule.getByRole('checkbox')).toHaveCount(2);
-  await expect(rule.locator('label.check:not(.rnot)')).toHaveCount(0);
+  // the switch, the condition's "not" and "also turn the screen off": no "only while it lasts" box
+  await expect(rule.getByRole('checkbox')).toHaveCount(3);
+  await expect(rule.locator(':scope > label.check')).toHaveText(/^Also turn the phone's screen off/);
 });
 
 test('an active night rule dims the panel until the rule ends', async ({ page }) => {
@@ -224,4 +224,19 @@ test('a pointerdown with no pointerup stops counting after 2 minutes and clears 
   await page.evaluate(() => window.onAppPause(true));
   await page.clock.runFor(32_000);
   await expect(page.locator('body')).toHaveClass(/(^|\s)night($|\s)/);
+});
+
+test('a night screen turned off in the settings goes as soon as they arrive, not at the next tick', async ({ page }) => {
+  // 03:00 is inside the default night (00:30 to 07:30), which shows before the first config arrives; the clock is held,
+  // so no tick can take the night screen away: only the config can
+  await page.clock.install({ time: new Date('2026-01-01T02:59:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T03:00:00Z'));
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, display: { language: 'en', idleReturnSec: 0 } }));
+  });
+  await page.goto('/panel/');
+  await expect.poll(() => page.evaluate(async () => (await import('/panel/main.js')).cfgVersion)).not.toBeNull();
+  await expect(page.locator('body')).not.toHaveClass(/(^|\s)night(\s|$)/);
 });

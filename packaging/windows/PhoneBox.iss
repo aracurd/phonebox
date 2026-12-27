@@ -125,13 +125,29 @@ begin
   else Result := WizardIsTaskSelected('autostart');
 end;
 
+// Another program (Explorer, a virus scanner) can hold the shortcut for a moment, and DeleteFile then fails: try for two seconds.
+procedure RemoveAutostart;
+var
+  Shortcut: String;
+  Tries: Integer;
+begin
+  Shortcut := ExpandConstant('{userstartup}\PhoneBox.lnk');
+  Tries := 0;
+  while FileExists(Shortcut) and not DeleteFile(Shortcut) and (Tries < 10) do
+  begin
+    Tries := Tries + 1;
+    Sleep(200);
+  end;
+  if FileExists(Shortcut) then Log('autostart: the shortcut could not be removed');
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   // installing with "Start PhoneBox with Windows" unticked leaves no Startup shortcut, so unticking it on an upgrade turns it off
   if CurStep = ssInstall then
   begin
     Log('autostart kept: ' + IntToStr(Ord(KeepAutostart)) + ', task selected: ' + IntToStr(Ord(WizardIsTaskSelected('autostart'))));
-    if not KeepAutostart then DeleteFile(ExpandConstant('{userstartup}\PhoneBox.lnk'));
+    if not KeepAutostart then RemoveAutostart;
   end;
 end;
 

@@ -1,13 +1,32 @@
+/* No :is(), :where() or :not(a, b) here: Chromium before 88 drops every rule that uses them (old-engine-css.spec.js).
+   They are written out as selector lists, and :not(#_), :not(._) and :not(_), which match every element, lift a
+   branch to the specificity the :is() gave it. */
 /* Opt-in overrides only: old layouts retain their exact widget-specific styling. */
 .w.has-widget-radius { border-radius: var(--widget-radius) !important; }
 .w.has-widget-padding { padding: var(--widget-padding) !important; }
 .w.has-widget-font,
-.w.has-widget-font :is(button, input, textarea, select, .cmd-o, .cmd-o.big, .qt-mark),
+.w.has-widget-font button:not(._):not(._),
+.w.has-widget-font input:not(._):not(._),
+.w.has-widget-font textarea:not(._):not(._),
+.w.has-widget-font select:not(._):not(._),
+.w.has-widget-font .cmd-o:not(._),
+.w.has-widget-font .cmd-o.big,
+.w.has-widget-font .qt-mark:not(._),
 /* Custom font: only once main.js has loaded the file (html[data-custom-font]) */
 html[data-custom-font] .w.has-custom-font,
-html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .cmd-o, .cmd-o.big, .qt-mark) {
+html[data-custom-font] .w.has-custom-font button:not(._):not(._),
+html[data-custom-font] .w.has-custom-font input:not(._):not(._),
+html[data-custom-font] .w.has-custom-font textarea:not(._):not(._),
+html[data-custom-font] .w.has-custom-font select:not(._):not(._),
+html[data-custom-font] .w.has-custom-font .cmd-o:not(._),
+html[data-custom-font] .w.has-custom-font .cmd-o.big,
+html[data-custom-font] .w.has-custom-font .qt-mark:not(._) {
   font-family: var(--widget-font) !important;
 }
+/* The widget's font for the rules that set a font on an inner element (a theme's labels and figures): inherited, so
+   the widget's own font wins there too. A custom font counts only once it has loaded, as above. */
+.w.has-widget-font { --w-font: var(--widget-font); }
+html[data-custom-font] .w.has-custom-font { --w-font: var(--widget-font); }
 .w.has-widget-font-scale {
   font-size: calc(1rem * var(--widget-font-scale, 1));
 }
@@ -15,7 +34,8 @@ html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .
 .w[data-widget-border="true"] { border: 1px solid var(--line) !important; }
 .w[data-widget-shadow="false"] { box-shadow: none !important; }
 .w[data-widget-shadow="true"] { box-shadow: 0 5px 16px rgba(0,0,0,.28) !important; }
-.w:is([data-widget-surface="cards"],[data-widget-surface="seamless"]) { background: var(--tile-card); }
+.w[data-widget-surface="cards"],
+.w[data-widget-surface="seamless"] { background: var(--tile-card); }
 .w[data-widget-surface="flat"] {
   background: rgba(21, 25, 31, var(--tile-fill, 1));
   background: color-mix(in srgb, color-mix(in srgb, var(--bg) 94%, var(--text)) calc(100% * var(--tile-fill, 1)), transparent);
@@ -28,15 +48,34 @@ html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .
    page swipe took 93 ms per frame with blur(14px) and 15 ms without it. Widgets keep their own look when it carries
    meaning (Note, Image, the Discord bar) or when they are transparent by design: a transparent Custom HTML, and
    Shortcuts, Processes and AI quotas, whose keys, rows and cards get the glass instead. */
-.w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
-  background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
-  border: 1px solid rgba(255, 255, 255, .26);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
-  isolation: isolate;
+/* An engine that knows :not(a, b) (Chromium 88, with aspect-ratio) reads these at their own specificity, (0,4,0). */
+@supports (aspect-ratio: 1) {
+  .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html) {
+    background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
+    border: 1px solid rgba(255, 255, 255, .26);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
+    isolation: isolate;
+  }
+  .w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
+  }
 }
-.w.card[data-widget-surface="glass"]:not(.w-shortcuts, .w-processes, .w-quotas, .w-note, .w-image, .w-discord-bar, .bare-html)::before {
-  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
-  background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
+/* Chromium before 88 drops a :not() with a list, so it gets the same as a chain of :not(): (0,10,0), which would beat
+   the Terminal theme's card rules (0,5,1 and, on e-ink, 0,6,2), the only ones in between. They keep the card there,
+   and Glass gives it only what they leave alone. */
+@supports not (aspect-ratio: 1) {
+  html:not([data-theme="terminal"]) .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) {
+    background: linear-gradient(145deg, rgba(255, 255, 255, calc(.16 * var(--tile-fill, 1))), rgba(255, 255, 255, calc(.05 * var(--tile-fill, 1))) 45%, rgba(255, 255, 255, calc(.08 * var(--tile-fill, 1))));
+    border: 1px solid rgba(255, 255, 255, .26);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(255, 255, 255, .06);
+    isolation: isolate;
+  }
+  html[data-theme="terminal"] .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html) { isolation: isolate; }
+  .w.card[data-widget-surface="glass"]:not(.w-shortcuts):not(.w-processes):not(.w-quotas):not(.w-note):not(.w-image):not(.w-discord-bar):not(.bare-html)::before {
+    content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+    background: linear-gradient(160deg, rgba(255, 255, 255, calc(.22 * var(--tile-fill, 1))), rgba(255, 255, 255, 0) 38%);
+  }
 }
 .w[data-widget-surface="glass"] .key {
   background: linear-gradient(150deg, color-mix(in srgb, var(--k) 30%, rgba(255, 255, 255, .12)), rgba(255, 255, 255, .04));
@@ -45,19 +84,22 @@ html[data-custom-font] .w.has-custom-font :is(button, input, textarea, select, .
   transition: transform .18s cubic-bezier(.2, .8, .2, 1), opacity .18s cubic-bezier(.2, .8, .2, 1);
 }
 .w[data-widget-surface="glass"] .key:active { transform: scale(.95); filter: none; opacity: .85; }
-.w[data-widget-surface="glass"] :is(.proc, .q-card) {
+.w[data-widget-surface="glass"] .proc,
+.w[data-widget-surface="glass"] .q-card {
   background: linear-gradient(145deg, rgba(255, 255, 255, .13), rgba(255, 255, 255, .04));
   border-color: rgba(255, 255, 255, .2);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .22);
 }
 /* an explicit shadow: false clears all of the glass box-shadow, the inset sheen included, as it does on the widget
    itself (above); the key's status ring is drawn by .key::after and stays */
-.w[data-widget-surface="glass"][data-widget-shadow="false"] :is(.key, .proc, .q-card) { box-shadow: none; }
+.w[data-widget-surface="glass"][data-widget-shadow="false"] .key,
+.w[data-widget-surface="glass"][data-widget-shadow="false"] .proc,
+.w[data-widget-surface="glass"][data-widget-shadow="false"] .q-card { box-shadow: none; }
 /* glass needs colour behind it: a static mesh (a moving one would redraw every card), unless a wallpaper is set. It is
    drawn behind a page with a glass widget only (main.js marks it .has-glass), so the other pages keep their own
    background; a page photo background paints over it. */
 body:not(.has-wallpaper) .page.has-glass::before {
-  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none;
   background:
     radial-gradient(45% 55% at 12% 18%, rgba(56, 189, 248, .55), transparent 70%),
     radial-gradient(40% 50% at 88% 22%, rgba(168, 85, 247, .5), transparent 70%),
@@ -74,10 +116,19 @@ body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
 }
 @media (prefers-reduced-motion: reduce) { .w[data-widget-surface="glass"] .key { transition: none; } }
 /* Keep control surfaces consistent without changing signal meters or round dials. */
-.w.has-widget-radius :is(.deck-channel,.deck-button,.deck-hold,.radio-card,.chip-btn,.sc) {
+.w.has-widget-radius .deck-channel,
+.w.has-widget-radius .deck-button,
+.w.has-widget-radius .deck-hold,
+.w.has-widget-radius .radio-card,
+.w.has-widget-radius .chip-btn,
+.w.has-widget-radius .sc {
   border-radius: min(var(--widget-radius), 12px);
 }
-.w[data-widget-surface="flat"] :is(.deck-channel,.deck-button,.deck-hold,.radio-card,.sc) {
+.w[data-widget-surface="flat"] .deck-channel,
+.w[data-widget-surface="flat"] .deck-button,
+.w[data-widget-surface="flat"] .deck-hold,
+.w[data-widget-surface="flat"] .radio-card,
+.w[data-widget-surface="flat"] .sc {
   background-image: none;
   box-shadow: none;
 }
@@ -94,17 +145,48 @@ body[data-theme="white"]:not(.has-wallpaper) .page.has-glass::before {
 }
 body[data-theme="white"] .w { --widget-control-default-rgb: 0, 0, 0; }
 
-body .w:is(.w-audio-inputs, .w-audio-outputs, .w-app-volume, .w-device-volume, .w-audio-mixer, .w-volume)
-  :is(.deck-button, .deck-hold, .deck-channel, .pomo-btns button),
-body .w[data-widget-controls] :is(button:not(.k-cover), select, .deck-channel) {
+body .w.w-audio-inputs .deck-button:not(_),
+body .w.w-audio-inputs .deck-hold:not(_),
+body .w.w-audio-inputs .deck-channel:not(_),
+body .w.w-audio-inputs .pomo-btns button,
+body .w.w-audio-outputs .deck-button:not(_),
+body .w.w-audio-outputs .deck-hold:not(_),
+body .w.w-audio-outputs .deck-channel:not(_),
+body .w.w-audio-outputs .pomo-btns button,
+body .w.w-app-volume .deck-button:not(_),
+body .w.w-app-volume .deck-hold:not(_),
+body .w.w-app-volume .deck-channel:not(_),
+body .w.w-app-volume .pomo-btns button,
+body .w.w-device-volume .deck-button:not(_),
+body .w.w-device-volume .deck-hold:not(_),
+body .w.w-device-volume .deck-channel:not(_),
+body .w.w-device-volume .pomo-btns button,
+body .w.w-audio-mixer .deck-button:not(_),
+body .w.w-audio-mixer .deck-hold:not(_),
+body .w.w-audio-mixer .deck-channel:not(_),
+body .w.w-audio-mixer .pomo-btns button,
+body .w.w-volume .deck-button:not(_),
+body .w.w-volume .deck-hold:not(_),
+body .w.w-volume .deck-channel:not(_),
+body .w.w-volume .pomo-btns button,
+body .w[data-widget-controls] button:not(.k-cover),
+body .w[data-widget-controls] select:not(._),
+body .w[data-widget-controls] .deck-channel:not(_) {
   background-color: var(--widget-control-bg);
 }
-body .w[data-widget-controls] :is(button:not(.k-cover), select) { background-image: none; }
-body .w:is(.w-audio-inputs, .w-audio-outputs, [data-widget-controls]) :is(.deck-button[aria-pressed="true"], .deck-hold.held) {
+body .w[data-widget-controls] button:not(.k-cover),
+body .w[data-widget-controls] select:not(._) { background-image: none; }
+body .w.w-audio-inputs .deck-button[aria-pressed="true"],
+body .w.w-audio-inputs .deck-hold.held,
+body .w.w-audio-outputs .deck-button[aria-pressed="true"],
+body .w.w-audio-outputs .deck-hold.held,
+body .w[data-widget-controls] .deck-button[aria-pressed="true"],
+body .w[data-widget-controls] .deck-hold.held {
   border-color: var(--widget-element-color, var(--text));
   font-weight: 700;
 }
-body .w[data-widget-elements] :is(button, .w-title) svg { color: var(--widget-element-color); }
+body .w[data-widget-elements] button svg:not(._),
+body .w[data-widget-elements] .w-title svg { color: var(--widget-element-color); }
 body .w.w-volume .vb,
 body .w[data-widget-sliders] .vb { background: var(--widget-slider-track); }
 body .w.w-volume .vb > i,

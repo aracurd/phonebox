@@ -49,6 +49,37 @@ test('with typed answers on, a typed answer is sent as an answer', async ({ page
   expect(await posted(page)).toEqual(['decision=answer&value=deny']);
 });
 
+test('a Local MCP question with choices offers Skip without sending an answer', async ({ page }) => {
+  await open(page);
+  await page.evaluate((c) => window.PhoneBoxDemo.ask(c), {
+    ...CHOICES_CARD, source: 'Local MCP', tool: 'ask_on_phone', reply: true,
+  });
+  const card = page.locator('#approval');
+  const skip = card.getByRole('button', { name: 'Skip', exact: true });
+  await expect(skip).toBeVisible();
+  await expect(skip).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await skip.click();
+  await expect(card).toBeHidden();
+  expect(await posted(page)).toEqual(['decision=skip']);
+});
+
+test('closing a Local MCP question clears the card and dismissing its toast clears the answer', async ({ page }) => {
+  await page.clock.install();
+  await open(page);
+  await page.evaluate((c) => window.PhoneBoxDemo.ask(c), {
+    ...CHOICES_CARD, source: 'Local MCP', tool: 'ask_on_phone', description: 'Layout', custom: true, reply: true,
+  });
+  const card = page.locator('#approval');
+  await card.locator('#apCustomText').fill('Таблица');
+  await card.getByRole('button', { name: 'Send' }).click();
+  await expect(card).toBeHidden();
+  await expect(page.locator('#toast')).toContainText('Таблица');
+  await page.clock.runFor(3000);
+  await expect(page.locator('#toast')).toBeEmpty();
+  await expect(card.locator('#apCustomText')).toHaveValue('');
+  for (const id of ['apDesc', 'apDetail', 'apChoices']) await expect(card.locator('#' + id)).toBeEmpty();
+});
+
 test('a question without choices still points to the terminal', async ({ page }) => {
   await open(page);
   await page.evaluate((c) => window.PhoneBoxDemo.ask(c), { kind: 'question', tool: 'Claude has a question',

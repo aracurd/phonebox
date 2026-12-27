@@ -1,6 +1,6 @@
-import { API, PANEL_HEADERS, api, curPage, fmtTime, h, pages, t } from '../main.js';
+import { api, curPage, fmtTime, h, pages, t } from '../main.js';
 import { W } from '../registry.js';
-import { every } from './helpers.js';
+import { PICTURE_TIMEOUT_MS, agentPictures, every } from './helpers.js';
 import { gameInitials } from './steam-library.js';
 
 // ---------------------------------------------------------------- Jellyfin: now playing, continue watching, latest additions
@@ -12,40 +12,9 @@ const ERRORS = { auth: 'auth', notJellyfin: 'notJellyfin', notLocal: 'notLocal',
   dns: 'network', refused: 'network', timeout: 'network', server: 'network' };
 const jellyfinError = (kind) => t('w.jellyfin.err.' + (ERRORS[kind] || 'other'));
 
-// the posters loaded so far, shared by every Jellyfin widget on the panel: id and tag (it changes with the picture) → object URL
-const posters = new Map();
-const MAX_POSTERS = 60, RETRY_MS = 60_000;
-// over USB the app gives the agent 4 s less than this, which must still be more than the agent gives the server (8 s)
-const TIMEOUT_MS = 15_000;
-
-function posterUrl(item) {
-  const key = JSON.stringify([item.poster, item.tag]);
-  const kept = posters.get(key);
-  if (kept && !(kept.failedAt && Date.now() - kept.failedAt > RETRY_MS)) {
-    posters.delete(key); // the last one used goes to the end, the first one is dropped when there are too many
-    posters.set(key, kept);
-    return kept;
-  }
-  const entry = { url: null, failedAt: 0, ready: null };
-  // fetch, not <img src>: only the panel's own requests carry its header, so a Custom HTML widget can't read the posters
-  const ctl = new AbortController();
-  const picture = fetch(`${API}/jellyfin/poster?id=${encodeURIComponent(item.poster)}`, { cache: 'no-store', signal: ctl.signal, headers: { ...PANEL_HEADERS, 'X-PhoneBox-Timeout': String(TIMEOUT_MS) } })
-    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.blob(); });
-  // as in api(): the deadline rejects by itself, since aborting doesn't always settle a body that stalled half-way
-  let late;
-  const deadline = new Promise((_, fail) => { late = setTimeout(() => { ctl.abort(); fail(new Error('timeout')); }, TIMEOUT_MS); });
-  entry.ready = Promise.race([picture, deadline])
-    .then((blob) => { entry.url = URL.createObjectURL(blob); return entry.url; })
-    .catch(() => { entry.failedAt = Date.now(); return null; })
-    .finally(() => clearTimeout(late));
-  posters.set(key, entry);
-  if (posters.size > MAX_POSTERS) {
-    const [oldest, dropped] = posters.entries().next().value;
-    posters.delete(oldest);
-    dropped.ready.then((url) => { if (url) URL.revokeObjectURL(url); });
-  }
-  return entry;
-}
+// the posters loaded so far, shared by every Jellyfin widget on the panel; the tag changes with the picture
+const posters = agentPictures(60);
+const posterUrl = (item) => posters(JSON.stringify([item.poster, item.tag]), '/jellyfin/poster?id=' + encodeURIComponent(item.poster));
 
 /** A poster over the title's initials, which stay when there is no picture. `loadPoster` asks again for one that failed. */
 function posterEl(item) {
@@ -145,7 +114,7 @@ W.jellyfin = {
       note.hidden = !text;
       if (note.textContent !== text) note.textContent = text;
     };
-    const load = () => api('/jellyfin', 'GET', TIMEOUT_MS).then((r) => { data = r; failed = false; }, () => { failed = true; });
+    const load = () => api('/jellyfin', 'GET', PICTURE_TIMEOUT_MS).then((r) => { data = r; failed = false; }, () => { failed = true; });
     // ticks also reach the neighbouring pages and the Smart Stack cards that aren't showing: the server is not asked for those
     const visible = () => box.isConnected && !document.hidden && !document.body.classList.contains('night')
       && pages[curPage] === page && !box.closest('.stack-item:not(.active)');

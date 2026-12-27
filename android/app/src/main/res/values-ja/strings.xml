@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s はコードを受け入れませんでした。一度だけ5分間有効です。コンピュータでペアリングを再開してください。</string>
     <string name="pair_failed_answer">%1$s からエラー %2$d が返されました。</string>
     <string name="pair_failed_certificate">このコンピュータは QR コードと異なる証明書を持っています。ペアリングを再開してください。</string>
+    <string name="pair_paste">ペアリングリンクを貼り付け</string>
+    <string name="pair_paste_empty">クリップボードにペアリングリンクがありません。コンピュータで「ペアリングリンクをコピー」を選び、リンクをこのスマートフォンに送って、ここでコピーし、もう一度お試しください。</string>
+    <string name="pair_paste_invalid">クリップボードに PhoneBox の完全なペアリングリンクがありません。リンク全体をもう一度コピーして、お試しください。</string>
     <string name="ok">OK</string>
     <string name="webview_failed">このスマートフォンではパネルを実行できません。Android が WebView を起動できませんでした。一部の Android 5 端末では、PhoneBox に必要な WebView のバージョンを実行できません。</string>
     <string name="bridge_title">スマホブリッジ</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">通話、メッセージ、アプリの通知が本文とともにMacに表示されます。アプリを個別に選ぶか、「すべてのアプリ」をオンにしてください。Macの電話ブリッジ設定でも電話の通知をオンにしてください。</string>
     <string name="bridge_media_switch">スマホの音楽を「再生中」に表示</string>
     <string name="bridge_media_help">パソコンが何も再生していないとき、このスマホで再生中の曲が「再生中」ウィジェットに表示され、ウィジェットのボタンで操作できます。スマホの外には出ません。通知へのアクセスが必要です。</string>
+    <string name="bridge_badges_switch">アプリウィジェットに通知バッジを表示</string>
+    <string name="bridge_badges_help">アプリウィジェットの各アプリに、未確認の通知がドットまたは件数で表示され、読むか消去すると消えます。数えるだけで、通知の本文は保存せず、件数がスマホの外に出ることもありません。通知へのアクセスが必要です。 次に、ウィジェットの「通知バッジ」オプションで「ドット」か「件数」を選んでください。</string>
     <string name="bridge_access_missing">通知へのアクセスがまだ許可されていません。PhoneBox が通知を見るために必要です。</string>
     <string name="bridge_access_granted">通知へのアクセスは許可されています。</string>
     <string name="bridge_access_button">通知へのアクセスを許可</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">直近の通知は Mac に届きませんでした。2 分間保持されます</string>
     <string name="bridge_access_idle">通知へのアクセスは許可されていますが、Android がまだリスナーを起動していません。この画面をもう一度開くか、PhoneBox のバッテリー設定を確認してください。</string>
     <string name="no_clock_app">時計アプリが見つかりません</string>
+    <string name="safe_graphics_on">PhoneBox が 15 分以内に 2 回クラッシュしました。この端末のグラフィックドライバーが原因と考えられます。現在はセーフグラフィックス（ぼかしやガラス効果なし）を使用しています。ページ一覧の「グラフィックス」で変更できます。</string>
+    <string name="safe_graphics_software">PhoneBox は現在パネルをソフトウェアで描画しているため、動作が遅くなることがあります。効果をオフにした状態で再びクラッシュしました（この端末のグラフィックドライバーが原因と考えられます）。ページ一覧の「グラフィックス」で変更できます。</string>
+    <string name="conn_direct_wifi_standby">Wi-Fi 経由でエージェントの応答がなくなったら画面を消灯する</string>
+    <string name="bridge_players_title">プレーヤーの並び順</string>
+    <string name="bridge_players_help">再生中に表示するプレーヤーアイコンの順番を設定します。パネル上でアイコンを長押ししてドラッグすることもできます。</string>
+    <string name="bridge_players_empty">このスマートフォンにメディアプレーヤーが見つかりませんでした。</string>
+    <string name="bridge_players_reset">順番をリセット</string>
+    <string name="bridge_players_up">%1$s を上へ移動</string>
+    <string name="bridge_players_down">%1$s を下へ移動</string>
+    <string name="conn_local_weather">スマートフォンの現在地の天気を表示</string>
+    <string name="conn_local_weather_hint">パネルを開いている間、Open-Meteo におおよその位置を送信します。位置が不明な場合は保存した都市を使用します。</string>
+    <string name="weather_here">現在地</string>
 </resources>

@@ -31,28 +31,28 @@ async function show(page, options) {
   await expect(page.locator('button.sess')).toHaveCount(3);
 }
 
-const rows = (page) => page.locator('button.sess').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+// all measured in one step in the page: the widget draws its rows again every second, and a row replaced meanwhile measures 0
+const measure = (page) => page.evaluate(() => {
+  const els = [...document.querySelectorAll('button.sess')], nm = els[0].querySelector('.nm'), style = getComputedStyle(nm), box = nm.getBoundingClientRect();
+  return { tops: els.map((e) => Math.round(e.getBoundingClientRect().top)), row: els[0].getBoundingClientRect().width,
+    list: document.querySelector('.s-list').getBoundingClientRect().width, whiteSpace: style.whiteSpace, font: parseFloat(style.fontSize), height: box.height, width: box.width };
+});
 
 test('Grid is the default: a wide widget puts several sessions on one row', async ({ page }) => {
   await show(page, {});
-  const tops = await rows(page);
-  expect(new Set(tops).size).toBeLessThan(tops.length); // at least two share a row
-  const nm = page.locator('button.sess .nm').first();
-  expect(await nm.evaluate((e) => getComputedStyle(e).whiteSpace)).toBe('nowrap');
+  const m = await measure(page);
+  expect(new Set(m.tops).size).toBeLessThan(m.tops.length); // at least two share a row
+  expect(m.whiteSpace).toBe('nowrap');
 });
 
 test('List: one session per row across the widget, a long title on at most two lines', async ({ page }) => {
   await show(page, { layout: 'list' });
-  const tops = await rows(page);
-  expect(new Set(tops).size).toBe(tops.length); // every session on its own row
-  const list = await page.locator('.s-list').boundingBox();
-  const first = await page.locator('button.sess').first().boundingBox();
-  expect(first.width).toBeGreaterThan(list.width * 0.95);
-  const nm = page.locator('button.sess .nm').first();
+  const m = await measure(page);
+  expect(new Set(m.tops).size).toBe(m.tops.length); // every session on its own row
+  expect(m.row).toBeGreaterThan(m.list * 0.95);
   // two lines at most: no taller than two lines of its font, however long the title
-  const { height, font } = await nm.evaluate((e) => ({ height: e.getBoundingClientRect().height, font: parseFloat(getComputedStyle(e).fontSize) }));
-  expect(height).toBeLessThanOrEqual(font * 2 * 1.5);
-  expect(height).toBeGreaterThan(font * 1.5); // the long title does wrap
+  expect(m.height).toBeLessThanOrEqual(m.font * 2 * 1.5);
+  expect(m.height).toBeGreaterThan(m.font * 1.5); // the long title does wrap
   // more of the title shows than the grid's narrow cell allowed
-  expect(await nm.evaluate((e) => e.getBoundingClientRect().width)).toBeGreaterThan(400);
+  expect(m.width).toBeGreaterThan(400);
 });

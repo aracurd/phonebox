@@ -33,6 +33,48 @@ public sealed class FeedParserTests
     private static readonly Uri Base = new("https://example.com/blog/feed.xml");
     private static List<FeedItem> Parse(string xml, int max = 50) => FeedParser.Parse(Encoding.UTF8.GetBytes(xml), Base, "k", max);
 
+    // A media:title (Media RSS) before the item's own title is a picture's or a video's caption, not the headline
+    [Fact]
+    public void TheItemsOwnTitleWinsOverAnEarlierMediaTitle()
+    {
+        var rss = Parse("""
+            <?xml version="1.0"?>
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>C</title>
+              <item><media:content url="https://example.com/a.jpg"><media:title>Photo caption</media:title></media:content>
+                <media:title>Video caption</media:title><title>The headline</title><link>https://example.com/a</link></item>
+            </channel></rss>
+            """);
+        Assert.Equal("The headline", Assert.Single(rss).Title);
+
+        var atom = Parse("""
+            <?xml version="1.0"?>
+            <feed xmlns="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"><title>C</title>
+              <entry><media:title>Video caption</media:title><title>Atom headline</title><link href="https://example.com/b"/>
+                <updated>2026-12-21T10:00:00Z</updated></entry>
+            </feed>
+            """);
+        Assert.Equal("Atom headline", Assert.Single(atom).Title);
+
+        // a feed whose items carry only a media:title still shows it, as before
+        var mediaOnly = Parse("""
+            <?xml version="1.0"?>
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>C</title>
+              <item><media:title>Only a caption</media:title><link>https://example.com/c</link></item>
+            </channel></rss>
+            """);
+        Assert.Equal("Only a caption", Assert.Single(mediaOnly).Title);
+
+        // an empty title of its own does not hide the caption, in either order
+        var emptyOwn = Parse("""
+            <?xml version="1.0"?>
+            <rss version="2.0" xmlns:media="http://search.yahoo.com/mrss/"><channel><title>C</title>
+              <item><media:title>Caption first</media:title><title></title><link>https://example.com/d</link></item>
+              <item><title> </title><media:title>Caption last</media:title><link>https://example.com/e</link></item>
+            </channel></rss>
+            """);
+        Assert.Equal(["Caption first", "Caption last"], emptyOwn.Select(i => i.Title));
+    }
+
     [Fact]
     public void Rss2ItemsKeepTitleLinkAndDate()
     {
@@ -50,6 +92,20 @@ public sealed class FeedParserTests
         Assert.Equal("Bold move", items[1].Title);
         Assert.Equal("https://example.com/b", items[1].Link); // relative links resolve against the feed
         Assert.Equal(new DateTimeOffset(2026, 11, 17, 8, 0, 0, TimeSpan.Zero).ToUnixTimeMilliseconds(), items[1].Published);
+    }
+
+    // .NET knows windows-1251 and the other legacy code pages only once their provider is registered
+    [Fact]
+    public void AFeedInALegacyEncodingIsRead()
+    {
+        var cp1251 = CodePagesEncodingProvider.Instance.GetEncoding(1251)!;
+        var items = FeedParser.Parse(cp1251.GetBytes("""
+            <?xml version="1.0" encoding="windows-1251"?>
+            <rss version="2.0"><channel><title>Новости</title>
+              <item><title>Обзор — первый взгляд</title><link>https://example.com/a</link></item>
+            </channel></rss>
+            """), Base, "k", 50);
+        Assert.Equal("Обзор — первый взгляд", Assert.Single(items).Title);
     }
 
     [Fact]
@@ -176,6 +232,31 @@ public sealed class FeedParserTests
     [InlineData("31 Foo 2026 10:00 GMT")]
     [InlineData("31 Feb 2026 10:00 GMT")]
     public void UnreadableDatesAreZero(string raw) => Assert.Equal(0, FeedParser.ParseDate(raw));
+
+    [Fact]
+    public void ADateInNonAsciiDigitsDoesNotDropTheFeed()
+    {
+        // \d matched these too, then int.Parse threw
+        var items = Parse("<rss><channel>"
+            + "<item><title>a</title><link>https://example.com/a</link><pubDate>Mon, \u0661\u0666 Nov 2026 09:30:00 GMT</pubDate></item>"
+            + "<item><title>b</title><link>https://example.com/b</link><pubDate>Mon, 16 Nov 2026 09:30:00 GMT</pubDate></item>"
+            + "</channel></rss>");
+        Assert.Equal(2, items.Count);
+        Assert.Equal(0, items[0].Published);
+    }
+
+    [Theory]
+    [InlineData("Mon, 16 Nov 2026 09:30:\u0660\u0660 +05:30")]
+    [InlineData("Mon, 16 Nov 2026 09:30:00 +\u0660\u0665:30")]
+    [InlineData("Mon, 16 Nov 2026 09:30:\U0001D7CE\U0001D7CE +05:30")]
+    [InlineData("Mon, 16 Nov 2026 09:30:00 +\U0001D7CE\U0001D7D3:30")]
+    public void NonAsciiDigitsAnywhereGiveNoDate(string raw) => Assert.Equal(0, FeedParser.ParseDate(raw));
+
+    [Theory]
+    [InlineData("Mon, 16 Nov 2026 09:30:00 +05:30", "2026-11-16T04:00:00Z")]
+    [InlineData("Mon, 16 Nov 2026 09:30:00 -03:00", "2026-11-16T12:30:00Z")]
+    public void DatesWithAColonInTheOffset(string raw, string utc) =>
+        Assert.Equal(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture).ToUnixTimeMilliseconds(), FeedParser.ParseDate(raw));
 }
 
 public sealed class FeedHttpTests

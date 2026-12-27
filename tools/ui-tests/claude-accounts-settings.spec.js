@@ -39,6 +39,33 @@ test('accounts can be added, edited and removed, and are saved as label and fold
   expect(saved.claude.extraCredentialDirs).toEqual([{ label: 'personal', dir: '~/.claude-personal' }]);
 });
 
+test('a folder can be kept out of the quota cards, and the flag is only saved when it is ticked', async ({ page }) => {
+  await seed(page, [{ label: 'remote', dir: '/srv/remote', noQuota: true }, { label: 'work', dir: '~/.claude-work' }]);
+  const boxes = page.locator('#claudeDirList .cdir-row input[type=checkbox]');
+  await expect(boxes).toHaveCount(2);
+  await expect(boxes.nth(0)).toBeChecked();
+  await expect(boxes.nth(1)).not.toBeChecked();
+
+  await boxes.nth(0).uncheck();
+  await boxes.nth(1).check();
+
+  await page.evaluate(() => {
+    const original = window.fetch;
+    window.__savedBodies = [];
+    window.fetch = (url, options) => {
+      if (String(url).includes('/api/settings') && options?.method === 'PUT') window.__savedBodies.push(options.body);
+      return original(url, options);
+    };
+  });
+  await page.locator('#save').click();
+  await expect(page.locator('#toast')).toHaveText(/^Saved/);
+  const saved = JSON.parse((await page.evaluate(() => window.__savedBodies))[0]);
+  expect(saved.claude.extraCredentialDirs).toEqual([
+    { label: 'remote', dir: '/srv/remote' },
+    { label: 'work', dir: '~/.claude-work', noQuota: true },
+  ]);
+});
+
 test('with other accounts, the settings list every settings.json the hook would write before it does', async ({ page }) => {
   await seed(page, [{ label: 'work', dir: '~/.claude-work' }]);
   const box = page.locator('#claudeHookTargets');

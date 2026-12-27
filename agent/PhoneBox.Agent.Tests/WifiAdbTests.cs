@@ -185,6 +185,35 @@ public sealed class WifiAdbTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "stdin.txt"))); // a code sent along with a connect is not used
     }
 
+    /// <summary>After a QR pairing the phone is known: another device at the address is let go again, and not remembered.</summary>
+    [Theory]
+    [InlineData("R58M12345", null)]
+    [InlineData("OTHER", "identityMismatch")]
+    public async Task AKnownPhoneMustReportItsSerialNumber(string serial, string? kind)
+    {
+        const string at = "192.168.1.20:41000";
+        var outcome = await WifiAdb.RunAsync(Store(FakeAdb()), new(at), pair: false, _log, CancellationToken.None, serial: serial);
+        Assert.Equal((kind is null, kind), (outcome.Ok, outcome.ErrorKind));
+        string[] asked = ["connect " + at, $"-s {at} shell getprop ro.serialno"];
+        Assert.Equal(kind is null ? asked : [.. asked, "disconnect " + at], Calls());
+    }
+
+    /// <summary>A QR code's password goes the way of the six-digit code; the name adb gives the phone comes back.</summary>
+    [Fact]
+    public async Task AQrPasswordGoesOnStandardInputToo()
+    {
+        const string password = "AbCdEfGh23456789";
+        var store = Store(FakeAdb());
+        Assert.Equal("code", (await WifiAdb.RunAsync(store, new("192.168.1.20:37000", password), pair: true, _log, CancellationToken.None)).ErrorKind); // not as a typed code
+        Assert.Empty(Calls());
+        var outcome = await WifiAdb.RunAsync(store, new("192.168.1.20:37000", password), pair: true, _log, CancellationToken.None, qr: true);
+        Assert.Equal("wrongCode", outcome.ErrorKind); // the fake takes its own code only
+        Assert.Equal(["pair 192.168.1.20:37000"], Calls());
+        Assert.Equal(password, File.ReadAllText(Path.Combine(_dir, "stdin.txt")).Trim());
+        Assert.DoesNotContain(_log.Lines, l => l.Contains(password));
+        Assert.Equal("adb-FAKE", (await WifiAdb.RunAsync(store, new("192.168.1.20:37000", Code), pair: true, _log, CancellationToken.None)).Guid);
+    }
+
     [Theory]
     [InlineData("-s 192.168.1.20:37000", Code, "address")]
     [InlineData("--version", Code, "address")]
@@ -272,6 +301,7 @@ public sealed class WifiAdbTests : IDisposable
                 ">>\"%~dp0calls.log\" echo %*",
                 "if \"%1\"==\"pair\" goto pair",
                 "if \"%1\"==\"connect\" goto connect",
+                "if \"%5\"==\"ro.serialno\" echo R58M12345",
                 "exit /b 0",
                 ":pair",
                 "set CODE=",
@@ -294,6 +324,7 @@ public sealed class WifiAdbTests : IDisposable
             "#!/bin/sh",
             "D=$(dirname \"$0\")",
             "echo \"$*\" >> \"$D/calls.log\"",
+            "if [ \"$5\" = ro.serialno ]; then echo R58M12345; exit 0; fi",
             "case \"$1\" in",
             "pair)",
             "  IFS= read -r CODE",

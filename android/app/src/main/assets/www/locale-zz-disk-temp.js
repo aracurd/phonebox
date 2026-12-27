@@ -1,0 +1,28 @@
+// The disk temperature metric (Metric tile, Gauge and Chart, #1630). Loads after locale-zz-night.js for its deep merge.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Disk temperature": "Disk temperature"}},
+  "tr": {"catalog": {"Disk temperature": "Disk sıcaklığı"}, "panel": {"Disk temperature": "Disk sıcaklığı", "DISK TEMP": "DİSK SICAKLIĞI", "No temperature data": "Sıcaklık verisi yok"}},
+  "de": {"catalog": {"Disk temperature": "Datenträgertemperatur"}, "panel": {"Disk temperature": "Datenträgertemperatur", "DISK TEMP": "DATENTRÄGER-TEMP.", "No temperature data": "Keine Temperaturdaten"}},
+  "fr": {"catalog": {"Disk temperature": "Température du disque"}, "panel": {"Disk temperature": "Température du disque", "DISK TEMP": "TEMP. DISQUE", "No temperature data": "Pas de données de température"}},
+  "es": {"catalog": {"Disk temperature": "Temperatura del disco"}, "panel": {"Disk temperature": "Temperatura del disco", "DISK TEMP": "TEMP. DISCO", "No temperature data": "Sin datos de temperatura"}},
+  "it": {"catalog": {"Disk temperature": "Temperatura disco"}, "panel": {"Disk temperature": "Temperatura disco", "DISK TEMP": "TEMP. DISCO", "No temperature data": "Nessun dato di temperatura"}},
+  "pt": {"catalog": {"Disk temperature": "Temperatura do disco"}, "panel": {"Disk temperature": "Temperatura do disco", "DISK TEMP": "TEMP. DISCO", "No temperature data": "Sem dados de temperatura"}},
+  "pt-BR": {"catalog": {"Disk temperature": "Temperatura do disco"}, "panel": {"Disk temperature": "Temperatura do disco", "DISK TEMP": "TEMP. DISCO", "No temperature data": "Sem dados de temperatura"}},
+  "ro": {"catalog": {"Disk temperature": "Temperatura discului"}, "panel": {"Disk temperature": "Temperatura discului", "DISK TEMP": "TEMP. DISC", "No temperature data": "Nu există date de temperatură"}},
+  "nl": {"catalog": {"Disk temperature": "Schijftemperatuur"}, "panel": {"Disk temperature": "Schijftemperatuur", "DISK TEMP": "SCHIJFTEMP.", "No temperature data": "Geen temperatuurgegevens"}},
+  "pl": {"catalog": {"Disk temperature": "Temperatura dysku"}, "panel": {"Disk temperature": "Temperatura dysku", "DISK TEMP": "TEMP. DYSKU", "No temperature data": "Brak danych o temperaturze"}},
+  "ru": {"catalog": {"Disk temperature": "Температура диска"}, "panel": {"Disk temperature": "Температура диска", "DISK TEMP": "ТЕМП. ДИСКА", "No temperature data": "Нет данных о температуре"}},
+  "el": {"catalog": {"Disk temperature": "Θερμοκρασία δίσκου"}, "panel": {"Disk temperature": "Θερμοκρασία δίσκου", "DISK TEMP": "ΘΕΡΜ. ΔΙΣΚΟΥ", "No temperature data": "Δεν υπάρχουν δεδομένα θερμοκρασίας"}},
+  "vi": {"catalog": {"Disk temperature": "Nhiệt độ ổ đĩa"}, "panel": {"Disk temperature": "Nhiệt độ ổ đĩa", "DISK TEMP": "NHIỆT ĐỘ Ổ ĐĨA", "No temperature data": "Không có dữ liệu nhiệt độ"}},
+  "zh": {"catalog": {"Disk temperature": "磁盘温度"}, "panel": {"Disk temperature": "磁盘温度", "DISK TEMP": "磁盘温度", "No temperature data": "无温度数据"}},
+  "ja": {"catalog": {"Disk temperature": "ディスク温度"}, "panel": {"Disk temperature": "ディスク温度", "DISK TEMP": "ディスク温度", "No temperature data": "温度データなし"}},
+  "ko": {"catalog": {"Disk temperature": "디스크 온도"}, "panel": {"Disk temperature": "디스크 온도", "DISK TEMP": "디스크 온도", "No temperature data": "온도 데이터 없음"}},
+  "id": {"catalog": {"Disk temperature": "Suhu disk"}, "panel": {"Disk temperature": "Suhu disk", "DISK TEMP": "SUHU DISK", "No temperature data": "Tidak ada data suhu"}},
+  "th": {"catalog": {"Disk temperature": "อุณหภูมิดิสก์"}, "panel": {"Disk temperature": "อุณหภูมิดิสก์", "DISK TEMP": "อุณหภูมิดิสก์", "No temperature data": "ไม่มีข้อมูลอุณหภูมิ"}},
+  "uk": {"catalog": {"Disk temperature": "Температура диска"}, "panel": {"Disk temperature": "Температура диска", "DISK TEMP": "ТЕМП. ДИСКА", "No temperature data": "Немає даних про температуру"}},
+  "hi": {"catalog": {"Disk temperature": "डिस्क तापमान"}, "panel": {"Disk temperature": "डिस्क तापमान", "DISK TEMP": "डिस्क तापमान", "No temperature data": "तापमान डेटा नहीं"}},
+  "cs": {"catalog": {"Disk temperature": "Teplota disku"}, "panel": {"Disk temperature": "Teplota disku", "DISK TEMP": "TEPLOTA DISKU", "No temperature data": "Žádná data o teplotě"}},
+  "ar": {"catalog": {"Disk temperature": "حرارة القرص"}, "panel": {"Disk temperature": "حرارة القرص", "DISK TEMP": "حرارة القرص", "No temperature data": "لا توجد بيانات حرارة"}},
+  "fa": {"catalog": {"Disk temperature": "دمای دیسک"}, "panel": {"Disk temperature": "دمای دیسک", "DISK TEMP": "دمای دیسک", "No temperature data": "داده دما موجود نیست"}},
+  "zh-Hant": {"catalog": {"Disk temperature": "磁碟溫度"}, "panel": {"Disk temperature": "磁碟溫度", "DISK TEMP": "磁碟溫度", "No temperature data": "無溫度資料"}}
+}));

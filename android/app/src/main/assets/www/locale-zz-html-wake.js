@@ -1,0 +1,28 @@
+// Custom HTML: Can wake the computer (#1511).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Can wake the computer (phonebox.wake() right after a tap)"}},
+  "tr": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Bilgisayarı uyandırabilir (dokunuştan hemen sonra phonebox.wake())"}},
+  "de": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Darf den Computer aufwecken (phonebox.wake() direkt nach einem Tippen)"}},
+  "fr": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Peut réveiller l'ordinateur (phonebox.wake() juste après un appui)"}},
+  "es": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Puede despertar el ordenador (phonebox.wake() justo después de un toque)"}},
+  "it": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Può riattivare il computer (phonebox.wake() subito dopo un tocco)"}},
+  "pt": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Pode acordar o computador (phonebox.wake() logo após um toque)"}},
+  "pt-BR": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Pode acordar o computador (phonebox.wake() logo após um toque)"}},
+  "ro": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Poate trezi computerul (phonebox.wake() imediat după o atingere)"}},
+  "nl": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Mag de computer wekken (phonebox.wake() direct na een tik)"}},
+  "pl": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Może wybudzić komputer (phonebox.wake() zaraz po dotknięciu)"}},
+  "ru": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Может разбудить компьютер (phonebox.wake() сразу после касания)"}},
+  "el": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Μπορεί να ξυπνήσει τον υπολογιστή (phonebox.wake() αμέσως μετά από ένα άγγιγμα)"}},
+  "vi": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Có thể đánh thức máy tính (phonebox.wake() ngay sau khi chạm)"}},
+  "zh": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "可以唤醒电脑（轻触后立即调用 phonebox.wake()）"}},
+  "ja": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "コンピューターを起動できる（タップ直後の phonebox.wake()）"}},
+  "ko": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "컴퓨터를 깨울 수 있음(탭 직후 phonebox.wake())"}},
+  "id": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Boleh membangunkan komputer (phonebox.wake() tepat setelah ketukan)"}},
+  "th": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "ปลุกคอมพิวเตอร์ได้ (phonebox.wake() ทันทีหลังแตะ)"}},
+  "uk": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Може розбудити комп'ютер (phonebox.wake() одразу після дотику)"}},
+  "hi": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "कंप्यूटर को जगा सकता है (टैप के तुरंत बाद phonebox.wake())"}},
+  "cs": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "Smí probudit počítač (phonebox.wake() hned po klepnutí)"}},
+  "ar": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "يمكنه إيقاظ الكمبيوتر (phonebox.wake() بعد اللمس مباشرة)"}},
+  "fa": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "می‌تواند رایانه را بیدار کند (phonebox.wake() بلافاصله پس از لمس)"}},
+  "zh-Hant": {"catalog": {"Can wake the computer (phonebox.wake() right after a tap)": "可以喚醒電腦（輕觸後立即呼叫 phonebox.wake()）"}}
+}));

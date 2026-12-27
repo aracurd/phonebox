@@ -171,17 +171,21 @@ public sealed class HomeAssistantStateTests : IDisposable
                 var path = ctx.Request.Url!.AbsolutePath;
                 string body;
                 if (ctx.Request.Headers["Authorization"] != "Bearer " + Token) { ctx.Response.StatusCode = 401; body = "{}"; }
-                else if (path == "/api/states")
+                else if ((path == "/api/states" || path.StartsWith("/api/states/", StringComparison.Ordinal)) && ctx.Request.HttpMethod == "GET")
                 {
+                    // the whole list, or one entity (/api/states/{id}, the lock's and vacuum's fresh read)
                     StatesEntered.TrySetResult();
                     if (HoldStates is { } hold) await hold.Task.WaitAsync(TimeSpan.FromSeconds(10));
-                    if (FailStates) { ctx.Response.StatusCode = 500; body = "{}"; }
-                    else body = JsonSerializer.Serialize(new object[]
+                    var states = new[]
                     {
                         new { entity_id = "lock.door", state = Door, attributes = new { friendly_name = "Door" } },
                         new { entity_id = "vacuum.robot", state = Vacuum, attributes = new { friendly_name = "Robot" } },
                         new { entity_id = "sensor.temp", state = "21.43", attributes = new { friendly_name = "Office" } },
-                    });
+                    };
+                    if (FailStates) { ctx.Response.StatusCode = 500; body = "{}"; }
+                    else if (path == "/api/states") body = JsonSerializer.Serialize(states);
+                    else if (states.FirstOrDefault(e => "/api/states/" + e.entity_id == path) is { } one) body = JsonSerializer.Serialize(one);
+                    else { ctx.Response.StatusCode = 404; body = "{}"; }
                 }
                 else
                 {

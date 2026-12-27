@@ -5,6 +5,7 @@
   // Only use the phone with this serial number (null = every connected Android device)
   "deviceSerial": null,
   "ignoredDeviceSerials": [],
+  "trustedUsbSerials": [],
   "blockedPhoneIds": [],
   // Optional on-device battery reminders for manual USB charging
   "charge": { "reminders": false, "reminderAutoDismiss": false },
@@ -17,6 +18,8 @@
   "adbPath": null,
   // Wi-Fi ADB: connect the phones remembered by a manual Connect again when they drop off (their port may change)
   "wifiAdb": { "autoConnect": false },
+  // USB: keep a small script on a phone that stays plugged in, so it finds the computer again when that is switched on
+  "usb": { "reconnect": false },
   // Port of the settings page and the local API on 127.0.0.1 (used after a restart; phones are not affected)
   "port": 8765,
 
@@ -27,7 +30,8 @@
   // chat's title on the phone (without it only the folder name is shown and no title is read); "shareConversation" lets the phone
   // open a session's recent messages and steps (nothing is read from a chat file and nothing is sent). Windows: "watchWsl" also shows the sessions
   // of Claude Code inside the running WSL distros, and uses its sign-in there for the quota when Windows has none (off by default).
-  "claude": { "shareSessionTitles": false, "shareConversation": false, "replyOnStop": false, "answerQuestions": false, "typedAnswers": false, "watchWsl": false, "extraCredentialDirs": [] },
+  // "remoteHooks" takes the hooks of Claude Code on other machines over the Wi-Fi port, each with its own key from "remoteMachines" (off by default; set up in Settings).
+  "claude": { "shareSessionTitles": false, "shareConversation": false, "waitForPhone": false, "replyOnStop": false, "answerQuestions": false, "typedAnswers": false, "codexQuestions": false, "codexTypedAnswers": false, "watchWsl": false, "extraCredentialDirs": [], "remoteHooks": false, "remoteMachines": [] },
 
   // Phone bridge (macOS): all off, because they move what you copy and the text of your messages between this computer and the
   // paired phone; the PhoneBox app has its own switch too, and both must be on. "clipboard" shares copied text both ways;
@@ -51,7 +55,7 @@
   // folder (~/.gentle-shell/agent), so its sessions are listed as their own entry next to Pi's
   "gentleShell": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   // Antigravity chats on the AI sessions widget (off by default)
-  "antigravity": { "sessions": false, "shareSessionTitles": false },
+  "antigravity": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false },
   "vibe": { "sessions": false, "shareSessionTitles": false, "phoneApprovals": false, "timeoutSec": 90 },
   // zcode sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "zcode": { "sessions": false, "shareSessionTitles": false },
@@ -63,17 +67,31 @@
   "hermes": { "sessions": false, "shareSessionTitles": false, "office": false, "shareTaskTitles": false, "taskLimit": 24 },
   // Cline sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's own title
   "cline": { "sessions": false, "shareSessionTitles": false },
+  // GitHub Copilot app and CLI sessions on the AI sessions widget (both off by default). "sessions" watches this
+  // computer; "watchWsl" watches running WSL distributions on Windows, independently of "sessions". "shareSessionTitles"
+  // shares session titles on the phone.
+  "copilot": { "sessions": false, "watchWsl": false, "shareSessionTitles": false },
+  // Kiro sessions on the AI sessions widget (off by default); "shareSessionTitles" shows each session's title, "shareConversation" lets the phone open its recent messages
+  "kiro": { "sessions": false, "shareSessionTitles": false, "shareConversation": false },
   // Live Codex quotas read through the Codex CLI (off by default; Settings › General › AI quotas & CodexBar)
-  "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false },
+  "codexBar": { "providers": ["claude", "codex", "antigravity", "grok", "vibe"], "codexLiveQuota": false, "grokCliQuota": false, "cliIntervalMinutes": 3, "extraCodexHomes": [], "activeHours": { "enabled": false, "days": ["mon", "tue", "wed", "thu", "fri"], "start": "09:00", "end": "18:00" } },
+  // GitHub hosts checked in Settings › General › GitHub (null = default github.com, [] = none)
+  "github": { "hosts": null },
   // llama-swap (the local LLM router) stats on the phone: its address (empty = off) and the poll interval in seconds
   "llamaSwap": { "url": "", "refreshSeconds": 60 },
-  // Corsair headsets, mice and keyboards on the Device batteries widget (Windows; off by default): the agent asks
-  // their USB receiver or cable for the battery level. Settings › General › Device batteries
-  "batteries": { "corsair": false },
+  // Basalt (the local inference engine behind basalt-hub) on the phone: its address (empty = off; the widget
+  // shows the engine's status and nothing else), the API key its /v1 and /metrics endpoints require
+  // (write-only, like the Ollama key) and the poll interval in seconds
+  "basalt": { "url": "", "apiKey": null, "refreshSeconds": 30 },
+  // Corsair headsets, mice and keyboards, AULA / AJAZZ wireless keyboards and VGN wireless mice on their 2.4 GHz
+  // dongle, and Logitech mice, keyboards and headsets on the Device batteries widget (Windows; off by default): the
+  // agent asks their USB receiver, cable or dongle for the battery level. Settings > General > Device batteries
+  "batteries": { "corsair": false, "sonix": false, "vgn": false, "logitech": false, "linuxReceivers": false },
   // OpenCode permission prompts on the phone: Allow (once or always) and Deny, read from OpenCode's
   // background service on 127.0.0.1. Off by default: set "phoneApprovals": true (or Settings › General) to let
   // the phone answer. "watchWsl" adds OpenCode inside running WSL distros, "shareSessionTitles" the session titles.
-  "opencode": { "phoneApprovals": false, "sessions": false, "timeoutSec": 90, "alwaysCountdownSec": 10, "watchWsl": false, "shareSessionTitles": false },
+  // "shareConversation" lets the phone read recent messages from that same local service (off by default).
+  "opencode": { "phoneApprovals": false, "sessions": false, "timeoutSec": 90, "alwaysCountdownSec": 10, "watchWsl": false, "shareSessionTitles": false, "shareConversation": false, "chat": false },
   "stocks": [],
   // WorkBuddy task progress and change summaries (off by default). "showProgress" is the outer switch: while it is off
   // the tasks and changes-index folders are not read at all. "shareSessionTitles" is the inner one, and only its text:
@@ -83,16 +101,25 @@
   // "full" expands every step under the row (needs showProgress; the names need shareSessionTitles too). "alwaysAllow" (off)
   // offers Always allow on a read-only request's approval card and remembers it per workspace and tool in
   // ~/.workbuddy/phonebox-always.json; while it is off nothing remembered is applied and nothing new is remembered
-  // "showUsage" puts what the model calls cost on the phone: today's and this month's tokens and credit, plus
-  // the busiest models, read from the usage transcripts (aggregates only). Off by default: spending is yours
-  // alone, and while it (or "sessions") is off that file is not read at all
-  "workBuddy": { "sessions": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "answerElicitations": false, "onlyWhenAway": false, "timeoutSec": 90, "alwaysAllow": false, "alwaysCountdownSec": 10, "progressDetail": "off" },
-  // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name
-  "console": { "profiles": [] },
+  // "showUsage" puts what the model calls cost on the phone: today's, this month's and all-time tokens and
+  // credit, plus the busiest models, read from one task's own transcript (numbers and model names only). Off by
+  // default: spending is yours alone. Task-usage transcript reads need both this and "sessions" on; while
+  // either is off those reads stop, but session discovery may still read transcript tails while "sessions" is on.
+  "workBuddy": { "sessions": false, "showToday": false, "showProgress": false, "shareSessionTitles": false, "showUsage": false, "phoneApprovals": false, "answerElicitations": false, "onlyWhenAway": false, "timeoutSec": 90, "alwaysAllow": false, "alwaysCountdownSec": 10, "progressDetail": "off", "quickReplies": [] },
+  // DeepSeek Harness approval prompts on the phone via the DSH phone-bridge plugin (off by default); "sessions"
+  // lists its own sessions, "shareSessionTitles" their titles (DSH draws them from the first prompt),
+  // "shareConversation" the recent messages and steps, and "home" names the DSH home whose profiles and
+  // sessions are read (empty = DSH_HOME, else ~/.dsh)
+  "dsh": { "phoneApprovals": false, "onlyWhenAway": false, "timeoutSec": 90, "sessions": false, "shareSessionTitles": false, "shareConversation": false, "home": "" },
+  // App console widget (Windows): keys and dial bindings per app, matched by the focused window's process name.
+  // "gameMode" (off) sends the keys as hardware scan codes, for games that ignore ordinary key events (#1647)
+  "console": { "profiles": [], "gameMode": false },
   // Phone mic (Windows, off by default): the phone's microphone played into a virtual cable ("endpoint", e.g. VB-CABLE's CABLE Input),
   // so apps pick the cable's other end as their microphone. Settings › General › Phone mic › Set up turns it on and fetches
   // scrcpy-server 5.0.1 from GitHub if it is missing ("serverPath": null = the copy next to this file)
-  "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false },
+  "phoneMic": { "enabled": false, "source": "mic-camcorder", "endpoint": "CABLE Input", "latencyMs": 50, "maxBufferMs": 150, "gain": 1, "serverPath": null, "startMuted": false, "bluetooth": false },
+  // Your corrections of the interface text (Settings › System › Translations), by language and key; text only
+  "translations": {},
   // Steam friends widget: enter your SteamID64 and a user Web API key in Settings › General (see docs/STEAM.md)
   "steam": { "enabled": false, "steamId": null, "apiKey": null },
   // Slack widget: paste the user token (xoxp-) of your own Slack app in Settings › General (see docs/SLACK.md); write-only there
@@ -103,9 +130,25 @@
   // Z.ai (GLM Coding Plan) quotas: paste an API key (z.ai) in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the ZAI_API_KEY environment variable
   "zai": { "apiKey": null },
+  // The other accounts of the plans that are read with an API key (Z.ai, Ollama Cloud, the MiniMax Token Plan): each one
+  // gets a card of its own on the AI quotas widget, next to the card of the provider's own key. The keys are
+  // write-only in Settings, like the keys above.
+  "quotaAccounts": [],
   // MiniMax Token Plan quotas: paste a subscription key in Settings › General › AI quotas & CodexBar, write-only there;
   // without one the agent uses the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site)
   "minimax": { "apiKey": null },
+  // OpenCode Go quotas: paste the API key of your plan (opencode.ai) in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the OPENCODE_GO_API_KEY environment variable
+  "opencodeGo": { "apiKey": null },
+  // Kimi for Coding quotas: paste a Kimi Code API key (kimi.com) in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the KIMI_CODE_API_KEY environment variable
+  "kimi": { "apiKey": null },
+  // StepFun Step Plan quotas: paste a StepFun API key in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the STEP_API_KEY environment variable
+  "stepfun": { "apiKey": null },
+  // NaN Builders quotas: paste a NaN Builders API key in Settings > General > AI quotas & CodexBar,
+  // write-only there; without one the agent uses the NAN_API_KEY environment variable
+  "nan": { "apiKey": null },
   // MQTT broker (off by default; Settings › General › MQTT, see docs/MQTT.md). The agent connects, the phone never sees any of it.
   // "transport" is "tcp" or "websocket" (then "webSocketPath"). A broker with its own certificate is trusted only through "caFile" or
   // "pinnedFingerprint" (SHA-256); there is no way to skip the check. "password" is write-only in Settings. "willRetain" stays off
@@ -127,6 +170,12 @@
   // Each printer: "name", "host" (its IP address), "port" (80 on OctoPi, 5000 for a hand install) and "apiKey" (an
   // application key; write-only in Settings). The agent only reads the job and the temperatures and never sends a command.
   "octoPrint": { "enabled": false, "printers": [] },
+  // NAS servers (off by default; Settings › Connections › NAS servers, see docs/TRUENAS.md). Each server: "name", "type"
+  // ("truenas", the default, or "unraid"), "host" (a local address), "port" (the web interface's HTTPS port, 443 by
+  // default), "username" (TrueNAS only: a read-only user), "apiKey" (that user's key, or for Unraid a key with the Viewer
+  // role; write-only in Settings) and "fingerprint" (the pinned certificate, filled in by Test). The agent only reads,
+  // over TLS to the pinned certificate, and never asks for anything that touches a disk.
+  "trueNas": { "enabled": false, "servers": [] },
   // Website status (off by default; Settings › General › Website status, see docs/WEBSITES.md). Each site: "name", "url"
   // (http or https; it never reaches the phone), "expectStatus" (null = any 2xx or 3xx), "contains" (a word the page must
   // hold) and "fingerprint" (a self-signed site's certificate SHA-256). Checked every "everySec" (at least 30) seconds, only
@@ -153,6 +202,15 @@
   // X-Api-Key), and for covers "imageProxyUrl" (https), "imageProxyKey" and "imageProxySalt" (hex) and "imageBucket". The
   // three secrets are write-only in Settings; none of these go to the phone. Games start on Windows through gamemanager:// links.
   "gameManager": { "enabled": false, "url": null, "apiKey": null, "imageProxyUrl": null, "imageProxyKey": null, "imageProxySalt": null, "imageBucket": "m-images" },
+  // Kodi in Now playing (off by default; Settings › Now playing › Kodi, see "Kodi" in docs/GUIDE.md): "host" (a name or an address on
+  // your local network) and "port" of its web server, "user" and "password" (write-only in Settings). None go to the phone.
+  "kodi": { "enabled": false, "host": null, "port": 8080, "user": null, "password": null },
+  // Internet providers' boxes (off by default; Settings › Connections › Internet box, see docs/FREEBOX.md). "freebox":
+  // read Free's Freebox for the Internet box widget. The token the box grants is in freebox-token.json, not here.
+  "isp": { "freebox": { "enabled": false } },
+  // Lights for the Lights widget (off by default; Settings › Connections › Lights). "elgato": Elgato lights on the local
+  // network, each with a "name", "host" (its IP address) and "port" (9123). They change only from a widget with "control" on.
+  "lights": { "enabled": false, "elgato": [] },
   // Computer time (Windows; off by default; Settings › General › Computer time): records how long each app is in front, for
   // the Computer time widget. The time stops after "idleMin" minutes without the keyboard or the mouse (1 to 60). "ignore":
   // apps never recorded, such as "chrome" or "Google Chrome". Kept on this computer for 30 days.
@@ -163,11 +221,11 @@
 
   // Night mode: between these times the screen dims and only the clock stays. Tap to wake it for 30 s.
   // torch: a flashlight icon on the night screen (off, flash or screen), turned off after torchMin minutes (1, 5 or 15).
-  "night": { "enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02, "torch": "off", "torchMin": 5 },
+  "night": { "enabled": true, "start": "00:30", "end": "07:30", "brightness": 0.02, "torch": "off", "torchMin": 5, "textColor": "warm" },
 
   // Clock seconds, return to the first page after N idle seconds (0 = never), vibrate on session events, a message when a session finishes,
   // switch pages with the phone's volume keys
-  "display": { "eInk": false, "noShadows": false, "widgetFill": 100, "showSeconds": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishSound": false, "approvalSound": false, "notifySound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "finishSoundVolume": 70, "volumeKeys": true, "pixelShift": false, "pixelShiftDistance": 2, "controlsTop": false, "controlsSide": "none", "tabletRows": false, "pageBar": "dots", "pageBarSide": "bottom", "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null },
+  "display": { "eInk": false, "eInkContrast": false, "fontStyle": "system", "noShadows": false, "widgetFill": 100, "approvalTextSize": 100, "toastTextSize": 100, "toastSize": 100, "toastBackground": "", "toastTextColor": "", "showSeconds": true, "computerTimeZone": false, "newYearShow": true, "weekStart": "monday", "networkSpeedUnit": "bytes", "idleReturnSec": 90, "vibrate": true, "confirmHighRiskSecondTap": true, "otherPcsAsking": false, "finishVibrationPattern": "default", "finishVibrationStrength": "default", "finishToast": true, "finishToastSec": 3, "finishStyle": "banner", "sessionTap": false, "finishSound": false, "approvalSound": false, "notifySound": false, "notifySpeak": false, "tapSound": false, "finishTone": "rising", "approvalTone": "beeps", "notifyTone": "beeps", "notifyWith": "both", "finishSoundVolume": 70, "volumeKeys": true, "volumeKeysSwap": false, "pixelShift": false, "pixelShiftDistance": 2, "lcdRetention": false, "controlsTop": false, "minimizeButton": false, "controlsSide": "none", "tabletRows": false, "phoneCardEdit": false, "pageBar": "dots", "pageBarSide": "bottom", "pageAnimation": "slide", "pageSwipe": "normal", "ringPages": false, "vibratePageWrap": true, "pageEdgesCutout": false, "idleDimMin": 0, "nightWhenUnreachable": false, "unreachableNightDelayMin": 5, "wakeOnUnlock": false, "callScreen": false, "lockPhoneWithShortcut": false, "language": "auto", "wallpaper": { "dim": 45, "blur": 0 }, "customFontWeights": null, "standby": "off", "standbyGraceSec": 30, "rotationEnabled": false, "rotationSec": 15, "rotationPages": null, "rotationPageSec": null },
 
   // Plex music control (Caldera Amp or another Plex Companion player): the server address and token, and the player address.
   // None of these go to the phone; the token is sent only to the server, never to the player.
@@ -176,6 +234,11 @@
   // Photo frame widget: "source" is "folder" or "immich". A folder source shows "folder" (empty = off) and whether subfolders count;
   // an Immich source shows one album ("immichAlbum" is its id) of the server at "immichUrl", read with the API key "immichKey". None of these go to the phone.
   "photos": { "source": "folder", "folder": "", "subfolders": true, "immichUrl": "", "immichKey": "", "immichAlbum": "", "immichAlbumName": "" },
+
+  // your own .lrc files for the Synced lyrics widget: a folder (full path) with its subfolders, named "Artist - Title.lrc".
+  // They come before LRCLIB and need no lookup. The path stays on this computer.
+  // "server": your own LRCLIB-compatible server (https), asked instead of lrclib.net; empty = lrclib.net.
+  "lyrics": { "folder": "", "server": "" },
   // IP cameras for the Camera widget: { "id", "name", "url": "rtsp://user:password@host:554/…", "transport": "tcp" | "udp", "fps": 1 to 10 (5) }.
   // "ffmpeg": its full path, or empty to find it in PATH. The addresses never go to the phone.
   // "desktop": this computer's screen may be a camera ({ "kind": "desktop" }, Windows; everything on the screen reaches the
@@ -186,6 +249,7 @@
   // visual editor. { "template": "<id>" } creates a page from templates.json (home, ai, work, system, procs, deck,
   // music, clock, focus, world, dashboard, devops, feeds, ambient, markets, daily, status, calm) and is replaced by
   // its widgets on the first save.
+  // A page's optional photoBg defaults to: { "enabled": false, "dim": 45, "blur": 0, "source": "photos", "fit": "cover", "position": "center" }.
   "pages": [
     { "template": "home" },
     { "template": "ai" },
@@ -199,7 +263,7 @@
   ],
 
   // Shortcut keys. The phone only sends the "id"; commands live in this file only.
-  // cmd: a program, a URL / shell: / ms-settings: address, or builtin:lock | builtin:monitor-off | builtin:mute
+  // cmd: a program, a URL / shell: / ms-settings: address, or builtin:lock | builtin:monitor-off | builtin:screens | builtin:mute
   "shortcuts": [
     { "id": "terminal",   "label": "Terminal",     "icon": "\u2328\ufe0f", "color": "#4b5563", "cmd": "wt.exe" },
     { "id": "explorer",   "label": "Files",        "icon": "\ud83d\udcc1", "color": "#e5b84b", "cmd": "explorer.exe" },

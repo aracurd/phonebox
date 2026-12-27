@@ -4,18 +4,26 @@ using System.Text.RegularExpressions;
 
 namespace PhoneBox.Agent;
 
-public sealed record PushItem(JsonElement Data, long At, long? ExpiresAt);
+public sealed record PushItem(JsonElement Data, long At, long? ExpiresAt)
+{
+    internal bool Transient { get; init; }
+}
 
 /// <param name="Kind">notify | goto | back | refresh | reload | approval | approval-done | push</param>
 public sealed record PanelEvent(long Seq, string Kind, JsonElement? Data, long At)
 {
+    /// <summary>The device ids a rule's "Run on" names (#1800), whatever the event's kind; null = every phone. Kept beside
+    /// the data and never sent: a webhook's notification is free-form JSON, and nothing in it may choose the phones.</summary>
+    internal IReadOnlyList<string>? Phones { get; init; }
+
     /// <summary>
     /// Whether the phone that sent <paramref name="device"/> (X-PhoneBox-Device) gets this event. A page switch can name
     /// the phones it is for (Open on phone in the settings, #1320); every other event, and a switch without that list,
-    /// goes to every phone.
+    /// goes to every phone. <see cref="Phones"/> narrows any event of a rule.
     /// </summary>
     public bool Reaches(string? device)
     {
+        if (Phones is { } only && (string.IsNullOrEmpty(device) || !only.Contains(device, StringComparer.Ordinal))) return false;
         if (Kind != "goto" || Data is not { ValueKind: JsonValueKind.Object } d
             || !d.TryGetProperty("devices", out var ids) || ids.ValueKind != JsonValueKind.Array) return true;
         if (string.IsNullOrEmpty(device)) return false;
@@ -136,11 +144,28 @@ public sealed partial class PushStore : IDisposable
         return _items.Where(kv => kv.Value.ExpiresAt is null || kv.Value.ExpiresAt > now).ToDictionary(kv => kv.Key, kv => kv.Value);
     }
 
-    public PushItem? Get(string key) => Snapshot().GetValueOrDefault(key);
+    public PushItem? Get(string key)
+    {
+        PurgeExpired();
+        // one value by its key, without copying every other one into a snapshot first
+        return _items.TryGetValue(key, out var item)
+            && (item.ExpiresAt is null || item.ExpiresAt > DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) ? item : null;
+    }
 
     /// <returns>An error message, or null on success.</returns>
-    public string? Set(string key, JsonElement data, int? ttlSec)
+    public string? Set(string key, JsonElement data, int? ttlSec) =>
+        SetCore(key, data, ttlSec, false, out _);
+
+    // A temporary rule value belongs to this Agent session. Return the exact write for conditional undo.
+    internal PushItem? SetTransient(string key, JsonElement data)
     {
+        SetCore(key, data, null, true, out var written);
+        return written;
+    }
+
+    private string? SetCore(string key, JsonElement data, int? ttlSec, bool transient, out PushItem? written)
+    {
+        written = null;
         if (!ValidKey(key)) return "key must be 1-64 characters: letters, digits, '.', '_' or '-'";
         if (Depth(data) > MaxDepth) return $"value nested too deeply (max {MaxDepth} levels of arrays and objects)";
         PurgeExpired(); // expired values do not count against the limit
@@ -148,12 +173,15 @@ public sealed partial class PushStore : IDisposable
         if (ttlSec is null && data.ValueKind == JsonValueKind.Object && data.TryGetProperty("ttl", out var t)
             && t.ValueKind == JsonValueKind.Number && t.TryGetInt32(out var tt)) ttlSec = tt;
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-        var item = new PushItem(data.Clone(), now, ttlSec is > 0 ? now + ttlSec.Value * 1000L : null);
+        var item = new PushItem(data.Clone(), now, ttlSec is > 0 ? now + ttlSec.Value * 1000L : null) { Transient = transient };
         // ConcurrentDictionary does not make the capacity check and insertion atomic. The version belongs to the
         // mutation itself: a change event is applied only through this unbroken chain, so concurrent writers cannot
         // make the phone apply the same key in the wrong order.
         lock (_setLock)
         {
+            // A session-only write must never evict a durable value from the next disk snapshot.
+            if (transient && _items.TryGetValue(key, out var existing) && !existing.Transient)
+                return "key already has a persistent value";
             if (!_items.ContainsKey(key) && _items.Count >= MaxItems) return $"too many keys (max {MaxItems}); delete some first";
             // the event is built before anything changes: a value it cannot carry leaves the store as it was
             var change = NextVersion();
@@ -161,6 +189,7 @@ public sealed partial class PushStore : IDisposable
             try { ev = JsonSerializer.SerializeToElement(new { baseVersion = change.BaseVersion, version = change.Version, key, item }, WebJson); }
             catch (Exception ex) when (ex is JsonException or InvalidOperationException) { return "value cannot be sent to the phone: " + ex.Message; }
             _items[key] = item;
+            written = item;
             Interlocked.Exchange(ref _version, change.Version);
             Enqueue("push", ev);
         }
@@ -170,11 +199,15 @@ public sealed partial class PushStore : IDisposable
         return null;
     }
 
-    public bool Remove(string key)
+    public bool Remove(string key) => Remove(key, null);
+
+    internal bool Remove(string key, PushItem? expected)
     {
         (long BaseVersion, long Version) change;
         lock (_setLock)
         {
+            if (expected is not null && (!_items.TryGetValue(key, out var current) || !ReferenceEquals(current, expected)))
+                return false;
             if (!_items.TryRemove(key, out _)) return false;
             change = AdvanceVersion();
             EnqueuePushChange(new { baseVersion = change.BaseVersion, version = change.Version, key, item = (PushItem?)null });
@@ -200,18 +233,19 @@ public sealed partial class PushStore : IDisposable
     /// <summary>Raised after an event is queued, so live streams can deliver it right away.</summary>
     public event Action? Emitted;
 
-    public PanelEvent Emit(string kind, JsonElement? data = null)
+    /// <param name="phones">Only for these device ids (a rule's "Run on"); null = every phone.</param>
+    public PanelEvent Emit(string kind, JsonElement? data = null, IReadOnlyList<string>? phones = null)
     {
-        var e = Enqueue(kind, data);
+        var e = Enqueue(kind, data, phones);
         Emitted?.Invoke();
         return e;
     }
 
-    private PanelEvent Enqueue(string kind, JsonElement? data = null)
+    private PanelEvent Enqueue(string kind, JsonElement? data = null, IReadOnlyList<string>? phones = null)
     {
         lock (_evLock)
         {
-            var e = new PanelEvent(++_seq, kind, data?.Clone(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+            var e = new PanelEvent(++_seq, kind, data?.Clone(), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) { Phones = phones };
             _events.AddLast(e);
             while (_events.Count > MaxEvents)
             {
@@ -228,6 +262,9 @@ public sealed partial class PushStore : IDisposable
     /// <summary>Events after <paramref name="seq"/>, at most a minute old (a phone that was away does not get a flood).</summary>
     public IReadOnlyList<PanelEvent> Since(long seq)
     {
+        // every open stream asks this on every pass of its loop, and nearly always there is nothing new: the lock and
+        // the list are only taken when an event was queued since the caller last looked
+        if (Interlocked.Read(ref _seq) <= seq) return [];
         var cutoff = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60_000;
         lock (_evLock) return _events.Where(e => e.Seq > seq && e.At > cutoff).ToList();
     }
@@ -236,6 +273,11 @@ public sealed partial class PushStore : IDisposable
     private void PurgeExpired()
     {
         var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        // the phone's state frame reads the version once a second (and every state key's value with it): while no
+        // value is due, neither the lock nor the list below is taken
+        var due = false;
+        foreach (var kv in _items) if (kv.Value.ExpiresAt <= now) { due = true; break; }
+        if (!due) return;
         var removed = new List<string>();
         lock (_setLock)
         {
@@ -311,7 +353,7 @@ public sealed partial class PushStore : IDisposable
         {
             Directory.CreateDirectory(Path.GetDirectoryName(_dataPath)!);
             var tmp = _dataPath + ".tmp";
-            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(Snapshot()));
+            AppPaths.WriteAllTextPrivate(tmp, JsonSerializer.Serialize(Snapshot().Where(kv => !kv.Value.Transient).ToDictionary()));
             File.Move(tmp, _dataPath, overwrite: true);
             _saveRetryMs = SaveDelayMs;
         }

@@ -440,3 +440,67 @@ test('an enlarged camera goes back when the page changes', async ({ page }) => {
   await expect(page.locator('.cam-big')).toHaveCount(0);
   await expect(big.locator('.cam-img')).toHaveCount(2);
 });
+
+// "Highlight while a pushed value is on" (#2480): a frame over the widget, for whatever pushes the value.
+const push = (page, value, ttl) => page.evaluate(({ value, ttl }) => fetch(`/api/push/person-door${ttl ? `?ttl=${ttl}` : ''}`, { method: 'POST', body: JSON.stringify(value) }), { value, ttl });
+
+test('without a highlight key a pushed value changes nothing', async ({ page }) => {
+  await show(page);
+  await expect(page.locator('.cam-img.on')).toBeVisible();
+  await push(page, true);
+  await page.waitForTimeout(2500);
+  await expect(page.locator('.cam-frame')).toHaveCount(0);
+});
+
+test('a frame is up while the pushed value is on and moves nothing', async ({ page }) => {
+  const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
+  await show(page, { widget: { camera: CAM.id, highlightKey: 'person-door', caption: 'Door' } });
+  await expect(page.locator('.cam-img.on')).toBeVisible();
+  const frame = page.locator('.cam-frame');
+  await expect(frame).toBeHidden();
+  const boxes = () => page.evaluate(() => ['.w.cam', '.cam-img.on', '.cam-cap'].map((s) => JSON.stringify(document.querySelector(s).getBoundingClientRect())));
+  const before = await boxes();
+  await push(page, true);
+  await expect(frame).toBeVisible();
+  await expect(frame).toHaveAttribute('aria-label', 'person-door: On');
+  expect(await boxes()).toEqual(before);
+  // the warning colour, over the whole widget, and never in a tap's way
+  expect(await frame.evaluate((el) => {
+    const probe = document.createElement('i');
+    probe.style.color = 'var(--warn)';
+    document.body.append(probe);
+    const s = getComputedStyle(el), a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect();
+    return [s.borderTopColor === getComputedStyle(probe).color, s.pointerEvents, b.width - a.width <= 2, b.height - a.height <= 2];
+  })).toEqual([true, 'none', true, true]);
+  await push(page, false);
+  await expect(frame).toBeHidden();
+  for (const on of [1, 'on', { value: true }]) {
+    await push(page, on);
+    await expect(frame).toBeVisible();
+    await push(page, 'off');
+    await expect(frame).toBeHidden();
+  }
+  await push(page, true, 2);
+  await expect(frame).toBeVisible();
+  // the ttl runs out: the agent drops the value and says so by itself, the demo does once its values are read
+  await page.waitForTimeout(2200);
+  await page.evaluate(() => fetch('/api/push'));
+  await expect(frame).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test('the frame needs no picture and goes into the enlarged view and back', async ({ page }) => {
+  await show(page, { widget: { highlightKey: 'person-door', enlarge: true } });
+  await expect(page.locator('.cam-note')).toHaveText('Choose a camera in this widget’s settings');
+  await push(page, true);
+  await expect(page.locator('.w.cam .cam-frame')).toBeVisible();
+  await page.locator('.w.cam').click();
+  const big = page.locator('.cam-big .cam-frame');
+  await expect(big).toBeVisible();
+  await push(page, false);
+  await expect(big).toBeHidden();
+  await push(page, true);
+  await expect(big).toBeVisible();
+  await page.locator('.cam-big').click();
+  await expect(page.locator('.w.cam .cam-frame')).toBeVisible();
+});

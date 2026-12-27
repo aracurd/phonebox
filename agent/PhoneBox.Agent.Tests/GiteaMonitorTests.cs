@@ -403,6 +403,49 @@ public sealed class GiteaMonitorTests : IDisposable
         Assert.True(Lan.AllowedOverLan(new PathString("/api/gitea")));
     }
 
+    [Theory]
+    [InlineData("abc/../../admin/users")]
+    [InlineData("deadbeef?foo=1")]
+    [InlineData("not-hex!")]
+    public async Task HeadShaTraversalIsNeverRequested(string badSha)
+    {
+        var paths = new List<string>();
+        var handler = new ShaHandler(badSha, paths);
+        var path = Path.Combine(Path.GetTempPath(), $"pb-gitea-sha-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new ConfigStore(path);
+            store.Save($$"""{"gitea":{"enabled":true,"host":"{{Host}}","token":"{{Token}}"},"pages":[{"id":"p","title":"P","widgets":[{"type":"gitea","x":0,"y":0,"w":4,"h":3}]}]}""");
+            var monitor = new GiteaMonitor(store, Microsoft.Extensions.Logging.Abstractions.NullLogger<GiteaMonitor>.Instance, handler, new FakeTime(DateTimeOffset.UtcNow));
+            await monitor.Tick(CancellationToken.None);
+            // every request there may be: a bad id could hide in a query or walk out of /commits/ in the path
+            string[] expected = ["/api/v1/user", "/api/v1/repos/issues/search", "/api/v1/notifications", "/api/v1/repos/phonebox/agent/pulls/1"];
+            Assert.Empty(paths.Except(expected));
+            Assert.Null(Assert.Single(monitor.Snapshot().MyPrs).Ci);
+        }
+        finally { try { File.Delete(path); } catch { } }
+    }
+
+    private sealed class ShaHandler(string sha, List<string> paths) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var p = request.RequestUri!.AbsolutePath;
+            paths.Add(p);
+            var body = p switch
+            {
+                "/api/v1/user" => """{"login":"vadim"}""",
+                "/api/v1/repos/issues/search" when request.RequestUri.Query.Contains("created=true") =>
+                    """[{"number":1,"title":"PR","repository":{"full_name":"phonebox/agent"},"user":{"login":"vadim"}}]""",
+                "/api/v1/repos/issues/search" => "[]",
+                "/api/v1/notifications" => "[]",
+                "/api/v1/repos/phonebox/agent/pulls/1" => "{\"head\":{\"sha\":\"" + sha + "\"}}",
+                _ => "{}",
+            };
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+
     // ---------------------------------------------------------------- fakes
 
     private sealed class FakeTime(DateTimeOffset now) : TimeProvider

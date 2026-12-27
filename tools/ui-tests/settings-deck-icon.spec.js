@@ -21,6 +21,7 @@ async function openSettings(page, holdPicture = false, pictureBody = PICTURE) {
       if (target.includes('/api/config')) return Promise.resolve(new Response(JSON.stringify(uploads), { headers: { 'Content-Type': 'application/json' } }));
       // the editor's own upload: this very picture replaces the card's, without rebuilding the grid
       if (target.includes('/api/settings/shortcut-icon')) {
+        if (options.method === 'POST') window.__uploadType = new Request(url, options).headers.get('Content-Type');
         uploads.config.shortcuts[0].iconUpload = options.method !== 'DELETE';
         return Promise.resolve(new Response(JSON.stringify({ version: 1 }), { headers: { 'Content-Type': 'application/json' } }));
       }
@@ -157,8 +158,13 @@ test('an error from the picture a repaint replaced does not take the new picture
   // arrives after its address was revoked and after the new one is in place: that error must not win
   await page.evaluate(() => { window.__replacedPicture = document.querySelector('#deck .key:not(.add) .ki img'); });
   await page.setInputFiles('#editor input[type=file]', { name: 'icon.svg', mimeType: 'image/svg+xml', buffer: Buffer.from(PICTURE) });
-  await page.evaluate(() => { window.__newPicture = document.querySelector('#deck .key:not(.add) .ki img'); });
-  expect(await page.evaluate(() => window.__newPicture !== window.__replacedPicture)).toBe(true);
+  // the upload is read and sent before its picture lands: wait for that, not for a time
+  await page.waitForFunction(() => {
+    const now = document.querySelector('#deck .key:not(.add) .ki img');
+    if (!now || now === window.__replacedPicture) return false;
+    window.__newPicture = now;
+    return true;
+  });
   // the late error, dispatched by hand: the engine delivers it on its own schedule, not when a test can wait for it
   await page.evaluate(() => window.__replacedPicture.dispatchEvent(new Event('error')));
   expect(await page.evaluate(() => window.__newPicture.isConnected)).toBe(true); // the new picture stays on the card
@@ -175,4 +181,15 @@ test('removing an upload clears the custom preview even when the program has its
   await cards.nth(1).click();
   await cards.first().click();
   await expect(preview).toBeHidden();
+});
+
+test('shortcut icon uploads recognize an SVG without a browser-provided file type', async ({ page }) => {
+  await openSettings(page);
+  await page.locator('#editor input[type=file]').evaluate((input, svg) => {
+    const data = new DataTransfer();
+    data.items.add(new File([svg], 'icon.SVG'));
+    input.files = data.files;
+    input.dispatchEvent(new Event('change'));
+  }, PICTURE);
+  expect(await page.evaluate(() => window.__uploadType)).toBe('image/svg+xml');
 });

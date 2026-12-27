@@ -6,7 +6,7 @@
    (appearance.css). Only overlays that open over a still panel (the permission prompt, the page overview, sheets)
    blur what is behind them.
    The selectors sit on <html> because widgets read the metric colours with getComputedStyle(document.documentElement)
-   (see theme-instrument.css). This file targets Chromium 83 like the rest of the panel: no :is(), every color-mix() has
+   (see theme-instrument.css). This file targets Chromium 80 like the rest of the panel: no :is(), every color-mix() has
    a plain colour before it, and container units have a pixel fallback. */
 
 html[data-theme="depth"] {
@@ -180,6 +180,7 @@ html[data-theme="depth"] .p-sheet {
   backdrop-filter: blur(26px) saturate(170%);
 }
 html[data-theme="depth"] .toast { border-radius: 999px; }
+html[data-theme="depth"] body.toast-wrap .toast { border-radius: calc(24px * var(--toast-scale, 1)); }
 html[data-theme="depth"] #overview {
   background: linear-gradient(180deg, var(--dp-sheen) 0%, transparent 40%), var(--dp-window);
   -webkit-backdrop-filter: blur(30px) saturate(170%);

@@ -703,7 +703,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.klipper.title": "Klipper 프린터",
       "s.klipper.enable": "Klipper 프린터 읽기 (Klipper 프린터 위젯용)",
-      "s.klipper.hint": "Snapmaker U1처럼 Moonraker와 함께 Klipper를 실행하는 프린터용입니다. 에이전트는 로컬 네트워크를 통해 각 프린터의 상태를 읽기만 하며, 위젯에 표시되는 동안에만 읽습니다. G-code를 보내지 않으므로 인쇄를 시작하거나 멈추거나 바꿀 수 없습니다. IP 주소(포트를 바꾸지 않았다면 7125)를 입력하고 테스트를 누르세요. API 키는 Moonraker가 요구할 때만 필요하며, 휴대폰으로 절대 전송되지 않습니다. docs/KLIPPER.md를 참고하세요.",
+      "s.klipper.hint": "Snapmaker U1처럼 Moonraker와 함께 Klipper를 실행하는 프린터용입니다. 에이전트는 로컬 네트워크를 통해 각 프린터의 상태를 읽기만 하며, 위젯에 표시되는 동안에만 읽습니다. G-code를 보내지 않으므로 인쇄를 시작하거나 멈추거나 바꿀 수 없습니다. IP 주소(포트를 바꾸지 않았다면 7125)를 입력하고 테스트를 누르세요. API 키는 Moonraker가 요구할 때만 필요하며, 핸드폰으로 절대 전송되지 않습니다. docs/KLIPPER.md를 참고하세요.",
       "s.klipper.add": "＋ 프린터 추가",
       "s.klipper.name": "이름",
       "s.klipper.host": "IP 주소",

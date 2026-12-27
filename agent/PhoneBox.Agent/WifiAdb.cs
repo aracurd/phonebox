@@ -21,10 +21,14 @@ internal static partial class WifiAdb
     /// <summary>Body of the remembered-phone actions: the phone's serial number, and for an update its switch and USB / Wi-Fi choice.</summary>
     internal sealed record PhoneRequest(string? HwSerial, bool? AutoConnect = null, string? Prefer = null);
 
+    internal sealed record QrRequest(string? Id);
+
     /// <summary>What a request came to: <see cref="ErrorKind"/> is one of the fixed kinds below, never adb's text.</summary>
     /// <param name="Remembered">After a Connect: the phone is a remembered one now (just remembered, or remembered before).</param>
     internal sealed record Outcome(bool Ok, string? ErrorKind = null, bool Remembered = false)
     {
+        /// <summary>After a pairing: the name the phone's Wireless debugging has in adb's mDNS list ("adb-serial-id"). Not sent to the page.</summary>
+        public string? Guid { get; init; }
         public string? Error => ErrorKind is { } kind ? Messages.GetValueOrDefault(kind) : null;
     }
 
@@ -40,6 +44,7 @@ internal static partial class WifiAdb
         ["notPaired"] = "The phone refused the connection. Pair this computer first.",
         ["pairFailed"] = "ADB pairing failed. Open a new pairing code on the phone and check the pairing port.",
         ["connectFailed"] = "ADB connection failed. Check the address and port on the main Wireless debugging screen.",
+        ["qrNoPort"] = "Paired, but the phone's connection port was not found. Enter the address on the main Wireless debugging screen and connect.",
         ["identityMismatch"] = "Another device answered at the remembered address. Connect to the phone again.",
         ["saveFailed"] = "The change could not be saved, so nothing changed. Check that the PhoneBox settings folder can be written.",
     };
@@ -59,6 +64,15 @@ internal static partial class WifiAdb
             Answer(await RunAsync(cfg, request, pair: true, logs.CreateLogger("PhoneBox.Agent.WifiAdb"), ct, auto)));
         app.MapPost("/api/adb/wifi/connect", async (ConfigStore cfg, Request request, ILoggerFactory logs, [FromServices] AdbAutoConnect? auto, CancellationToken ct) =>
             Answer(await RunAsync(cfg, request, pair: false, logs.CreateLogger("PhoneBox.Agent.WifiAdb"), ct, auto)));
+        // pairing by QR code: a code is shown, asked about while it is on screen, and taken away
+        app.MapPost("/api/adb/wifi/qr", (ConfigStore cfg, Request request, ILoggerFactory logs, [FromServices] WifiAdbQr qr, [FromServices] AdbAutoConnect? auto) =>
+        {
+            if (AdbReverse.SessionEnding || AdbReverse.FindAdb(cfg.Get().AdbPath) is null) return Answer(new(false, "adb"));
+            var shown = qr.Start(new WifiAdbQr.Adb(cfg, logs.CreateLogger("PhoneBox.Agent.WifiAdb"), auto), request.Remember == true);
+            return Results.Ok(new { id = shown.Id, svg = shown.Svg, seconds = shown.Seconds });
+        });
+        app.MapGet("/api/adb/wifi/qr", (string? id, [FromServices] WifiAdbQr qr) => qr.Look(id) is { } s ? Results.Ok(s) : Results.NotFound());
+        app.MapPost("/api/adb/wifi/qr/hide", (QrRequest request, [FromServices] WifiAdbQr qr) => { qr.Hide(request.Id); return Results.Ok(new { ok = true }); });
         // the remembered phones (Settings › Phone connection): local only too, like the two above
         app.MapPost("/api/adb/wifi/phone", ([FromServices] AdbAutoConnect? auto, PhoneRequest request) =>
             Changed(auto is not null && request.HwSerial is { } hw ? auto.Update(hw, request.AutoConnect, request.Prefer) : AdbAutoConnect.ChangeResult.NotRemembered));
@@ -90,10 +104,10 @@ internal static partial class WifiAdb
         : Results.BadRequest(new { ok = false, errorKind = outcome.ErrorKind, error = outcome.Error });
 
     internal static async Task<Outcome> RunAsync(ConfigStore config, Request request, bool pair, ILogger log, CancellationToken ct,
-        AdbAutoConnect? auto = null)
+        AdbAutoConnect? auto = null, bool qr = false, string? serial = null)
     {
         if (!TryEndpoint(request.Address, out var address)) return new(false, "address");
-        if (pair && !IsCode(request.Code)) return new(false, "code");
+        if (pair && !(qr ? IsQrPassword(request.Code) : IsCode(request.Code))) return new(false, "code");
         if (AdbReverse.SessionEnding || AdbReverse.FindAdb(config.Get().AdbPath) is not { } exe) return new(false, "adb");
         // an automatic reconnect gives way (it is tried again later); another manual request does not
         if (!await Gate.WaitAsync(0, ct) && !(auto?.YieldToManual() == true && await Gate.WaitAsync(Timeout, ct))) return new(false, "busy");
@@ -102,15 +116,18 @@ internal static partial class WifiAdb
             var start = new ProcessStartInfo(exe);
             start.ArgumentList.Add(pair ? "pair" : "connect");
             start.ArgumentList.Add(address);
-            string? kind;
+            string? kind, guid = null;
             try
             {
                 // The code goes on standard input: adb asks for it when it is not an argument, and then it is in no command line.
                 var result = await ToolProcess.RunAsync(start, Timeout, ct, pair ? request.Code + "\n" : null);
                 kind = pair ? PairFailure(result.Output + "\n" + result.Error) : ConnectFailure(result.Output + "\n" + result.Error);
+                if (pair && kind is null && PairedGuid().Match(result.Output + "\n" + result.Error) is { Success: true } m) guid = m.Groups[1].Value;
             }
             catch (TimeoutException) { kind = "unreachable"; }
             catch (Exception ex) when (ex is IOException or Win32Exception or InvalidOperationException) { kind = "adb"; }
+            // the phone is known from a pairing: whoever answers must be it, or the connection is not kept
+            if (kind is null && !pair && serial is not null) kind = await CheckSerialAsync(exe, address, serial, ct);
             // adb's output is not logged: only the address and the kind of failure
             if (kind is null) log.LogInformation("Wi-Fi ADB: {Action} {Address}", pair ? "paired with" : "connected to", address);
             else log.LogWarning("Wi-Fi ADB: {Action} {Address} failed ({Kind})", pair ? "pairing with" : "connecting to", address, kind);
@@ -118,12 +135,32 @@ internal static partial class WifiAdb
             // remembered when asked; a phone remembered before is connected again too, which ends a Disconnect (box ticked or not)
             if (kind is null && !pair && auto is not null && (request.Remember == true || auto.HasPhones))
                 remembered = await RememberAsync(exe, address, auto, request.Remember == true, ct);
-            return new(kind is null, kind, remembered);
+            return new(kind is null, kind, remembered) { Guid = guid };
         }
         finally
         {
             Gate.Release();
         }
+    }
+
+    /// <summary>Null when the device connected at <paramref name="address"/> reports <paramref name="serial"/>; else it is disconnected.</summary>
+    private static async Task<string?> CheckSerialAsync(string exe, string address, string serial, CancellationToken ct)
+    {
+        async Task<string> Adb(params string[] args)
+        {
+            var start = new ProcessStartInfo(exe);
+            foreach (var a in args) start.ArgumentList.Add(a);
+            return (await ToolProcess.RunAsync(start, Timeout, ct)).Output.Trim();
+        }
+        string? kind;
+        try { kind = await Adb("-s", address, "shell", "getprop", "ro.serialno") == serial ? null : "identityMismatch"; }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception or OperationCanceledException) { kind = "connectFailed"; }
+        if (kind is null) return null;
+        // also when the check was given up (the code was hidden meanwhile): an unchecked device does not stay connected
+        try { await ToolProcess.RunAsync(new ProcessStartInfo(exe) { ArgumentList = { "disconnect", address } }, Timeout, CancellationToken.None); }
+        catch (Exception ex) when (ex is IOException or TimeoutException or Win32Exception) { }
+        ct.ThrowIfCancellationRequested();
+        return kind;
     }
 
     /// <summary>
@@ -170,6 +207,12 @@ internal static partial class WifiAdb
     }
 
     internal static bool IsCode(string? code) => code is { Length: 6 } && code.All(char.IsAsciiDigit);
+
+    /// <summary>The password of a QR code (<see cref="WifiAdbQr"/>): letters and digits, so nothing adb's prompt could take for the end.</summary>
+    private static bool IsQrPassword(string? password) => password is { Length: >= 12 and <= 64 } && password.All(char.IsAsciiLetterOrDigit);
+
+    [GeneratedRegex(@"Successfully paired to \S+ \[guid=(\S+)\]", RegexOptions.CultureInvariant)]
+    private static partial Regex PairedGuid();
 
     /// <summary>
     /// An IPv4 address in its usual four-part form, or an IPv6 address in brackets, on this network (see

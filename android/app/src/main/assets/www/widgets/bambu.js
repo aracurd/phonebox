@@ -1,4 +1,4 @@
-import { API, LOCALE, PANEL_HEADERS, agentClock, ago, api, curPage, fmtDur, fmtHM, h, pages, t } from '../main.js';
+import { API, LOCALE, PANEL_HEADERS, agentClock, ago, api, curPage, fmtDur, fmtHM, h, pages, t, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -33,8 +33,8 @@ const CAM_STATE = {
 
 /** The finish time: the clock time, with the weekday when it is not today. */
 function finishAt(ms) {
-  const d = new Date(Date.now() + ms);
-  const day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ';
+  const d = wallTime(clockNow() + ms);
+  const day = d.toDateString() === wallNow().toDateString() ? '' : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ';
   return day + fmtHM(d);
 }
 
@@ -204,7 +204,7 @@ W.bambu = {
       // the camera of a printer keeps its picture while the card is drawn again, so it does not go blank
       const list = h('div', 'bb-list', ...printers.map((p) => card(p, o, on ? camOf(p.name).el : null)));
       // a request that failed keeps the last answer on screen, and says how old it is
-      box.replaceChildren(...[failed && data.at ? h('div', 'st-error', t('w.bambu.stale', { age: ago(data.at) })) : null, list].filter(Boolean));
+      box.replaceChildren(...[failed && data.at ? h('div', 'st-error', t('w.bambu.stale', { age: ago(data.at, Date.now()) })) : null, list].filter(Boolean));
       if (on) loop();
     };
     const tick = every(10000, async () => { await load(); if (data && !failed) data.at = Date.now(); render(); });

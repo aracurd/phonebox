@@ -93,7 +93,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.computerTime.hint": "Seuls les noms des applications et le temps par jour sont conservés, sur cet ordinateur, pendant 30 jours : ni titres de fenêtres, ni adresses, ni documents. Le temps compte quand l’ordinateur est utilisé, pas quand il est inactif, verrouillé ou en veille. Le téléphone ne reçoit que les totaux et les applications principales que montre son widget. Désactiver arrête l’enregistrement ; Effacer supprime ce qui a été enregistré.",
       "s.computerTime.idle": "Arrêter de compter après (minutes sans clavier ni souris)",
       "s.computerTime.ignore": "Applications à ignorer, une par ligne",
-      "s.computerTime.ignoreHint": "Une application ignorée n’est pas du tout enregistrée, et ses temps déjà enregistrés sont supprimés quand vous sauvegardez les paramètres. Cliquez sur une application enregistrée pour l’ignorer :",
+      "s.computerTime.ignoreHint": "Une application ignorée n’est pas du tout enregistrée, et ses temps déjà enregistrés sont supprimés quand vous enregistrez les paramètres. Cliquez sur une application enregistrée pour l’ignorer :",
       "s.computerTime.ignoreApp": "Ignorer {app}",
       "s.computerTime.none": "Rien d’enregistré pour l’instant",
       "s.computerTime.clear": "Effacer les temps enregistrés",
@@ -493,7 +493,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.computerTime.title": "컴퓨터 사용 시간",
       "s.computerTime.enable": "각 앱이 앞에 있던 시간 기록(컴퓨터 사용 시간 위젯용)",
-      "s.computerTime.hint": "앱 이름과 하루 사용 시간만 이 컴퓨터에 30일 동안 보관합니다. 창 제목, 주소, 문서는 보관하지 않습니다. 시간은 컴퓨터를 사용하는 동안에만 세고, 유휴 상태이거나 잠겨 있거나 절전 중일 때는 세지 않습니다. 휴대폰은 위젯이 보여 주는 합계와 많이 쓴 앱만 받습니다. 끄면 기록이 멈추고, 지우기는 기록된 내용을 삭제합니다.",
+      "s.computerTime.hint": "앱 이름과 하루 사용 시간만 이 컴퓨터에 30일 동안 보관합니다. 창 제목, 주소, 문서는 보관하지 않습니다. 시간은 컴퓨터를 사용하는 동안에만 세고, 유휴 상태이거나 잠겨 있거나 절전 중일 때는 세지 않습니다. 핸드폰은 위젯이 보여 주는 합계와 많이 쓴 앱만 받습니다. 끄면 기록이 멈추고, 지우기는 기록된 내용을 삭제합니다.",
       "s.computerTime.idle": "시간 세기를 멈출 시점(키보드나 마우스를 쓰지 않은 시간, 분)",
       "s.computerTime.ignore": "무시할 앱, 한 줄에 하나씩",
       "s.computerTime.ignoreHint": "무시한 앱은 전혀 기록되지 않으며, 저장하면 이미 기록된 내용도 삭제됩니다. 기록된 앱을 클릭하면 무시합니다:",

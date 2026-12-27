@@ -282,6 +282,35 @@ public sealed class BambuCameraTests : IDisposable
         Assert.Equal(4 * 1024 * 1024, BambuJpegStream.MaxPictureBytes);
     }
 
+    [Theory]
+    [InlineData("removed")]
+    [InlineData("code")]
+    [InlineData("off")]
+    public async Task ASaveThatRemovesThePrinterChangesItsCodeOrSwitchesBambuOffEndsTheStreamAtOnce(string change)
+    {
+        var store = Store();
+        var (camera, runs, _) = Make(store);
+        using var _ = camera;
+        camera.Frame(null, "p/w", "X2D");
+        await WaitForRuns(runs, 1);
+        var run = Assert.Single(runs).Run;
+        // a save that changes nothing for this printer keeps the stream
+        camera.SettingsSaved();
+        Assert.False(run.Disposed);
+        var text = File.ReadAllText(_path);
+        text = change switch
+        {
+            "removed" => text.Replace($$"""{"name":"X2D","host":"{{Host}}","serial":"{{Serial}}","accessCode":"{{Code}}"}""", ""),
+            "code" => text.Replace(Code, "87654321"),
+            _ => text.Replace("""{"enabled":true""", """{"enabled":false"""),
+        };
+        Assert.NotEqual(File.ReadAllText(_path), text);
+        File.WriteAllText(_path, text);
+        File.SetLastWriteTimeUtc(_path, DateTime.UtcNow.AddSeconds(5));
+        camera.SettingsSaved();
+        Assert.True(run.Disposed); // at once, not when the 30 s lease runs out
+    }
+
     [Fact]
     public async Task AStreamThatBringsNoPictureIsTriedAgain()
     {
@@ -403,16 +432,34 @@ public sealed class BambuCameraTests : IDisposable
     [Fact]
     public async Task APrinterWithoutFfmpegIsToldSo()
     {
-        var (camera, runs, _) = Make(Store(), ffmpeg: null);
+        // The printer's own stream is tried too, and there is no printer: nothing is left to try. "No printer" is one that
+        // hangs up at once, so the stream ends for certain on every system. Not the real port 6000: a program of the
+        // machine's own may take the connection there and never answer. Nor a port bound without listening: macOS drops
+        // a connection to it without a word, and each such wait takes a deadline to end.
+        using var noPrinter = new TcpListener(IPAddress.Loopback, 0);
+        noPrinter.Start();
+        using var stop = new CancellationTokenSource();
+        var hangUp = Task.Run(async () =>
+        {
+            while (!stop.IsCancellationRequested)
+                try { (await noPrinter.AcceptTcpClientAsync(stop.Token)).Dispose(); }
+                catch (SocketException) { } // that one connection failed: the next one is still hung up on
+                catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException) { return; }
+        });
+        var (camera, runs, advance) = Make(Store(), ffmpeg: null, jpegPort: ((IPEndPoint)noPrinter.LocalEndpoint).Port);
         using var _ = camera;
         camera.Frame(null, "p/w", "X2D");
-        // the printer's own stream is tried too, and there is no printer: nothing is left to try
-        for (var i = 0; i < 40 && camera.Frame(null, "p/w", "X2D").State == "starting"; i++)
+        // the limit only keeps a hang from running for ever
+        var until = Environment.TickCount64 + 60_000;
+        while (camera.Frame(null, "p/w", "X2D").State == "starting" && Environment.TickCount64 < until)
         {
             camera.Tick();
             await Task.Delay(50);
+            advance(100); // the clock moves here too, so an attempt that hangs is tried again, as on a real one
         }
         var answer = camera.Frame(null, "p/w", "X2D");
+        stop.Cancel();
+        await hangUp;
         Assert.Equal((503, "no-ffmpeg"), (answer.Status, answer.State));
         Assert.Empty(runs);
     }

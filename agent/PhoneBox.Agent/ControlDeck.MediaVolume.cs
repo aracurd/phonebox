@@ -22,7 +22,7 @@ public readonly record struct MediaVolumeResult(MediaVolumeOutcome Outcome, Audi
 public sealed partial class ControlDeck
 {
     // Friendly player names (MediaAppName.Friendly) whose player id does not name their process (Firefox's id is a hash)
-    private static readonly string[] KnownPlayers = ["Chrome", "Edge", "Firefox", "Spotify", "VLC", "Apple Music"];
+    private static readonly string[] KnownPlayers = ["Chrome", "Edge", "Firefox", "Zen", "Spotify", "VLC", "Apple Music"];
 
     /// <summary>The mixer sessions of the app that plays <paramref name="media"/>; empty when none is found.</summary>
     internal static IReadOnlyList<DeckSession> MediaSessions(string? sourceId, string? app, IEnumerable<DeckSession> sessions)

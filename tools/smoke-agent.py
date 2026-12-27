@@ -1,5 +1,7 @@
 """Launch one built/downloaded agent with isolated settings and validate its real API."""
-import argparse,json,pathlib,re,ssl,subprocess,tempfile,time,urllib.request,urllib.error,os
+import argparse,json,pathlib,re,ssl,subprocess,sys,tempfile,time,urllib.request,urllib.error,os
+sys.dont_write_bytecode=True
+import widget_catalog
 p=argparse.ArgumentParser();p.add_argument('executable');p.add_argument('--version',required=True);p.add_argument('--port',type=int,default=18765);args=p.parse_args()
 exe=pathlib.Path(args.executable).resolve()
 if os.name!='nt':exe.chmod(exe.stat().st_mode|0o111)
@@ -7,7 +9,7 @@ base=f'http://127.0.0.1:{args.port}'
 with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
  config=pathlib.Path(work)/'config.json'
  # one shortcut with no program icon of its own (builtin:), for the uploaded-picture checks below
- config.write_text(json.dumps({'deviceSerial':'__smoke_no_device__','updates':{'auto':False},'claude':{'phoneApprovals':False},'pages':[{'template':'home'}],'rules':[],'shortcuts':[{'id':'smoke-art','label':'Art','cmd':'builtin:lock'}],'steam':{'enabled':False,'apiKey':'smoke-steam-key'},'lan':{'enabled':False,'token':'smoke-lan-key','webhookToken':'smoke-webhook-key'},'homeAssistant':{'token':'smoke-ha-token'},'discord':{'enabled':False,'clientSecret':'smoke-discord-secret'},'mqtt':{'enabled':False,'host':'broker.invalid','username':'smoke-mqtt-user','password':'smoke-mqtt-password','subscriptions':[{'topic':'smoke/secret-topic/+','key':'smoke-key'}],'actions':[{'id':'smoke-door','kind':'button','topic':'smoke/secret-action','payload':'smoke-secret-payload'}]}}))
+ config.write_text(json.dumps({'deviceSerial':'__smoke_no_device__','updates':{'auto':False},'claude':{'phoneApprovals':False},'pages':[{'template':'home'}],'rules':[],'shortcuts':[{'id':'smoke-art','label':'Art','cmd':'builtin:lock'}],'steam':{'enabled':False,'apiKey':'smoke-steam-key'},'lan':{'enabled':False,'token':'smoke-lan-key','webhookToken':'smoke-webhook-key'},'homeAssistant':{'token':'smoke-ha-token'},'cameras':{'sources':[{'id':'smoke-cam','name':'Door','kind':'rtsp','url':'rtsp://u:smoke-cam-pass@127.0.0.1/s'}]},'calendars':[{'id':'smokecal01','name':'Cal','url':'http://127.0.0.1:9/smoke-cal-secret.ics'}],'feeds':[{'id':'smokefeed1','name':'Feed','url':'http://127.0.0.1:9/rss?t=smoke-feed-secret'}],'websites':{'enabled':False,'sites':[{'id':'smoke-site','name':'Site','url':'http://127.0.0.1:9/?t=smoke-site-secret'}]},'discord':{'enabled':False,'clientSecret':'smoke-discord-secret'},'mqtt':{'enabled':False,'host':'broker.invalid','username':'smoke-mqtt-user','password':'smoke-mqtt-password','subscriptions':[{'topic':'smoke/secret-topic/+','key':'smoke-key'}],'actions':[{'id':'smoke-door','kind':'button','topic':'smoke/secret-action','payload':'smoke-secret-payload'}]}}))
  # A Windows helper may briefly inherit the agent's log handle. Keep capture outside the config directory
  # and let the temporary file's delete-on-close semantics handle it without masking configuration cleanup errors.
  with tempfile.TemporaryFile(mode='w+b') as log:
@@ -25,7 +27,13 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
     assert time.monotonic()<deadline,'API readiness deadline exceeded'
     time.sleep(.3)
    assert get('/api/info')['version']==args.version,'Artifact version differs'
+   # the panel marks its own quota requests (?panel=1); that, no mark and an odd value all answer with the quotas
+   for mark in ('','?panel=1','?panel=x'):
+    try:assert isinstance(get('/api/quotas'+mark).get('providers'),list),f'/api/quotas{mark} has no providers'
+    except urllib.error.HTTPError as e:raise AssertionError(f'/api/quotas{mark} answered {e.code}') from e
    catalog=get('/api/catalog');assert {'stack','codexbar'}<={w['type'] for w in catalog['widgets']}
+   assert catalog['widgets']==widget_catalog.widgets(),'The agent and the Python tools put the widget catalog together differently'
+   assert b'W.numpad' in urllib.request.urlopen(base+'/panel/widgets/numpad/widget.js',timeout=3).read(),'Widget folder missing from artifact'
    assert b'W.stack' in urllib.request.urlopen(base+'/panel/widgets/stack.js',timeout=3).read(),'Stack module missing from artifact'
    try:urllib.request.urlopen(urllib.request.Request(base+'/api/settings',headers={'Origin':'https://foreign.example'}),timeout=3)
    except urllib.error.HTTPError as error:assert error.code==403
@@ -53,7 +61,7 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
    settings=urllib.request.urlopen(base+'/api/settings',timeout=3).read()
    assert b'smoke-mqtt-password' not in settings and json.loads(settings)['mqtt']['passwordSet'] is True,'MQTT password in the settings'
    assert [(x['topic'],x['key']) for x in json.loads(settings)['mqtt']['subscriptions']]==[('smoke/secret-topic/+','smoke-key')],'MQTT subscriptions in the settings'
-   secrets=(b'smoke-steam-key',b'smoke-lan-key',b'smoke-webhook-key',b'smoke-ha-token',b'smoke-discord-secret')
+   secrets=(b'smoke-steam-key',b'smoke-lan-key',b'smoke-webhook-key',b'smoke-ha-token',b'smoke-discord-secret',b'smoke-cam-pass',b'smoke-cal-secret',b'smoke-feed-secret',b'smoke-site-secret')
    assert not any(x in settings for x in secrets),'A key in a plain local settings request'
    # the settings page itself gets them, and saving the copy without them keeps them
    def page_settings():return urllib.request.urlopen(urllib.request.Request(base+'/api/settings',headers={'Sec-Fetch-Site':'same-origin','Sec-Fetch-Mode':'cors','Sec-Fetch-Dest':'empty'}),timeout=3).read()
@@ -79,6 +87,7 @@ with tempfile.TemporaryDirectory(prefix='phonebox-smoke-') as work:
    assert status(art)==(200,'image/svg+xml'),'Upload-only request did not serve the upload'
    assert status('/api/settings/shortcut-icon?id=smoke-art','DELETE')[0]==200,'Icon removal failed'
    assert status(art)[0]==404,'Upload-only request answered after the upload was removed'
+   for q in ('','?reload=1','?reload=true'):assert status('/api/refresh'+q,'POST')[0]==200,'Refresh refused '+q
    print(json.dumps({'version':args.version,'os':get('/api/info')['os'],'cpu':state['pc']['cpu'],'ramTotalGb':state['pc']['ramTotalGb'],'processGroups':len(procs['groups']),'widgets':len(catalog['widgets']),'foreignOrigin':403,'usbWithoutKey':401}))
   except BaseException:
    log.seek(0);print(log.read().decode(errors='replace'))

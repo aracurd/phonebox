@@ -313,6 +313,23 @@ public sealed partial class BatteryMonitor
             || (candidate.Charging == true && existing.Charging != true)
             || (candidate.Charging == existing.Charging && candidate.Level > existing.Level);
 
+    /// <summary>
+    /// Frees the entries of <paramref name="pending"/> that are done and drops them from the list, in place; returns
+    /// how many were freed. Used for overlapped requests given up before Windows completed them (PaOverlappedIo).
+    /// </summary>
+    internal static int ReleaseFinished<T>(List<T> pending, Func<T, bool> done, Action<T> free)
+    {
+        var freed = 0;
+        for (var i = pending.Count - 1; i >= 0; i--)
+        {
+            if (!done(pending[i])) continue;
+            free(pending[i]);
+            pending.RemoveAt(i);
+            freed++;
+        }
+        return freed;
+    }
+
 #if WINDOWS
     private static readonly Guid HidInterfaceGuid = new("4D1E55B2-F16F-11CF-88CB-001111000030");
     // Synapse 4 runs as RazerAppEngine; Synapse 3 runs as Razer Synapse 3 / Razer Synapse Service.
@@ -554,8 +571,28 @@ public sealed partial class BatteryMonitor
         return (buf, false);
     }
 
+    /// <summary>
+    /// Requests whose cancel had not completed when they were given up: Windows may still write to their buffer and
+    /// OVERLAPPED, so those and the event stay allocated until the event is set (closing the device handle completes
+    /// the request), and the next request frees them.
+    /// </summary>
+    private static readonly List<(IntPtr Event, IntPtr Overlapped, GCHandle Buffer)> PaLateIo = [];
+    private static readonly Lock PaLateIoLock = new();
+
+    private static void FreeFinishedLateIo()
+    {
+        lock (PaLateIoLock)
+            ReleaseFinished(PaLateIo, io => WaitForSingleObject(io.Event, 0) == 0, io =>
+            {
+                Marshal.FreeHGlobal(io.Overlapped);
+                io.Buffer.Free();
+                CloseHandle(io.Event);
+            });
+    }
+
     private static int PaOverlappedIo(bool isWrite, SafeFileHandle handle, byte[] buf, int timeoutMs)
     {
+        FreeFinishedLateIo();
         var ev = CreateEventW(IntPtr.Zero, true, false, IntPtr.Zero);
         if (ev == IntPtr.Zero) return -2;
         var pinBuf = GCHandle.Alloc(buf, GCHandleType.Pinned);
@@ -579,7 +616,12 @@ public sealed partial class BatteryMonitor
                 {
                     CancelIoEx(handle, ovMem);
                     if (WaitForSingleObject(ev, 200) != 0)
-                        return -2; // driver did not complete cancellation in time; keep buffer pinned in finally
+                    {
+                        // the driver did not complete the cancel in time: finally leaves these allocated, and a later
+                        // request frees them once the request is done
+                        lock (PaLateIoLock) PaLateIo.Add((ev, ovMem, pinBuf));
+                        return -2;
+                    }
                     ioPending = false;
                     // If the operation completed just before CancelIoEx took effect, preserve the completion.
                     if (GetOverlappedResult(handle, ovMem, out var lateTransferred, false))

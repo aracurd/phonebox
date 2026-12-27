@@ -57,6 +57,31 @@ public sealed class PlexControl : IDisposable
     /// <summary>Whether an enabled page shows a Plex widget. Read from the current config on every call.</summary>
     internal static bool Shown(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type is "plex-queue" or "plex-playlists");
 
+    /// <summary>Whether an enabled page shows a plex-queue widget with its player buttons (on unless switched off, #1840).</summary>
+    internal static bool ButtonsShown(AgentConfig cfg) => cfg.Widgets(enabledPagesOnly: true).Any(w => w.Type == "plex-queue" && w.Bool("controls") != false);
+
+    /// <summary>The Companion command of a player button; null for any other action.</summary>
+    private static string? Button(string action) => action switch
+    {
+        "play" => "play",
+        "pause" => "pause",
+        "next" => "skipNext",
+        "prev" => "skipPrevious",
+        _ => null,
+    };
+
+    /// <summary>What the player says it won't take right now, in the words the Spotify queue uses. A player that lists nothing takes everything.</summary>
+    private static JsonArray Disallows(string? controllable)
+    {
+        var can = (controllable ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        var no = new JsonArray();
+        if (can.Length == 0) return no;
+        if (!can.Contains("playPause")) { no.Add("pausing"); no.Add("resuming"); }
+        if (!can.Contains("skipNext")) no.Add("skipping_next");
+        if (!can.Contains("skipPrevious")) no.Add("skipping_prev");
+        return no;
+    }
+
     /// <summary>Whether an enabled page shows a plex-playlists widget that shows this action. A widget with a non-empty "ids" list shows only those; any other "ids" counts as absent.</summary>
     internal static bool PlaylistShown(AgentConfig cfg, string? id) => cfg.Widgets(enabledPagesOnly: true).Where(w => w.Type == "plex-playlists").Any(w =>
         w.Opt("ids") is not { ValueKind: JsonValueKind.Array } ids || ids.GetArrayLength() == 0
@@ -196,7 +221,8 @@ public sealed class PlexControl : IDisposable
                 var queue = at < 0 ? [] : items.Skip(at + 1).Take(30).ToList();
                 foreach (var item in queue) keys[item.Id] = item.Key;
                 value = new() { ["connected"] = true, ["playing"] = playing, ["current"] = at < 0 ? null : Track(items[at]),
-                    ["queue"] = new JsonArray(queue.Select(i => (JsonNode)Track(i)).ToArray()) };
+                    ["queue"] = new JsonArray(queue.Select(i => (JsonNode)Track(i)).ToArray()),
+                    ["disallows"] = Disallows((string?)timeline.Attribute("controllable")) };
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
@@ -244,7 +270,7 @@ public sealed class PlexControl : IDisposable
         finally { _readGate.Release(); }
     }
 
-    /// <summary>{ connected, playing, current, queue[] } with tracks { id, name, artist }, or { connected:false, error }. Nothing else from Plex is passed on.</summary>
+    /// <summary>{ connected, playing, current, queue[] } with tracks { id, name, artist } and, with a current track, disallows[]; or { connected:false, error }. Nothing else from Plex is passed on.</summary>
     public async Task<JsonObject> Snapshot(CancellationToken ct) =>
         Shown(_config.Get()) ? (await Latest(ct)).Value : new() { ["connected"] = false, ["error"] = NoWidget };
 
@@ -282,6 +308,8 @@ public sealed class PlexControl : IDisposable
             var s = Current();
             // the gate comes first: with no Plex widget on an enabled page nothing is sent
             if (action == "play-queued" && !Shown(_config.Get())) return new(false, NoWidget);
+            var button = Button(action);
+            if (button is not null && !ButtonsShown(_config.Get())) return new(false, NoWidget);
             if (action == "playlist" && !PlaylistShown(_config.Get(), id)) return new(false, NoPlaylistWidget);
             if (action == "play-queued")
             {
@@ -292,6 +320,15 @@ public sealed class PlexControl : IDisposable
                 if (entry.Settings != s) return new(false, SettingsChanged);
                 if (!entry.Keys.TryGetValue(id!, out var key)) return new(false, "That queue item is no longer available");
                 return await Command(s, $"skipTo?type=music&key={Uri.EscapeDataString(key)}&playQueueItemID={id}", ct);
+            }
+            if (button is { } press)
+            {
+                // the player is asked first: it may be stopped, or be playing from a server that isn't this one
+                var entry = await Latest(ct);
+                if (entry.Value["connected"]?.GetValue<bool>() != true) return new(false, entry.Value["error"]?.GetValue<string>() ?? ServerDown);
+                if (entry.Settings != s) return new(false, SettingsChanged);
+                if (entry.Value["current"] is null) return new(false, entry.Value["error"]?.GetValue<string>() ?? "Nothing is playing on the Plex player");
+                return await Command(s, press + "?type=music", ct);
             }
             if (action == "playlist")
             {

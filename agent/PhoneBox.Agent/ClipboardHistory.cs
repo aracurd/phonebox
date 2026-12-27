@@ -169,15 +169,19 @@ public sealed class ClipboardHistory(ConfigStore config, ILogger<ClipboardHistor
         return text;
     }
 
-    private static string? Read()
+    private static string? Read() => ReadUnmarked().Text;
+
+    /// <summary>The clipboard's text (on an STA thread), or Marked when the app that copied it, a password manager say,
+    /// asked for it to be left out of clipboard history and monitors.</summary>
+    internal static (string? Text, bool Marked) ReadUnmarked()
     {
         var data = System.Windows.Forms.Clipboard.GetDataObject();
-        if (data is null) return null;
-        if (data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || data.GetDataPresent("Clipboard Viewer Ignore")) return null;
+        if (data is null) return (null, false);
+        if (data.GetDataPresent("ExcludeClipboardContentFromMonitorProcessing") || data.GetDataPresent("Clipboard Viewer Ignore")) return (null, true);
         if (data.GetDataPresent("CanIncludeInClipboardHistory") && data.GetData("CanIncludeInClipboardHistory") is MemoryStream ms
-            && ms.Length >= 4 && BitConverter.ToInt32(ms.ToArray(), 0) == 0) return null;
-        return data.GetDataPresent(System.Windows.Forms.DataFormats.UnicodeText)
-            ? data.GetData(System.Windows.Forms.DataFormats.UnicodeText) as string : null;
+            && ms.Length >= 4 && BitConverter.ToInt32(ms.ToArray(), 0) == 0) return (null, true);
+        return (data.GetDataPresent(System.Windows.Forms.DataFormats.UnicodeText)
+            ? data.GetData(System.Windows.Forms.DataFormats.UnicodeText) as string : null, false);
     }
 #endif
 }

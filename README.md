@@ -36,7 +36,8 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 
 <p align="center">
   <a href="https://ersinkoc.github.io/phonebox/"><b>Try the live demo</b></a> ·
-  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Download</b></a> ·
+  <a href="#windows-installer"><b>Download for Windows</b></a> ·
+  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>All downloads</b></a> ·
   <a href="#quick-start"><b>Quick start</b></a>
 </p>
 
@@ -52,15 +53,15 @@ Windows, Linux and macOS. No root, PhoneBox account or cloud service required.</
 <sub>Example layouts with demo data.</sub></p>
 
 PhoneBox pairs a full-screen **Android app** with a small **desktop agent**. Build your panel in a browser-based
-visual editor: **164 widgets**, **33 templates**, multiple pages and a live preview. Connect several phones with
+visual editor: **172 widgets**, **36 templates**, multiple pages and a live preview. Connect several phones with
 their own layouts, or switch one phone between paired computers.
 
 ## What you can do
 
 | Use it for | What appears on the phone |
 |---|---|
-| **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, GPU details and process controls |
-| **AI coding** | Claude, Codex, Grok, Antigravity and Mistral Vibe quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
+| **PC monitoring** | CPU, GPU, RAM, disks, network and ping; charts, CPU and GPU details and process controls |
+| **AI coding** | Claude, Codex, GitHub Copilot, Grok, Antigravity, Mistral Vibe and other quotas, reset times and burn-rate forecasts; local Claude Code, Codex, OpenCode and Cursor sessions (native and inside WSL), plus Grok, Antigravity, Pi, Gentle Shell, WorkBuddy, Vibe, Cline and Hermes sessions; GitHub reviews and CI status; a local LLM router (llama-swap) |
 | **Touch controls** | App and URL shortcuts, key combinations and macros; application audio, microphone, media, OBS and system controls through [Control Deck](docs/CONTROL-DECK.md) |
 | **Everyday use** | Now Playing, internet radio, clocks, weather, calendars, Slack mentions, prayer times, notes, checklists, pomodoro and timers |
 | **Automation** | Webhook values and notifications, MQTT, Home Assistant controls and dashboards, and rules that react to activity on the computer |
@@ -84,6 +85,28 @@ works without either. Release agents include .NET, so you do not need to install
 
 ### 1. Install the desktop agent
 
+#### Windows installer
+
+For **Windows 10/11 x64**, without a terminal:
+
+1. Open the [latest release](https://github.com/ersinkoc/phonebox/releases/latest) and, under **Assets**, download
+   `PhoneBox-<version>-win-x64-setup.exe`.
+2. Run it. It needs no administrator rights. Leave **Start PhoneBox now** ticked at the end.
+3. Double-click the PhoneBox icon next to the clock to open the settings (by default <http://127.0.0.1:8765>).
+
+> **Windows may show a warning:** the installer is not code-signed yet, so SmartScreen may say "Windows protected your PC".
+> If you downloaded it from this repository's releases page, choose **More info → Run anyway**. If Smart App Control
+> blocks it, there is no such choice; keep that protection on and see the
+> [installation warnings](docs/SETUP.md#quick-start).
+
+The installer does not include adb, which a **USB** connection needs: run `winget install Google.PlatformTools` in a
+terminal, or use the setup script below, which offers to install it. **Wi-Fi** works without adb.
+
+The installer does not install the phone app either: with the phone connected over USB, choose
+**General → Install the phone app** in the settings.
+
+#### Setup script
+
 **Windows 10/11 x64 or Windows 11 ARM64** — paste into a normal PowerShell window:
 
 ```powershell
@@ -96,9 +119,14 @@ irm https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/ersinkoc/phonebox/main/setup.sh | bash
 ```
 
-Setup downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
+The script downloads the latest release, checks its SHA-256 checksum, offers missing dependencies and start-at-login,
 and opens the settings at <http://127.0.0.1:8765>. It can also install the Android app over USB.
-Run setup again to update or repair the installation while keeping settings and pairings.
+Run it again to update or repair the installation while keeping settings and pairings.
+
+> **Official downloads only:** PhoneBox is free and is published only on this repository's
+> [releases page](https://github.com/ersinkoc/phonebox/releases) (and by the setup scripts above, which download from it).
+> It has no other website. A copy-cat site has served a modified "PhoneBox" download that, according to a report we
+> received, installs a cryptocurrency miner; if you ran an agent from anywhere else, see [SECURITY.md](SECURITY.md#official-downloads).
 
 > **Windows signing:** release agents are still unsigned: SignPath Foundation accepted PhoneBox and test signing works, and releases are signed once its release certificate is issued.
 > SmartScreen or antivirus software may warn or block them. See the [code signing policy](#code-signing-policy)
@@ -139,6 +167,9 @@ Swipe, tap the page dots or use the phone's volume keys to move between pages.
   scoop install main/adb phonebox/phonebox
   ```
 
+- **Linux packages:** a `.deb` (Debian, Ubuntu) and an `.rpm` (Fedora, openSUSE) for x64 and ARM64, and a `.tar.gz`
+  that keeps the run bit, on every [release](https://github.com/ersinkoc/phonebox/releases/latest); see
+  [Linux packages](docs/GUIDE.md#linux-packages-deb-and-rpm).
 - **From source:** see the [installation guide](docs/SETUP.md#other-ways-to-install) and [development guide](docs/DEVELOPMENT.md).
 - **winget:** manifests are prepared in [packaging/winget](packaging/winget); see the installation guide for details.
 
@@ -179,6 +210,7 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 |---|---|
 | [Installation and connections](docs/SETUP.md) | Setup options, warnings, manual and source installs, USB, Wi-Fi, Tailscale, updates, uninstall and troubleshooting |
 | [User guide](docs/GUIDE.md) | Template gallery, widgets, AI integrations, editor, Claude Code prompts, webhooks and automation rules |
+| [DeepSeek Harness prompts](docs/DSH.md) | The DSH plugin that shows approval prompts on the phone, its configuration and troubleshooting |
 | [Appearance](docs/APPEARANCE.md) | Fonts, surfaces, presets, inheritance and live preview |
 | [Control Deck](docs/CONTROL-DECK.md) | Audio, media, OBS, shortcuts, tasks, protocols, dependencies and platform limits |
 | [Discord widget](docs/DISCORD.md) | Creating the Discord application, connecting it, controls and troubleshooting |
@@ -188,13 +220,28 @@ Musl Linux (such as Alpine) has no release build. See the [full compatibility ta
 | [Klipper printers](docs/KLIPPER.md) | Snapmaker U1 and other Klipper printers with Moonraker, and the Klipper printer widget |
 | [Bambu Lab printers](docs/BAMBU.md) | Connecting Bambu Lab printers on your network and the Bambu Lab printer widget |
 | [OctoPrint printers](docs/OCTOPRINT.md) | OctoPi and other OctoPrint servers, and the OctoPrint printer widget |
+| [TrueNAS and Unraid](docs/TRUENAS.md) | Reading a TrueNAS or Unraid server with a read-only API key, and the NAS widget |
 | [Website status](docs/WEBSITES.md) | Checking your websites from the computer, the Website status widget and the "a website is down" rule |
 | [Jellyfin](docs/JELLYFIN.md) | Connecting a Jellyfin server and the Jellyfin widget: now playing, continue watching and latest additions |
+| [Internet box](docs/FREEBOX.md) | Connecting a Freebox (Free, France) and the Internet box widget: connection, devices, ports, Wi-Fi, system and history |
 | [Steam widgets](docs/STEAM.md) | Steam friends and friend activity, and the Steam Web API key |
+| [RTSS FPS source](docs/RTSS.md) | Reading live FPS from RivaTuner Statistics Server on Windows in the Games widget |
+| [Gitea](docs/GITEA.md) | Pull requests on your own Gitea server: waiting for your review, your own with their CI state, and unread notifications; read-only |
+| [Mail](docs/MAIL.md) | Unread counts of your IMAP accounts and, as an option, the latest senders and subjects |
+| [Task board (Trello)](docs/TRELLO.md) | Your open Trello cards by due date, read-only |
+| [Task board (GitHub)](docs/GITHUB-TASKS.md) | The task lists of your labelled GitHub issues, to read and, if you allow it, to tick |
+| [Task board (Microsoft To Do)](docs/MICROSOFT-TODO.md) | Your Microsoft To Do tasks by due date, read-only |
+| [WorkBuddy](docs/WORKBUDDY.md) | How far each WorkBuddy chat's task list has got and what its last turn changed, read from its own files |
+| [Watch-style notifications](docs/WATCH-NOTIFICATIONS.md) | A full-screen page that shows a notification the way a smartwatch does |
+| [Pet characters](docs/PET-CHARACTERS.md) | Drawing your own character for the Pet widget from PNG frames |
+| [Community add-ons](docs/COMMUNITY-ADDONS.md) | Programs, extensions and characters other people made, with what each one sends outside your computer |
 | [GitHub Copilot CLI](docs/COPILOT-CLI.md) | A Copilot CLI session's state on the panel, through its hooks and the webhook API |
 | [QNAP NAS](docs/QNAP.md) | Running the agent in Container Station |
+| [Synology NAS](docs/SYNOLOGY.md) | Running the agent in Container Manager |
 | [Development](docs/DEVELOPMENT.md) | Architecture, local demo, builds, tests, widget sources and isolated agent runs |
 | [Contributing](CONTRIBUTING.md) | Contribution scope, review expectations, privacy and required checks |
+| [Where a feature goes](docs/INTEGRATION-GUIDE.md) | For contributors: which widget, setting or file a new feature belongs in |
+| [Roadmap](docs/ROADMAP.md) | What is planned, being built, open for a contributor or waiting |
 | [Changelog](CHANGELOG.md) | Release history and unreleased changes |
 | [Release checklist](docs/RELEASING.md) | Maintainer build, signing and publication workflow |
 
@@ -202,25 +249,9 @@ The [UMIDIGI BISON extras](extras/umidigi-bison) contain the reversible, no-root
 
 ## Community add-ons
 
-Add-ons are written and maintained by their authors. PhoneBox doesn't review or ship them. They run with your own
-rights on the computer and can change PhoneBox settings through `PUT /api/settings`, so read what an add-on does
-before you install it. `GET /api/settings` leaves out keys and tokens for them, but that is not a login: a program on
-your computer can imitate the settings page.
-
-| Add-on | What it does | What it sends outside the PC |
-|---|---|---|
-| [PhoneBox Games Tab](https://github.com/lucasaz/phonebox-games-tab) (Windows) | A Games page with live FPS, cover art and play time, through the push API and a Custom HTML widget | Store / Xbox apps' package names, with the Windows display language and region, to the Microsoft Store catalog (`displaycatalog.mp.microsoft.com`); Steam games' app IDs to the Steam store (`store.steampowered.com`), for the cover address; the phone loads cover images from Microsoft's image servers and from Steam's, whose URL contains the game's Steam app ID |
-| [PhoneBox for GNOME](https://github.com/Gabrielmororo180/phonebox-gnome) (Linux, GNOME) | CPU and the Claude session quota in the GNOME top bar; a click opens the panel, with page tabs, right below it. Also works as a desktop widget | Nothing of its own; the panel it opens makes the same requests as on the phone, such as the weather from `api.open-meteo.com` (see [PRIVACY.md](PRIVACY.md)) |
-| [Phonebox Keyboard Addon](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox) (Windows) | Global keyboard shortcuts for direct page navigation, plus Next / Previous controls and a tray settings panel | Nothing; it only calls the local agent on `127.0.0.1`|
-| [PhoneBox Spellbox](https://github.com/OtosanX/phonebox-spellbox) (Windows) | A companion app and a WoW Forever add-on: spells, action bars, macros, items and pet controls on the panel, through the push API and a Custom HTML widget | Character and action-bar data, launcher labels and pictures you add, to your paired PhoneBox panels only; no other server |
-| [DeskPane](https://github.com/tomarai85/deskpane) (iPhone, iOS 15+) | An unofficial iPhone app built from the iOS companion in [ios/PhoneBox](ios/PhoneBox/README.md), with an iOS look, built and signed by its author, not by PhoneBox; a [TestFlight beta](https://testflight.apple.com/join/9BQYYgP9) for people who don't build with Xcode (TestFlight itself needs iOS 16 or later) | Nothing of its own; the panel makes the same requests as in the Android app, such as the weather from `api.open-meteo.com` (see [PRIVACY.md](PRIVACY.md)). TestFlight sends crash reports, usage data such as session and install counts, and feedback you choose to send, to Apple and the developer |
-| [PhoneBox Reminders](https://github.com/Varucard/phonebox-reminders) (Windows) | Reminders and alarms written in a note on the panel and shown as PhoneBox notifications, through the push API, Note, Pushed value and Custom HTML widgets. Adds one page and two shortcuts to the PhoneBox settings, a desktop shortcut that opens a window to manage reminders from the computer, a Startup shortcut with a background PowerShell process, one Task Scheduler task per reminder, and a copy of `config.json` (which can hold your PhoneBox keys) in its folder; its uninstaller removes all of them | Nothing; it only calls the local agent on `127.0.0.1` |
-| [PhoneBox Homelab](https://github.com/Rontaro/phonebox-homelab) (Linux server, e.g. Raspberry Pi) | A Homelab page for a server on your network: machine stats, Docker containers, Sonarr / Radarr downloads, imports with posters and the coming week, Jellyfin, Pi-hole, Uptime Kuma, backup age, and alerts when a monitor goes down; optional Epic free games and Steam wishlist deals. A Python script (standard library) on the server pushes over the Wi-Fi webhook port with the certificate pinned by SHA-256, read by a Custom HTML widget; read-only towards the server and its services, it only writes its own cache and state in `~/.cache/phonebox-homelab` | The server's state to your PhoneBox PC over the Wi-Fi port; read-only requests to the services you configure on your network; the phone loads posters from the HTTPS URL Sonarr / Radarr give (usually `image.tmdb.org` / `artworks.thetvdb.com`), or through an image proxy if you set one in the widget; the URL says which title it is (`POSTERS=0` turns them off). Opt-in only: your country to the Epic Games Store (`store-site-backend-static.ak.epicgames.com`), your SteamID64 and wishlist app IDs to Steam (`api.steampowered.com`, `store.steampowered.com`) |
-| [PhoneBox NOX9GO panels](https://github.com/Pacoaldev/phonebox-widget) (Bun) | Live NOX9GO gateway state on the panel: routing topology, requests in flight, combo flow, connection health, a provider HUD, a latency and incident radar, the context and completion ratio, a bottleneck watcher and a connection inspector, through the push API and Custom HTML widgets | The bridge connects to `NOX9GO_URL` and `PHONEBOX_URL`, both loopback by default. It reads the dashboard with a read-only device token (or the CLI token if supplied) and sends data to PhoneBox through `/api/push/<key>` and `/api/notify`. Changing either URL can send data or credentials to a different host. Paired panels display provider and model names, request and token counts, latencies, statuses, and dashboard alert text when notifications are enabled. |
-| [PhoneBox FGO](https://github.com/Rontaro/phonebox-fgo) | A Fate/Grand Order (NA or JP) page and Home tile: the running events and campaigns, summon banners with a gallery of the featured servants, the daily reset and the weekly master missions. Two Custom HTML widgets that read the public Atlas Academy API from the phone; the optional installer adds one page, one tile and one shortcut | Nothing from the PC; the phone asks `api.atlasacademy.io` for game data and `static.atlasacademy.io` for pictures, the same requests for everyone, with no account or key. Small banners and pictures go through the public image resizer `wsrv.nl`, whose URL holds the Atlas Academy picture address (`--no-proxy` turns it off) |
-| [PhoneBox CYD](https://github.com/mattabott/phonebox-cyd) (ESP32 "Cheap Yellow Display", Linux tested) | The panel on a 2.8" ESP32-2432S028R touchscreen connected by USB: seven fixed pages (Home, AI quotas, sessions and GitHub, system, processes, shortcuts, music) in English or Italian. Firmware for the board plus a Python bridge that reads the agent's local API on `127.0.0.1` and sends it over the serial port; touches control media, volume, mute and the shortcuts in your settings. The bridge reads PhoneBox's `config.json` directly and uses only the shortcuts, weather location and language from it (that file also holds your integration keys), and opens a local control port on `127.0.0.1:8781` for taps, toasts, backlight, screenshots and the choice of computer. Optionally it shows other computers that run PhoneBox too (a tap on the Home header switches, and a page after Home shows them all): you pair each with the link from **Pair a phone over Wi-Fi**, and the bridge reads it as a paired phone does, over HTTPS to its Wi-Fi port with the certificate pinned by SHA-256 and its Wi-Fi key, which it keeps in `~/.config/phonebox-cyd/computers.json` (owner-only); that computer lists the display among its phones. With other computers paired, the bridge also pushes each one's name, connection, state, CPU, GPU, RAM, download speed and Claude quota to this PC's agent every 2 s (`/api/push/cyd-computers` on `127.0.0.1`; `--no-panel` stops it), and its `add-page` command, which you run yourself, adds a page with a Custom HTML widget to PhoneBox's settings, so the phone shows them all too. It uses internal agent endpoints and was tested with 0.11.0 | The weather for the coordinates in PhoneBox's weather settings, from `api.open-meteo.com` every 10 minutes, a minute later after a failed request, or sooner when PhoneBox's settings change. Only with other computers paired: requests to their PhoneBox Wi-Fi port (on your network or Tailscale) for the data of the one on screen and the display's commands to it, and `/api/state` every 2 s and `/api/quotas` every 30 s from each of them, for the pages that show them all. Nothing else; the display has no network access |
-| [Polvo](https://github.com/FabioCastilho/phonebox-pet-polvo) (any system) | A character for the Pet widget: a pixel-art octopus who reads, types, runs tests and celebrates along with your AI coding sessions. Only PNG frames and a `pet.json` to copy into the `pets` folder (see [docs/PET-CHARACTERS.md](docs/PET-CHARACTERS.md)); no code runs | Nothing; the agent serves the frames to your paired panels only |
-| [PhoneBox plane radar](https://github.com/christophe034/phonebox-plane-radar) (Windows, Linux, macOS; Python) | Plane radar page: live aircraft around your place on a map, with routes, filters and notifications for low passes, helicopters, rare or military aircraft; plus an animated rain radar page | Your place's coordinates to adsb.lol (or adsb.fi) every 15 s, nearby callsigns to adsbdb.com, rain tiles from RainViewer (optional); the place name and map area to OpenStreetMap once, at install |
+Add-ons by other people extend PhoneBox: a GNOME top-bar applet, an ESP32 touchscreen, an iPhone app, a homelab
+page, keyboard shortcuts, a plane radar, game pages and more. [See them all, with what each one sends outside your
+computer →](docs/COMMUNITY-ADDONS.md)
 
 ## Security & privacy
 

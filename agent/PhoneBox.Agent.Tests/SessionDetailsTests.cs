@@ -32,6 +32,67 @@ public sealed class SessionDetailsTests : IDisposable
     }
 
     [Fact]
+    public void CodexFindsAGrowingRolloutEvenWhenItsWriteTimeStaysOld()
+    {
+        var file = Rollout(40);
+        var stamp = DateTime.UtcNow.AddHours(-5);
+        void Append(object payload)
+        {
+            File.AppendAllText(file, Line("event_msg", payload));
+            File.SetLastWriteTimeUtc(file, stamp);
+        }
+
+        Append(new { type = "task_complete" });
+        Assert.Empty(_monitor.ReadCodex(_root));
+        Assert.Empty(_monitor.ReadCodex(_root, rescan: true));
+
+        Append(new { type = "task_started", turn_id = "next" });
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+        // A quiet scan must not lose a session that was just rediscovered.
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+
+        Append(new { type = "task_complete", turn_id = "next" });
+        Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
+    }
+
+    [Fact]
+    public void CodexFindsAppendsWhileTheRolloutWriterStaysOpen()
+    {
+        var file = Rollout(40);
+        using var writer = new FileStream(file, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+        void Append(string type)
+        {
+            writer.Write(Encoding.UTF8.GetBytes(Line("event_msg", new { type, turn_id = "next" })));
+            writer.Flush();
+        }
+
+        // Simulate a writer that was already open when the rollout aged out. Closing it between
+        // appends would let Windows update the directory entry before discovery can read it.
+        Append("token_count");
+        File.SetLastWriteTimeUtc(file, DateTime.UtcNow.AddHours(-5));
+        Assert.Empty(_monitor.ReadCodex(_root));
+
+        Append("task_started");
+        Assert.Equal("busy", Assert.Single(_monitor.ReadCodex(_root, rescan: true)).Status);
+        Append("task_complete");
+        Assert.Equal("completed", Assert.Single(_monitor.ReadCodex(_root)).Outcome);
+    }
+
+    [Fact]
+    public void CodexDoesNotReviveAnOldRolloutWhenItShrinks()
+    {
+        var file = Rollout();
+        var stamp = DateTime.UtcNow.AddHours(-5);
+        File.AppendAllText(file, Line("event_msg", new { type = "task_complete" }));
+        File.SetLastWriteTimeUtc(file, stamp);
+        Assert.Empty(_monitor.ReadCodex(_root));
+
+        File.WriteAllText(file, Line("session_meta", new { cwd = "/work/project" }));
+        File.SetLastWriteTimeUtc(file, stamp);
+        Assert.Empty(_monitor.ReadCodex(_root, rescan: true));
+    }
+
+    [Fact]
     public void CodexUsesRecentRolloutEventsWhenTheFileTimeLags()
     {
         var file = Rollout();
@@ -308,6 +369,45 @@ public sealed class SessionDetailsTests : IDisposable
         (rows, folders) = _monitor.ReadExtraClaude([], pid => true);
         Assert.Empty(rows);
         Assert.Empty(folders);
+    }
+
+    [Fact]
+    public void AnExtraClaudeFolderKeptOutOfTheQuotaCardsStillShowsItsSessions()
+    {
+        var remote = Path.Combine(_root, "claude-remote");
+        Directory.CreateDirectory(Path.Combine(remote, "sessions"));
+        File.WriteAllText(Path.Combine(remote, "sessions", "4456.json"),
+            JsonSerializer.Serialize(new { pid = 4456, sessionId = "abcdef34-remote", cwd = "/srv/app", status = "idle" }));
+
+        var (rows, _) = _monitor.ReadExtraClaude([new() { Label = "remote", Dir = remote, NoQuota = true }], pid => pid == 4456);
+
+        Assert.Equal("claude:abcdef34-remote", Assert.Single(rows).Id);
+    }
+
+    [Fact]
+    public void ExtraCodexHomesShowTheirSessionsMarkedWithTheirLabelAndIdsThatDontClash()
+    {
+        var file = Rollout();
+        var home = Path.Combine(_root, "homes", "codex-work");
+        var copy = Path.Combine(home, "sessions", "2026", "10", "01", Path.GetFileName(file)); // the same rollout name in both homes
+        Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+        File.Copy(file, copy);
+        ClaudeCredentialDir[] homes = [new() { Label = "work", Dir = home }, new() { Label = "typo", Dir = Path.Combine(_root, "missing") }];
+
+        var plain = Assert.Single(_monitor.ReadCodex(Path.Combine(_root, DateTime.Now.ToString("yyyy"))));
+        var marked = Assert.Single(_monitor.ReadExtraCodex(homes));
+        Assert.Equal("codex", marked.Tool);
+        Assert.StartsWith("codex:", marked.Id);
+        Assert.NotEqual(plain.Id, marked.Id);
+        Assert.Equal(plain.Id + "@work", marked.Id);
+        Assert.Equal(plain.Name + " · work", marked.Name);
+        Assert.Equal("project · work", marked.Project);
+        Assert.DoesNotContain(home, JsonSerializer.Serialize(marked));
+
+        // read one after the other, each root keeps its own discovery and details
+        Assert.Single(_monitor.ReadCodex(Path.Combine(_root, DateTime.Now.ToString("yyyy"))));
+        Assert.Single(_monitor.ReadExtraCodex(homes));
+        Assert.Empty(_monitor.ReadExtraCodex([]));
     }
 
     [Fact]

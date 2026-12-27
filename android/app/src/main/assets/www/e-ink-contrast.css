@@ -1,0 +1,147 @@
+/* E-ink › High contrast (Settings › Display, #2273), off by default: main.js puts .e-ink-contrast on <body> only with
+   E-ink screen on and the White theme (not Paper). An e-ink screen dithers light greys and tints into dots, so
+   surfaces are plain white, outlines black and thick, and a state shows by its shape or by inversion, never by a tint
+   alone. Colour stays, but solid: it reads on colour e-ink and turns dark grey on the others.
+   Selectors are written out for Chromium 80 (old-engine-css.spec.js); :not(#_), which matches everything, only lifts
+   a rule over the White theme's own. */
+body.e-ink-contrast[data-theme="white"] {
+  --muted: #333;
+  --dim: #444;
+  --line: #000;
+  --card-hi: #fff;
+  --card-rgb: 255, 255, 255;
+  --accent: #000;
+  --cpu: #0047c2;
+  --gpu: #006b3c;
+  --ram: #7a14b0;
+  --disk: #b03a00;
+  --net: #0047c2;
+  --up: #006b3c;
+  --ok: #006b3c;
+  --err: #c4001a;
+  --warn: #b03a00;
+  --info: #0047c2;
+  --ping: #b03a00;
+  --gputemp: #c4001a;
+  --hotspot: #c4001a;
+  --gpupower: #006b3c;
+  --gpuclock: #7a14b0;
+  --cputemp: #c4001a;
+  --cpupower: #0047c2;
+}
+
+/* ---------- page ---------- plain white: the soft colours behind the cards would be dithered (a wallpaper is the user's) */
+body.e-ink-contrast[data-theme="white"] { background: #fff; }
+body.e-ink-contrast[data-theme="white"]::before { display: none; }
+
+/* ---------- cards ---------- a border switched off in Appearance, and widgets without a frame, stay as they are */
+body.e-ink-contrast[data-theme="white"] .card { border-width: 2px; box-shadow: none; }
+body.e-ink-contrast[data-theme="white"] .w[data-widget-border="true"] { border-width: 2px !important; }
+body.e-ink-contrast[data-theme="white"] .w .q-card { border-width: 2px; }
+body.e-ink-contrast[data-theme="white"] .art-wrap { box-shadow: none; }
+body.e-ink-contrast[data-theme="white"] .w[data-widget-surface="flat"] { background: var(--tile-card); }
+body.e-ink-contrast[data-theme="white"] .w-title:not(#_) { color: var(--text); }
+body.e-ink-contrast[data-theme="white"] .clock .colon,
+body.e-ink-contrast[data-theme="white"] .w-stat canvas,
+body.e-ink-contrast[data-theme="white"] .sess.idle { opacity: 1; } /* an idle session keeps its hollow dot */
+body.e-ink-contrast[data-theme="white"] .sess.waiting { background: #fff; border: 2px solid var(--err); }
+
+/* ---------- keys ---------- */
+body.e-ink-contrast[data-theme="white"] .key:not(.k-cover):not(#_) {
+  background: #fff;
+  border: 2px solid #000;
+  box-shadow: none;
+}
+body.e-ink-contrast[data-theme="white"] .key:not(.toggle):not(.k-cover)::before { display: none; } /* the faded colour layer of an engine without color-mix() */
+body.e-ink-contrast[data-theme="white"] .key.k-cover { border: 2px solid #000; }
+body.e-ink-contrast[data-theme="white"] .key .k-label { font-weight: 700; }
+body.e-ink-contrast[data-theme="white"] .key:active { transform: none; filter: none; }
+body.e-ink-contrast[data-theme="white"] .key:not(.k-cover):not(#_):active { background: #000; }
+body.e-ink-contrast[data-theme="white"] .key:not(.k-cover):not(#_):active .k-label,
+body.e-ink-contrast[data-theme="white"] .key:not(.k-cover):not(#_):active .k-icon { color: #fff; -webkit-text-fill-color: #fff; }
+body.e-ink-contrast[data-theme="white"] .key.busy { opacity: 1; border-style: dashed; }
+/* a toggle's dot: hollow when off, solid when on */
+body.e-ink-contrast[data-theme="white"] .key.toggle.on { filter: none; }
+body.e-ink-contrast[data-theme="white"] .key.toggle::before { box-sizing: border-box; width: 12px; height: 12px; border: 2px solid #000; background: #fff; box-shadow: none; }
+body.e-ink-contrast[data-theme="white"] .key.toggle.on::before { background: #000; box-shadow: none; }
+body.e-ink-contrast[data-theme="white"] .key.toggle:not(.k-cover):active::before { border-color: #fff; }
+
+/* ---------- buttons and controls ---------- colours chosen in a widget's Appearance still win */
+body.e-ink-contrast[data-theme="white"] .w:not([data-widget-controls]) { --widget-control-bg: #fff; }
+body.e-ink-contrast[data-theme="white"] .w:not([data-widget-sliders]) { --widget-slider-fill: #000; --widget-slider-track: #fff; }
+body.e-ink-contrast[data-theme="white"] .pomo-btns button { border: 1px solid #000; }
+body.e-ink-contrast[data-theme="white"] .deck-channel,
+body.e-ink-contrast[data-theme="white"] .deck-button,
+body.e-ink-contrast[data-theme="white"] .deck-hold,
+body.e-ink-contrast[data-theme="white"] .chip,
+body.e-ink-contrast[data-theme="white"] .chip-btn { background-image: none; border-color: #000; }
+body.e-ink-contrast[data-theme="white"] .deck-button.selected,
+body.e-ink-contrast[data-theme="white"] .deck-button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #000; }
+
+/* these answered a press with a tint only */
+body.e-ink-contrast[data-theme="white"] .ic:active,
+body.e-ink-contrast[data-theme="white"] .proc:active,
+body.e-ink-contrast[data-theme="white"] .cl-edit-b:active,
+body.e-ink-contrast[data-theme="white"] .cl-ed-x:active { box-shadow: inset 0 0 0 2px #000; }
+
+/* ---------- tracks ---------- white with a black outline: the filled part is the only dark one */
+body.e-ink-contrast[data-theme="white"] .track,
+body.e-ink-contrast[data-theme="white"] .bt-bar,
+body.e-ink-contrast[data-theme="white"] .cpt-bar,
+body.e-ink-contrast[data-theme="white"] .qr-bar-track,
+body.e-ink-contrast[data-theme="white"] .ib-bar,
+body.e-ink-contrast[data-theme="white"] .jf-bar,
+body.e-ink-contrast[data-theme="white"] .fc-bar,
+body.e-ink-contrast[data-theme="white"] .deck-meter,
+body.e-ink-contrast[data-theme="white"] .vb,
+body.e-ink-contrast[data-theme="white"] .w-media .bar::before {
+  background: #fff;
+  outline: 1px solid #000;
+  outline-offset: -1px; /* a scrolling list would cut an outline outside */
+}
+/* a track colour chosen in the widget's Appearance wins */
+body.e-ink-contrast[data-theme="white"] .w .vb { background: var(--widget-slider-track, #fff); }
+body.e-ink-contrast[data-theme="white"] .w-media .bar .fill,
+body.e-ink-contrast[data-theme="white"] .w-media .bar .fill::after { background: #d00000; }
+body.e-ink-contrast[data-theme="white"] input[type=range]::-webkit-slider-runnable-track { outline: 1px solid #000; }
+body.e-ink-contrast[data-theme="white"] .w:not([data-widget-sliders]) input[type=range]:not(.deck-slider):not(.deck-mic-big-slider)::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, #000 var(--p, 50%), #fff var(--p, 50%));
+}
+body.e-ink-contrast[data-theme="white"] input[type=range]::-webkit-slider-thumb { box-shadow: none; }
+
+/* ---------- dials ---------- a thin black circle under a thick arc */
+body.e-ink-contrast[data-theme="white"] .q-dial .bg,
+body.e-ink-contrast[data-theme="white"] .g-dial .bg,
+body.e-ink-contrast[data-theme="white"] .qr-dual-dial .bg { stroke: #000; stroke-width: 1.5; }
+
+/* ---------- dots ---------- hollow, and solid for the current one: --line is black here */
+body.e-ink-contrast[data-theme="white"] #dots i:not(.on),
+body.e-ink-contrast[data-theme="white"] .stack-dot:not(.active):not(.on),
+body.e-ink-contrast[data-theme="white"] .q-dot:not(.active) { box-sizing: border-box; background: #fff; border: 1.5px solid #000; }
+
+body.e-ink-contrast[data-theme="white"] .dot.on,
+body.e-ink-contrast[data-theme="white"] .sess .st { box-shadow: none; } /* no glow */
+
+/* ---------- approval card ---------- Allow is solid with a tick, Deny outlined with a cross, the risk a solid strip with a
+   warning sign: they stay apart in black and white too */
+body.e-ink-contrast[data-theme="white"] #approval { background: #fff; }
+body.e-ink-contrast[data-theme="white"] .ap-card:not(#_) { background: #fff; border: 3px solid #000; box-shadow: none; }
+body.e-ink-contrast[data-theme="white"] .ap-count { background: #fff; border: 1px solid #000; color: #000; }
+body.e-ink-contrast[data-theme="white"] .ap-tool { font-weight: 800; }
+body.e-ink-contrast[data-theme="white"] .ap-desc { color: #000; }
+body.e-ink-contrast[data-theme="white"] .ap-detail:not(#_),
+body.e-ink-contrast[data-theme="white"] .ap-custom input:not(#_) { border: 2px solid #000; }
+body.e-ink-contrast[data-theme="white"] .ap-custom input:not(#_):focus { outline: 2px solid #0047c2; outline-offset: 1px; }
+body.e-ink-contrast[data-theme="white"] .ap-risk:not(#_) { background: #b00018; border-color: #b00018; color: #fff; font-weight: 800; }
+body.e-ink-contrast[data-theme="white"] .ap-risk::before { content: "\26A0\FE0E  "; }
+body.e-ink-contrast[data-theme="white"] .ap-btn { border: 3px solid #000; }
+body.e-ink-contrast[data-theme="white"] .ap-btn.allow { background: #000; color: #fff; }
+body.e-ink-contrast[data-theme="white"] .ap-btn.deny:not(#_),
+body.e-ink-contrast[data-theme="white"] .ap-btn.always:not(#_),
+body.e-ink-contrast[data-theme="white"] #approval.with-choices #apSkip { background: #fff; color: #000; border: 3px solid #000; }
+body.e-ink-contrast[data-theme="white"] .ap-btn.always:not(#_) { border-style: double; border-width: 6px; }
+body.e-ink-contrast[data-theme="white"] #apAllow::before,
+body.e-ink-contrast[data-theme="white"] #apAlways::before { content: "\2713\FE0E  "; }
+body.e-ink-contrast[data-theme="white"] #apDeny::before { content: "\2715\FE0E  "; }
+body.e-ink-contrast[data-theme="white"] .ap-btn:not(#_):active { transform: none; background: #555; color: #fff; }
+body.e-ink-contrast[data-theme="white"] .ap-opt { background: #fff; border: 2px solid #000; }

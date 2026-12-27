@@ -1,0 +1,28 @@
+// Custom HTML widget editor label: the opt-in audio spectrum option (#917).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": { "Receive the audio spectrum": "Receive the audio spectrum", "Receive OBS state": "Receive OBS state", "Control OBS": "Control OBS" } },
+  "tr": { "catalog": { "Receive the audio spectrum": "Ses spektrumunu al", "Receive OBS state": "OBS durumunu al", "Control OBS": "OBS'yi kontrol et" } },
+  "de": { "catalog": { "Receive the audio spectrum": "Audiospektrum empfangen", "Receive OBS state": "OBS-Status empfangen", "Control OBS": "OBS steuern" } },
+  "fr": { "catalog": { "Receive the audio spectrum": "Recevoir le spectre audio", "Receive OBS state": "Recevoir l'état d'OBS", "Control OBS": "Contrôler OBS" } },
+  "es": { "catalog": { "Receive the audio spectrum": "Recibir el espectro de audio", "Receive OBS state": "Recibir el estado de OBS", "Control OBS": "Controlar OBS" } },
+  "it": { "catalog": { "Receive the audio spectrum": "Ricevi lo spettro audio", "Receive OBS state": "Ricevi lo stato di OBS", "Control OBS": "Controlla OBS" } },
+  "pt": { "catalog": { "Receive the audio spectrum": "Receber o espetro de áudio", "Receive OBS state": "Receber o estado do OBS", "Control OBS": "Controlar o OBS" } },
+  "pt-BR": { "catalog": { "Receive the audio spectrum": "Receber o espectro de áudio", "Receive OBS state": "Receber o estado do OBS", "Control OBS": "Controlar o OBS" } },
+  "ro": { "catalog": { "Receive the audio spectrum": "Primește spectrul audio", "Receive OBS state": "Primește starea OBS", "Control OBS": "Controlează OBS" } },
+  "nl": { "catalog": { "Receive the audio spectrum": "Audiospectrum ontvangen", "Receive OBS state": "OBS-status ontvangen", "Control OBS": "OBS bedienen" } },
+  "pl": { "catalog": { "Receive the audio spectrum": "Odbieraj widmo dźwięku", "Receive OBS state": "Odbieraj stan OBS", "Control OBS": "Steruj OBS" } },
+  "ru": { "catalog": { "Receive the audio spectrum": "Получать спектр звука", "Receive OBS state": "Получать состояние OBS", "Control OBS": "Управлять OBS" } },
+  "el": { "catalog": { "Receive the audio spectrum": "Λήψη του φάσματος ήχου", "Receive OBS state": "Λήψη της κατάστασης του OBS", "Control OBS": "Έλεγχος του OBS" } },
+  "vi": { "catalog": { "Receive the audio spectrum": "Nhận phổ âm thanh", "Receive OBS state": "Nhận trạng thái OBS", "Control OBS": "Điều khiển OBS" } },
+  "zh": { "catalog": { "Receive the audio spectrum": "接收音频频谱", "Receive OBS state": "接收 OBS 状态", "Control OBS": "控制 OBS" } },
+  "ja": { "catalog": { "Receive the audio spectrum": "オーディオスペクトルを受信", "Receive OBS state": "OBS の状態を受信", "Control OBS": "OBS を操作" } },
+  "ko": { "catalog": { "Receive the audio spectrum": "오디오 스펙트럼 받기", "Receive OBS state": "OBS 상태 받기", "Control OBS": "OBS 제어" } },
+  "id": { "catalog": { "Receive the audio spectrum": "Terima spektrum audio", "Receive OBS state": "Terima status OBS", "Control OBS": "Kontrol OBS" } },
+  "th": { "catalog": { "Receive the audio spectrum": "รับสเปกตรัมเสียง", "Receive OBS state": "รับสถานะ OBS", "Control OBS": "ควบคุม OBS" } },
+  "uk": { "catalog": { "Receive the audio spectrum": "Отримувати спектр звуку", "Receive OBS state": "Отримувати стан OBS", "Control OBS": "Керувати OBS" } },
+  "hi": { "catalog": { "Receive the audio spectrum": "ऑडियो स्पेक्ट्रम प्राप्त करें", "Receive OBS state": "OBS की स्थिति प्राप्त करें", "Control OBS": "OBS नियंत्रित करें" } },
+  "cs": { "catalog": { "Receive the audio spectrum": "Přijímat zvukové spektrum", "Receive OBS state": "Přijímat stav OBS", "Control OBS": "Ovládat OBS" } },
+  "ar": { "catalog": { "Receive the audio spectrum": "استلام طيف الصوت", "Receive OBS state": "استلام حالة OBS", "Control OBS": "التحكم في OBS" } },
+  "fa": { "catalog": { "Receive the audio spectrum": "دریافت طیف صدا", "Receive OBS state": "دریافت وضعیت OBS", "Control OBS": "کنترل OBS" } },
+  "zh-Hant": { "catalog": { "Receive the audio spectrum": "接收音訊頻譜", "Receive OBS state": "接收 OBS 狀態", "Control OBS": "控制 OBS" } }
+}));

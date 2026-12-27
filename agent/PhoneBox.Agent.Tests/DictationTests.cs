@@ -95,7 +95,7 @@ public sealed class DictationTests : IDisposable
         var release = new TaskCompletionSource();
         d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); return true; };
         var running = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
-        await first.Task;
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(15)); // typing that never starts fails, not stands still
         var waiting = d.TypeAsync(null, "p/d", "two", default);
         // turned off while the second text waits for the first
         File.WriteAllText(_path, File.ReadAllText(_path).Replace("\"control\": true", "\"control\": false"));
@@ -160,7 +160,7 @@ public sealed class DictationTests : IDisposable
         var release = new TaskCompletionSource();
         d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); _keys.Add("typed"); return true; };
         var typing = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
-        await first.Task;
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(15)); // typing that never starts fails, not stands still
         var pressing = d.PressAsync(null, "p/d", "backspace", null, default);
         Assert.False(pressing.IsCompleted);
         release.SetResult();
@@ -177,7 +177,7 @@ public sealed class DictationTests : IDisposable
         var release = new TaskCompletionSource();
         d.TypeText = (text, _) => { _typed.Add(text); first.TrySetResult(); release.Task.Wait(); return true; };
         var typing = Task.Run(() => d.TypeAsync(null, "p/d", "one", default));
-        await first.Task;
+        await first.Task.WaitAsync(TimeSpan.FromSeconds(15)); // typing that never starts fails, not stands still
         var pressing = d.PressAsync(null, "p/d", "enter", null, default);
         var waiting = d.TypeAsync(null, "p/d", "two", default);
         _focused = new("regedit", true); // came to the front while both waited for the first text

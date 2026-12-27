@@ -204,3 +204,30 @@ test('a result lasts its moment on this screen, even when the session list stops
   }));
   expect(out).toEqual({ first: 'tests_ok', during: 'tests_ok', after: 'thinking', second: 'tests_ok' });
 });
+
+test('a disk that is almost full makes it uncomfortable, only when asked to', async ({ page }) => {
+  const out = await run(page, ({ petMood, petOptions, readSignals }) => {
+    const now = 1_000_000;
+    const on = petOptions({ diskHigh: 90 });
+    return {
+      offByDefault: petMood({ disk: 99, activeAt: now }, petOptions({}), now).reason,
+      full: petMood({ disk: 91, activeAt: now }, on, now),
+      below: petMood({ disk: 89, activeAt: now }, on, now).reason,
+      pcOff: petMood({ disk: 99, activeAt: now }, petOptions({ diskHigh: 90, reactPc: false }), now).reason,
+      hotWins: petMood({ cpu: 99, disk: 99, activeAt: now }, on, now).reason,
+      clampHigh: petOptions({ diskHigh: 150 }).diskHigh,
+      clampBad: petOptions({ diskHigh: 'x' }).diskHigh,
+      passed: readSignals({ disk: 70 }).signals.disk,
+      missing: readSignals({}).signals.disk,
+    };
+  });
+  expect(out.offByDefault).toBe('free');
+  expect(out.full).toEqual({ mood: 'hot', reason: 'pc-full' });
+  expect(out.below).toBe('free');
+  expect(out.pcOff).toBe('free');
+  expect(out.hotWins).toBe('pc-hot');
+  expect(out.clampHigh).toBe(100);
+  expect(out.clampBad).toBe(0);
+  expect(out.passed).toBe(70);
+  expect(out.missing).toBeNull();
+});

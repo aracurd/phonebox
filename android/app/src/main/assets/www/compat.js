@@ -38,4 +38,30 @@
       return this.split(String(search)).join(replacement);
     };
   }
+
+  // :focus-visible — Chromium 86. An older engine drops every rule that names it, and the panel's buttons that turn
+  // the browser's own outline off then show no focus at all from a keyboard. Each such rule has a twin for
+  // .pb-focus-visible (old-engine-css.spec.js keeps them paired), and this puts that class on what the keyboard focused.
+  var focusVisible = true;
+  try { document.querySelector(':focus-visible'); } catch (_) { focusVisible = false; }
+  if (!focusVisible) {
+    var keyboard = false, marked = null;
+    var mark = function (el) {
+      if (marked && marked !== el) marked.classList.remove('pb-focus-visible');
+      marked = el && el !== document.body && el !== document.documentElement && el.classList ? el : null;
+      if (marked) marked.classList.add('pb-focus-visible');
+    };
+    // a key also marks what already has the focus: a button that was tapped and then gets a key shows its ring
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey || e.altKey || e.ctrlKey) return;
+      keyboard = true;
+      mark(document.activeElement);
+    }, true);
+    // a tap takes the mark off, also from what keeps the focus (a slider scrubbed after the keyboard reached it)
+    ['mousedown', 'pointerdown', 'touchstart'].forEach(function (type) {
+      document.addEventListener(type, function () { keyboard = false; mark(null); }, true);
+    });
+    document.addEventListener('focusin', function (e) { if (keyboard) mark(e.target); }, true);
+    document.addEventListener('focusout', function (e) { if (e.target === marked) mark(null); }, true);
+  }
 })();

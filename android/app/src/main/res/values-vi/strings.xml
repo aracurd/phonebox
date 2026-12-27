@@ -13,6 +13,9 @@
     <string name="pair_failed_code">%1$s không chấp nhận mã này: mã chỉ dùng một lần và có hiệu lực 5 phút. Hãy bắt đầu ghép nối lại trên máy tính.</string>
     <string name="pair_failed_answer">%1$s đã trả lời %2$d.</string>
     <string name="pair_failed_certificate">Máy tính này có chứng chỉ khác với mã QR. Hãy bắt đầu ghép nối lại.</string>
+    <string name="pair_paste">Dán liên kết cặp</string>
+    <string name="pair_paste_empty">Không có liên kết cặp nào trong bộ nhớ tạm. Trên máy tính, chọn “Sao chép liên kết cặp”, gửi liên kết đến điện thoại này, sao chép tại đây rồi thử lại.</string>
+    <string name="pair_paste_invalid">Bộ nhớ tạm không có liên kết cặp PhoneBox đầy đủ. Hãy sao chép lại toàn bộ liên kết rồi thử lại.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Bảng điều khiển không thể chạy trên điện thoại này: Android không khởi động được WebView. Một số điện thoại Android 5 không chạy được các phiên bản WebView mà PhoneBox cần.</string>
     <string name="bridge_title">Cầu nối điện thoại</string>
@@ -40,6 +43,8 @@
     <string name="bridge_notifications_help">Cuộc gọi, tin nhắn và thông báo ứng dụng hiển thị trên Mac cùng với nội dung. Chọn từng ứng dụng hoặc bật Tất cả ứng dụng. Hãy bật cả thông báo điện thoại trong phần cài đặt Cầu nối điện thoại trên Mac.</string>
     <string name="bridge_media_switch">Hiện nhạc của điện thoại trong Đang phát</string>
     <string name="bridge_media_help">Bài hát đang phát trên điện thoại này hiện trong tiện ích Đang phát khi máy tính không phát gì, và các nút của tiện ích điều khiển nó. Nó không bao giờ rời khỏi điện thoại. Cần quyền truy cập thông báo.</string>
+    <string name="bridge_badges_switch">Hiện huy hiệu thông báo trong widget Ứng dụng</string>
+    <string name="bridge_badges_help">Mỗi ứng dụng trong widget Ứng dụng hiện các thông báo đang chờ bằng dấu chấm hoặc số, và biến mất khi bạn đọc hoặc xóa chúng. Thông báo chỉ được đếm: nội dung không được lưu và các con số không bao giờ rời khỏi điện thoại. Cần quyền truy cập thông báo. Sau đó chọn Chấm hoặc Số lượng trong tùy chọn Huy hiệu thông báo của widget.</string>
     <string name="bridge_access_missing">Chưa cho phép truy cập thông báo. PhoneBox cần quyền này để xem thông báo của bạn.</string>
     <string name="bridge_access_granted">Đã cho phép truy cập thông báo.</string>
     <string name="bridge_access_button">Cho phép truy cập thông báo</string>
@@ -53,4 +58,16 @@
     <string name="bridge_last_failed">Thông báo gần nhất không tới được Mac; nó được giữ hai phút</string>
     <string name="bridge_access_idle">Đã cho phép truy cập thông báo, nhưng Android chưa khởi động trình lắng nghe. Hãy mở lại màn hình này hoặc kiểm tra cài đặt pin của PhoneBox.</string>
     <string name="no_clock_app">Không tìm thấy ứng dụng đồng hồ</string>
+    <string name="safe_graphics_on">PhoneBox đã bị sập hai lần trong 15 phút, có thể do trình điều khiển đồ họa của điện thoại này. Giờ ứng dụng dùng đồ họa an toàn (không làm mờ, không hiệu ứng kính). Bạn có thể đổi trong mục Đồ họa ở màn hình tổng quan trang.</string>
+    <string name="safe_graphics_software">PhoneBox giờ vẽ bảng điều khiển bằng phần mềm, nên có thể chậm hơn: ứng dụng lại bị sập khi đã tắt hiệu ứng, có thể do trình điều khiển đồ họa của điện thoại này. Bạn có thể đổi trong mục Đồ họa ở màn hình tổng quan trang.</string>
+    <string name="conn_direct_wifi_standby">Cho phép tắt màn hình khi tác nhân ngừng phản hồi qua Wi-Fi</string>
+    <string name="bridge_players_title">Thứ tự trình phát</string>
+    <string name="bridge_players_help">Chọn thứ tự các biểu tượng trình phát hiển thị trong Đang phát. Bạn cũng có thể nhấn giữ và kéo biểu tượng trực tiếp trên bảng.</string>
+    <string name="bridge_players_empty">Không tìm thấy trình phát phương tiện nào trên điện thoại này.</string>
+    <string name="bridge_players_reset">Đặt lại thứ tự</string>
+    <string name="bridge_players_up">Di chuyển %1$s lên</string>
+    <string name="bridge_players_down">Di chuyển %1$s xuống</string>
+    <string name="conn_local_weather">Thời tiết theo vị trí điện thoại</string>
+    <string name="conn_local_weather_hint">Khi bảng mở, vị trí gần đúng được gửi đến Open-Meteo. Nếu không có vị trí, ứng dụng dùng thành phố đã lưu.</string>
+    <string name="weather_here">Vị trí hiện tại</string>
 </resources>

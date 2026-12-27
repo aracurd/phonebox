@@ -492,7 +492,7 @@ public sealed class KlipperTests : IDisposable
             // Close() alone, not Stop() first: Stop() then Dispose() binds the port again on macOS and can throw "Address
             // already in use" (as in MonitorAuditTests); whatever teardown still throws is not the test's business
             try { _server.Close(); } catch (HttpListenerException) { }
-            try { await _loop; } catch { }
+            try { await _loop.WaitAsync(TimeSpan.FromSeconds(5)); } catch { }
         }
     }
 }

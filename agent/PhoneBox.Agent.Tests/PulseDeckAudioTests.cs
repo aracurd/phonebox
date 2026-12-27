@@ -671,6 +671,20 @@ public sealed class PulseDeckAudioTests
     }
 
     [Fact]
+    public void AMixerRowMovesExactlyItsStreams_NotAnIndexAnotherAppGotMeanwhile()
+    {
+        var (audio, calls) = Fake();
+        Assert.Equal(1, audio.RouteStreams([("798", 78881)], "korvex_ch_musica"));
+        Assert.Equal(["move-sink-input 798 korvex_ch_musica"], calls);
+        // the same index with another process: the sound server gave it to another application since the row was read
+        var (again, none) = Fake();
+        Assert.Equal(0, again.RouteStreams([("798", 1)], "korvex_ch_musica"));
+        Assert.Empty(none);
+        Assert.Null(again.RouteStreams([("798", 78881)], "unplugged"));
+        Assert.Empty(none);
+    }
+
+    [Fact]
     public void RoutingMatchesTheProcessNameAndLeavesAStreamAlreadyThere()
     {
         var (audio, calls) = Fake();

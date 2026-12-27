@@ -1,4 +1,4 @@
-import { LOCALE, agentClock, ago, api, fmtDur, fmtHM, h, t } from '../main.js';
+import { LOCALE, agentClock, ago, api, fmtDur, fmtHM, h, t, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -18,8 +18,8 @@ const temp = (v, target) => (v == null ? null : Math.round(v) + (target ? '/' + 
 
 /** The finish time: the clock time, with the weekday when it is not today. */
 function finishAt(ms) {
-  const d = new Date(Date.now() + ms);
-  const day = d.toDateString() === new Date().toDateString() ? '' : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ';
+  const d = wallTime(clockNow() + ms);
+  const day = d.toDateString() === wallNow().toDateString() ? '' : d.toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ';
   return day + fmtHM(d);
 }
 
@@ -149,7 +149,7 @@ export const printerWidget = (path, kindOf = {}) => ({
       if (!printers.length) { box.replaceChildren(h('div', 'empty', t(want ? 'w.klipper.notFound' : 'w.klipper.none'))); return; }
       list = h('div', 'kp-list', ...printers.map((p) => card(p, o, kindOf)));
       // a request that failed keeps the last answer on screen, and says how old it is
-      box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt) })) : null, list].filter(Boolean));
+      box.replaceChildren(...[failed && okAt ? h('div', 'st-error', t('w.klipper.stale', { age: ago(okAt, Date.now()) })) : null, list].filter(Boolean));
       fit(list);
     };
     const watch = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (list?.isConnected) fit(list); }) : null;

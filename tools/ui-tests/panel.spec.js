@@ -2,6 +2,12 @@
 // (DOM, keys, clicks) plus the demo's PhoneBoxDemo helper, never the panel's internals.
 const { test, expect } = require('@playwright/test');
 const { staleState } = require('./state-ordering');
+const { startCoverage, stopCoverage, flush } = require('./coverage');
+
+// JS coverage of what these tests run (see coverage.js); the total is written by tests/coverage.ps1.
+test.beforeEach(({ page }) => startCoverage(page));
+test.afterEach(({ page }) => stopCoverage(page));
+test.afterAll(() => flush());
 
 test('a late poll preserves the newer state and metric history', async ({ page }) => {
   const actual = await staleState(page, { edges: true });
@@ -441,7 +447,10 @@ test('a Codex permission prompt shows the Codex mark, project and working direct
     tool: 'Run a command', detail: 'npm test', description: 'Run the test suite' }));
   const prompt = page.locator('#approval');
   await expect(prompt).toBeVisible();
-  await expect(page.locator('#apLogo')).toHaveText('◎');
+  const logo = page.locator('#apLogo svg');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('aria-hidden', 'true');
+  await expect(logo).toHaveAttribute('fill', 'currentColor');
   await expect(page.locator('#apSource')).toHaveText('Codex');
   await expect(page.locator('#apProject')).toHaveText('phonebox');
   await expect(page.locator('#apCwd')).toHaveText('/Users/me/Desktop/applications/phonebox');
@@ -505,11 +514,13 @@ test('the CPU tile shows the package power next to the temperature, like the GPU
     return { both: METRICS.cpu.sub(pc(61.6, 14.6)), temp: METRICS.cpu.sub(pc(61.6, null)), power: METRICS.cpu.sub(pc(null, 14.6)),
       none: METRICS.cpu.sub(pc(null, null)) === shortCpu(cpuName), value: METRICS.cpupower.val(pc(61.6, 14.6)),
       sub: METRICS.cpupower.sub(pc(61.6, 14.6)), windows: METRICS.cpupower.sub(pc(61.6, null)),
-      linux: METRICS.cpupower.sub(pc(61.6, null, 'linux')), mac: METRICS.cpupower.sub(pc(61.6, null, 'macos')) };
+      linux: METRICS.cpupower.sub(pc(61.6, null, 'linux')), mac: METRICS.cpupower.sub(pc(61.6, null, 'macos')),
+      tempWindows: METRICS.cputemp.sub(pc(null, 14.6)), tempLinux: METRICS.cputemp.sub(pc(null, null, 'linux')), tempSub: METRICS.cputemp.sub(pc(61.6, null)) };
   });
-  // Windows gets its power from LibreHardwareMonitor, so the empty tile says what to install; elsewhere it can't help
+  // Windows gets them from LibreHardwareMonitor or MSI Afterburner (#1735), so the empty tile names both; elsewhere neither helps
   expect(labels).toEqual({ both: '62°C · 15 W', temp: '62°C', power: '15 W', none: true, value: 14.6,
-    sub: 'Ryzen 5 5500U with', windows: 'needs LibreHardwareMonitor', linux: 'No power data', mac: 'No power data' });
+    sub: 'Ryzen 5 5500U with', windows: 'needs LibreHardwareMonitor or MSI Afterburner', linux: 'No power data', mac: 'No power data',
+    tempWindows: 'needs LibreHardwareMonitor or MSI Afterburner', tempLinux: 'No temperature data', tempSub: 'Ryzen 5 5500U with' });
 });
 
 test('a metric tile and a gauge can show the CPU power', async ({ page }) => {
@@ -829,4 +840,20 @@ test('a gauge keeps its ring while the value does not change, and redraws it whe
       offset: ring.querySelector('.fg').getAttribute('stroke-dashoffset') };
   });
   expect(r).toEqual({ same: true, redrawn: true, rings: 1, offset: '66.0' });
+});
+
+test('an empty CPU temperature tile names both Windows sensor sources in the panel\'s language (#1735)', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], display: { language: 'de' },
+      pages: [{ id: 't', title: 'T', widgets: [{ id: 't', type: 'stat', x: 0, y: 0, w: 4, h: 2, options: { metric: 'cputemp' } }] }] }));
+  });
+  await page.goto('/panel/');
+  await page.waitForFunction(async () => (await import('/panel/main.js')).D.state !== null);
+  const sub = await page.evaluate(async () => {
+    const { METRICS } = await import('/panel/main.js');
+    return [METRICS.cputemp.sub({ os: 'windows', pc: { cpuTemp: null } }), METRICS.cputemp.sub({ os: 'linux', pc: { cpuTemp: null } })];
+  });
+  expect(sub).toEqual(['benötigt LibreHardwareMonitor oder MSI Afterburner', 'Keine Temperaturdaten']);
 });

@@ -23,6 +23,12 @@ public sealed class PairingTests
         Assert.Equal(["10.20.30.40", "172.16.0.8", "192.168.50.9", "100.64.1.2"], hosts);
     }
 
+    [Theory]
+    [InlineData("192.168.1")]       // TryParse: 192.168.0.1
+    [InlineData("10.1")]            // 10.0.0.1
+    [InlineData("192.168.001.010")] // 192.168.1.8
+    public void AnExtraHostWithATypoIsNotTurnedIntoAnotherAddress(string typed) => Assert.Empty(Lan.NormalizeExtraHosts([typed]));
+
     [Fact]
     public void ExtraLanHostsComeBeforeDetectedAddresses()
     {

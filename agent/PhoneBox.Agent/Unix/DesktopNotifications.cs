@@ -97,28 +97,52 @@ internal sealed partial class DesktopNotifications : IDisposable
     public void Dispose() => Stop();
 
     /// <summary>dbus-monitor on the session bus with the Notify match; lines to <paramref name="line"/>.</summary>
-    private static IDisposable? Watch(string tool, Action<string> line, Action ended)
+    private static IDisposable? Watch(string tool, Action<string> line, Action ended) =>
+        WatchLines(tool, ["--session", NotifyMatch], line, ended, "PhoneBox DesktopNotifications");
+
+    /// <summary>
+    /// Starts a tool that reports changes one line at a time (dbus-monitor here, <c>pactl subscribe</c> for the volume):
+    /// lines to <paramref name="line"/> on a thread of its own, <paramref name="ended"/> once its output ends. Disposing
+    /// the result stops it. Null when it could not be started. <paramref name="cLocale"/> keeps a translated tool's lines
+    /// in English; <paramref name="exited"/> receives the exit code when the tool ends by itself.
+    /// </summary>
+    internal static IDisposable? WatchLines(string tool, IReadOnlyList<string> args, Action<string> line, Action ended, string threadName,
+        bool cLocale = false, Action<int>? exited = null)
     {
         var psi = new ProcessStartInfo(tool)
         {
             UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
             WorkingDirectory = AppPaths.NeutralCwd,
-            ArgumentList = { "--session", NotifyMatch }
         };
+        foreach (var a in args) psi.ArgumentList.Add(a);
+        if (cLocale) psi.Environment["LC_ALL"] = "C";
         Process? process = null;
+        var stopped = 0;
         try
         {
             process = Process.Start(psi);
             if (process is null) return null;
             var p = process;
-            _ = p.StandardError.ReadToEndAsync();
+            // Process.Dispose leaves the redirected readers open until they are collected (see ToolProcess): each is
+            // closed once its output ended, as a watcher is stopped and started again with every panel
+            var stderr = p.StandardError;
+            _ = stderr.ReadToEndAsync().ContinueWith(_ => stderr.Dispose(), TaskScheduler.Default);
+            var stdout = p.StandardOutput;
             new Thread(() =>
             {
-                try { while (p.StandardOutput.ReadLine() is { } l) line(l); }
+                try { while (stdout.ReadLine() is { } l) line(l); }
                 catch { }
-                finally { ended(); }
-            }) { IsBackground = true, Name = "PhoneBox DesktopNotifications" }.Start();
-            return new Stopper(p);
+                finally
+                {
+                    try { stdout.Dispose(); } catch { }
+                    if (Volatile.Read(ref stopped) == 0)
+                    {
+                        try { if (p.WaitForExit(1000)) exited?.Invoke(p.ExitCode); } catch (InvalidOperationException) { }
+                    }
+                    ended();
+                }
+            }) { IsBackground = true, Name = threadName }.Start();
+            return new Stopper(p, () => Interlocked.Exchange(ref stopped, 1));
         }
         catch
         {
@@ -128,10 +152,11 @@ internal sealed partial class DesktopNotifications : IDisposable
         }
     }
 
-    private sealed class Stopper(Process process) : IDisposable
+    private sealed class Stopper(Process process, Action stopped) : IDisposable
     {
         public void Dispose()
         {
+            stopped();
             try { if (!process.HasExited) process.Kill(); } catch { }
             process.Dispose();
         }
@@ -201,6 +226,17 @@ internal sealed partial class DesktopNotifications : IDisposable
         return text[..^1];
     }
 
+    /// <summary>The string a hint's value line holds, or null: <c>variant             string "/tmp/a.png"</c>. The line is
+    /// one level in from the dict entry, and the string ends at the last quote on it.</summary>
+    internal static string? HintString(string line, string indent)
+    {
+        var prefix = indent + "      variant";
+        if (!line.StartsWith(prefix, StringComparison.Ordinal)) return null;
+        var rest = line[prefix.Length..].TrimStart();
+        if (!rest.StartsWith("string \"", StringComparison.Ordinal) || !rest.EndsWith('"') || rest.Length < 9) return null;
+        return rest[8..^1];
+    }
+
     [GeneratedRegex("^(\\s*)string \"")]
     private static partial Regex StringStart();
 
@@ -209,4 +245,6 @@ internal sealed partial class DesktopNotifications : IDisposable
 }
 
 /// <summary>Parsed data from a Notify D-Bus call.</summary>
-public sealed record NotificationData(string AppName, uint ReplacesId, string AppIcon, string Summary, string Body);
+/// <summary><c>ImagePath</c> is the image-path hint (or the older image_path): a picture the app saved as a file, which the
+/// specification ranks above app_icon. The raw image-data hint is not read.</summary>
+public sealed record NotificationData(string AppName, uint ReplacesId, string AppIcon, string Summary, string Body, string ImagePath = "");

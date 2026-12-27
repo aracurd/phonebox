@@ -1,6 +1,7 @@
 // WasapiLoopbackCapture is marked obsolete in NAudio 3 in favour of a builder, but system-wide loopback of the
 // default output device is exactly what it does, with the simplest lifecycle.
 #pragma warning disable CS0618
+using System.Text.RegularExpressions;
 #if WINDOWS
 using NAudio.CoreAudioApi;
 using NAudio.Wave;
@@ -9,15 +10,17 @@ using NAudio.Wave;
 namespace PhoneBox.Agent;
 
 /// <summary>
-/// Live audio spectrum of what the computer is playing, for the "Spectrum bars" widget. Windows (WASAPI loopback
-/// of the default output device) and Linux (parec on the default output's monitor, on PipeWire, with "Show sound levels
-/// on Linux" on). Capture runs only while a panel shows the widget: every <see cref="Want"/> keeps it
-/// going for a few seconds, and only when an enabled page has the widget. The audio never leaves this class; the phone
-/// gets 48 band levels per frame. Elsewhere it stays inactive.
+/// Live audio spectrum of what the computer is playing, for the "Spectrum bars" widget and Custom HTML widgets
+/// with "Receive the audio spectrum" on. Windows (WASAPI loopback of the default output device) and Linux (parec
+/// on the default output's monitor, on PipeWire, with "Show sound levels on Linux" on). Capture runs only while a
+/// panel shows such a widget: every <see cref="Want"/> keeps it going for a few seconds, and only when an enabled
+/// page has one. The audio never leaves this class; the phone gets 48 band levels per frame. Elsewhere it stays inactive.
 /// </summary>
 public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyzer> log) : IDisposable
 {
     public const string WidgetType = "spectrum";
+    private const string PetWidgetType = "pet";
+    public const string HtmlWidgetType = "html";
     /// <summary>Bands per frame; the widget merges them into its own number of bars.</summary>
     public const int Bands = 48;
     /// <summary>Frames per second sent on the live stream.</summary>
@@ -40,7 +43,25 @@ public sealed class SpectrumAnalyzer(ConfigStore config, ILogger<SpectrumAnalyze
     /// <summary>The latest bands, 0–100 each, or null before the first one.</summary>
     public int[]? Frame() => _frame;
 
-    public bool Shown() => config.Get().Widgets(enabledPagesOnly: true).Any(w => w.Type == WidgetType);
+    public bool Shown() => config.Get().Widgets(enabledPagesOnly: true)
+        .Any(w => w.Type == WidgetType || (w.Type == HtmlWidgetType && w.Bool("spectrum") == true && !IsWebAddress(w.Str("url")))
+            || IsSingingPet(w));
+
+    // The Pet's screen face opens its mouth with the music (pet-screen.js): it asks for the spectrum whenever its sound
+    // reaction is on, which it is unless switched off, as the panel reads the option (petOptions). A character folder
+    // (sprites) wins over the look in the panel (pet.js), and a PNG character never uses the spectrum.
+    private static bool IsSingingPet(WidgetConfig w) => w.Type == PetWidgetType && w.Str("look") == "screen"
+        && w.Bool("reactMusic") != false && string.IsNullOrWhiteSpace(w.Str("sprites"));
+
+    // A Custom HTML widget with a web page address shows that page instead of its HTML and never gets the spectrum (pc.js httpUrl).
+    // The test is the panel's: JavaScript's trim() and \s, whose whitespace has U+FEFF but not U+0085 as .NET's has, so the
+    // agent captures for exactly the widgets the panel sends the spectrum to.
+    private const string JsSpace = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a"
+        + "\u2028\u2029\u202f\u205f\u3000\ufeff";
+    private static readonly char[] JsTrim = JsSpace.ToCharArray();
+
+    private static bool IsWebAddress(string? url) =>
+        url is not null && Regex.IsMatch(url.Trim(JsTrim), "^https?://[^" + JsSpace + "]+$", RegexOptions.IgnoreCase);
 
     /// <summary>
     /// The shown player's process ids (loudest first; empty while nothing plays), set at start-up from Now Playing. In

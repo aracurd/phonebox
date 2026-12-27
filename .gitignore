@@ -49,9 +49,7 @@ tools/ui-tests/node_modules/
 tools/ui-tests/test-results/
 
 .wrongstack/
-!/.wrongstack/
 /.wrongstack/*
-!/.wrongstack/project.json
 
 
 *.log
@@ -59,3 +57,6 @@ tools/ui-tests/test-results/
 # Python bytecode
 __pycache__/
 *.pyc
+acp-sessions/
+!/.wrongstack/
+!/.wrongstack/project.json

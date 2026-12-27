@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>اجرای PhoneBox ممکن نیست: پورت ⁨{0}⁩ توسط Windows رزرو شده است. راه‌اندازی مجدد رایانه معمولاً آن را آزاد می‌کند. برای دیدن پورت‌های رزروشده اجرا کنید: ⁨netsh interface ipv4 show excludedportrange protocol=tcp⁩</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} با USB وصل است و منتظر است به آن اعتماد کنید. برای باز کردن تنظیمات کلیک کنید.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox نتوانست پنل را روی گوشی باز کند. بررسی کنید که گوشی هنوز وصل است و دوباره امتحان کنید.</value>
+    </data>
 </root>

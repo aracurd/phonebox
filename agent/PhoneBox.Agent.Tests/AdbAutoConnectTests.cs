@@ -206,6 +206,22 @@ public sealed class AdbAutoConnectTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEmptySerialReadDisconnectsWithoutBlacklistingTheAddress()
+    {
+        var auto = Make();
+        auto.Remember(Hw, null, Home);
+        _phones[Home] = ""; // transient empty getprop (e.g. device offline right after connect)
+        await Round(auto);
+        Assert.Contains($"disconnect {Home}", _calls);
+        Assert.Equal(LinkState.Reconnecting, auto.StateOf(Hw));
+
+        _phones[Home] = Hw;
+        _now += AdbAutoConnect.MaxRetryMs;
+        await Round(auto);
+        Assert.Equal(LinkState.Connected, auto.StateOf(Hw));
+    }
+
+    [Fact]
     public async Task APhoneThatRefusesThisComputerIsAnAuthenticationFailureTriedOnlyRarely()
     {
         var auto = Make();

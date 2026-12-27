@@ -129,6 +129,24 @@ public sealed class OpenCodeSessionsTests : IDisposable
     }
 
     [Fact]
+    public async Task DuplicateSessionIdKeepsTheNewestRowsServiceAsItsTranscriptSource()
+    {
+        _fake.SessionsJson = """{"data":[""" + Session("ses_shared", "/native/project", "Native", _now - 120_000) + """]}""";
+        _fake.SessionsJsonB = """{"data":[""" + Session("ses_shared", "/wsl/project", "WSL", _now - 60_000) + """]}""";
+        var sources = new Dictionary<string, OpenCodeApprovals.ServiceInfo>();
+        var list = await OpenCodeSessions.ReadAsync(services:
+        [
+            new OpenCodeApprovals.ServiceInfo("http://127.0.0.1:28894", "pw", "2.3.2"),
+            new OpenCodeApprovals.ServiceInfo("http://127.0.0.1:28999", "pw2", "2.3.2"),
+        ], nowMs: _now, titles: true, sources: sources);
+
+        var row = Assert.Single(list);
+        Assert.Equal("WSL", row.Title);
+        Assert.Equal("project", row.Project);
+        Assert.Equal("http://127.0.0.1:28999", sources[row.Id].Url);
+    }
+
+    [Fact]
     public async Task AServiceThatIsNotRunningContributesNothing()
     {
         _fake.SessionsJson = """{"data":[""" + Session("ses_a", "/home/haruki/w", "Native", _now - 60_000) + """]}""";

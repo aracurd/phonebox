@@ -1,4 +1,4 @@
-import { api, h, rich, shortDur, t, tp } from '../main.js';
+import { api, h, rich, shortDur, t, tp, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -18,7 +18,7 @@ function prRow(p, mine) {
   const repo = String(p.repo || '');
   row.append(h('span', 'rp', (repo.split('/')[1] || repo) + '#' + p.number), h('span', 'tt', p.title));
   if (p.updated > 0) {
-    const time = h('time', 'gh-ago', shortDur(Math.max(0, Date.now() - p.updated)));
+    const time = h('time', 'gh-ago', shortDur(Math.max(0, clockNow() - p.updated)));
     time.dateTime = new Date(p.updated).toISOString();
     row.appendChild(time);
   }
@@ -31,7 +31,7 @@ function noteRow(n) {
   const row = h('div', 'gh-pr', h('span', 'ci none', '•'),
     h('span', 'rp', repo.split('/')[1] || repo), h('span', 'tt', n.title));
   if (n.updated > 0) {
-    const time = h('time', 'gh-ago', shortDur(Math.max(0, Date.now() - n.updated)));
+    const time = h('time', 'gh-ago', shortDur(Math.max(0, clockNow() - n.updated)));
     time.dateTime = new Date(n.updated).toISOString();
     row.appendChild(time);
   }

@@ -38,6 +38,37 @@ public sealed class CodexLiveQuotaTests
         }, secondary => Assert.Equal("Weekly", secondary.Label));
     }
 
+    [Fact]
+    public void AnIndividualLimitAloneIsAMonthlyLimit()
+    {
+        // Enterprise accounts report a spend-control limit and no ordinary windows (#2248)
+        var quota = Parse("""{"rateLimits":{"primary":null,"individualLimit":{"unit":"credits","limit":"35.00","used":"0.35","remainingPercent":99,"resetsAt":4102444800},"planType":"enterprise"}}""");
+        var limit = Assert.Single(quota.Limits);
+        Assert.Equal("Monthly", limit.Label);
+        Assert.Equal(1, limit.Percent);
+        Assert.Equal(4102444800000, limit.ResetsAt);
+        Assert.Null(limit.WindowSec);
+        Assert.Equal("normal", limit.Severity);
+    }
+
+    [Fact]
+    public void AnIndividualLimitJoinsTheOrdinaryWindows()
+    {
+        var quota = Parse("""{"rateLimits":{"primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":4102444800},"individualLimit":{"unit":"credits","limit":"35.00","used":"35.00","remainingPercent":0,"resetsAt":4102444800}}}""");
+        Assert.Equal(2, quota.Limits.Count);
+        Assert.Equal("Monthly", quota.Limits[1].Label);
+        Assert.Equal(100, quota.Limits[1].Percent);
+        Assert.Equal("critical", quota.Limits[1].Severity);
+        Assert.StartsWith("Limit reached", quota.Extra);
+    }
+
+    [Fact]
+    public void AnUnlimitedIndividualLimitIsNotAMeasuredLimit()
+    {
+        // "unlimited" caps carry remainingPercent 100 for compatibility; Codex ignores them for display
+        Assert.Throws<JsonException>(() => Parse("""{"rateLimits":{"primary":null,"secondary":null,"individualLimit":{"unit":"credits","limit":"unlimited","used":"0","remainingPercent":100,"resetsAt":4102444800}}}"""));
+    }
+
     [Theory]
     [InlineData("{}")]
     [InlineData("{\"rateLimits\":{\"primary\":{}}}")]
@@ -145,6 +176,10 @@ public sealed class CodexLiveQuotaTests
             Assert.Equal(node, fallback.FileName);
             Assert.Equal(new[] { script, "app-server" }, fallback.ArgumentList);
             Assert.Empty(fallback.Arguments);
+            var mcp = CodexQuota.StartInfo(cmd, true, System.Runtime.InteropServices.Architecture.X64, "mcp", "get", "phonebox", "--json");
+            Assert.Equal(node, mcp.FileName);
+            Assert.Equal(new[] { script, "mcp", "get", "phonebox", "--json" }, mcp.ArgumentList);
+            Assert.False(mcp.UseShellExecute);
 
             // Prefer bundled native codex.exe when present (no Node needed)
             var native = Path.Combine(root, "node_modules", "@openai", "codex", "vendor", "x86_64-pc-windows-msvc", "codex", "codex.exe");
@@ -238,6 +273,32 @@ public sealed class CodexLiveQuotaTests
         Assert.Equal(82, agent.CodexSnapshot(1000)!.Limits[0].Percent);
         Assert.Equal("codex-app-server", agent.CodexSnapshot(361000)!.Source);
         Assert.Contains("stale", agent.CodexSnapshot(361001)!.Error);
+    }
+
+    [Fact]
+    public async Task ALiveReadingStaysFreshForTwiceTheConfiguredInterval()
+    {
+        var root = Directory.CreateTempSubdirectory("pb-codex-stale-").FullName;
+        try
+        {
+            var path = Path.Combine(root, "config.json");
+            File.WriteAllText(path, """{"codexBar":{"codexLiveQuota":true,"cliIntervalMinutes":10,"providers":["codex"]}}""");
+            var agent = new QuotaMonitor(new ConfigStore(path), NullLogger<QuotaMonitor>.Instance);
+            await agent.RefreshCodexOnceAsync(() => "fake", (_, _) => Task.FromResult(Parse("{\"rateLimits\":" + Rate + "}")), default);
+            Assert.Equal(1_200_000, agent.CodexLiveStaleMsNow());
+            Assert.Equal("codex-app-server", agent.CodexSnapshot(1000 + 1_200_000)!.Source);
+            Assert.Contains("stale", agent.CodexSnapshot(1000 + 1_200_001)!.Error);
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
+    [Fact]
+    public void AShorterIntervalBringsASuccessfulPollForwardAndKeepsAFailureBackoff()
+    {
+        Assert.Equal(1_000_000 + 180_000, QuotaMonitor.RescheduleCliDeadline(1_000_000, 1_000_000 + 600_000, 1_000_000 + 60_000, 180_000, QuotaMonitor.CodexLiveOutcome.Ok));
+        Assert.Equal(1_000_000 + 240_000, QuotaMonitor.RescheduleCliDeadline(1_000_000, 1_000_000 + 240_000, 1_000_000 + 60_000, 180_000, QuotaMonitor.CodexLiveOutcome.Failed));
+        Assert.Equal(1_000_000 + 600_000, QuotaMonitor.RescheduleCliDeadline(1_000_000, 1_000_000 + 240_000, 1_000_000 + 60_000, 600_000, QuotaMonitor.CodexLiveOutcome.Failed));
+        Assert.Equal(1_000_000 + 600_000, QuotaMonitor.RescheduleCliDeadline(1_000_000, 1_000_000 + 180_000, 1_000_000 + 181_000, 600_000, QuotaMonitor.CodexLiveOutcome.Failed));
     }
 
     [Fact]

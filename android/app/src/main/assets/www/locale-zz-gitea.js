@@ -60,11 +60,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.gitea.token": "Jeton d'accès",
       "s.gitea.removeToken": "Supprimer le jeton enregistré",
       "w.gitea.title": "Gitea",
-      "w.gitea.turnOn": "Activez Gitea dans Réglages › Général"
+      "w.gitea.turnOn": "Activez Gitea dans Paramètres › Général"
     },
     "catalog": {
       "Gitea": "Gitea",
-      "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "Demandes de relecture, vos pull requests avec CI et les notifications non lues de votre propre serveur Gitea (lecture seule ; demande une adresse de serveur et un jeton d'accès, voir docs/GITEA.md)."
+      "Review requests, your pull requests with CI and unread notifications from your own Gitea server (read-only; needs a server address and an access token, see docs/GITEA.md).": "Demandes de revue, vos pull requests avec CI et les notifications non lues de votre propre serveur Gitea (lecture seule ; demande une adresse de serveur et un jeton d'accès, voir docs/GITEA.md)."
     }
   },
   "es": {
@@ -263,7 +263,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.gitea.title": "Gitea",
       "s.gitea.enable": "Gitea 연결 (Gitea 위젯용)",
-      "s.gitea.hint": "읽기 전용: 에이전트는 5분마다 풀 요청을 읽으며, Gitea 위젯이 켜진 페이지에 있을 때만 읽고 무엇도 바꾸지 않습니다. 서버 주소와 액세스 토큰을 붙여 넣으세요. 토큰은 쓰기 전용이라 이 컴퓨터에 남고 그 서버로만 전송되며, 휴대폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/GITEA.md.",
+      "s.gitea.hint": "읽기 전용: 에이전트는 5분마다 풀 요청을 읽으며, Gitea 위젯이 켜진 페이지에 있을 때만 읽고 무엇도 바꾸지 않습니다. 서버 주소와 액세스 토큰을 붙여 넣으세요. 토큰은 쓰기 전용이라 이 컴퓨터에 남고 그 서버로만 전송되며, 핸드폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/GITEA.md.",
       "s.gitea.host": "서버 주소",
       "s.gitea.token": "액세스 토큰",
       "s.gitea.removeToken": "저장된 토큰 삭제",

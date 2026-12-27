@@ -14,6 +14,19 @@ public sealed record MediaSnapshot(string App, string Title, string Artist, stri
     [System.Text.Json.Serialization.JsonIgnore]
     public string? SourceId { get; init; }
 
+    /// <summary>The player gives no length, but <see cref="PosMs"/> is right all the same (see <see cref="StreamTimeline"/>), so
+    /// lyrics can follow the song. Left out of the answer otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PosKnown { get; init; }
+
+    /// <summary>The player is only shown: the buttons of Now playing do not reach it (Kodi, #1278). Left out of the answer otherwise.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ReadOnly { get; init; }
+
+    /// <summary>Known to be a film, an episode or a channel: its title is never looked up as a song's. Not sent to the phone.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool NotMusic { get; init; }
+
     /// <summary>How many players have a media session now, and which of them this is (Now playing swipes between them).</summary>
     public int Players { get; init; }
     public int PlayerIndex { get; init; }

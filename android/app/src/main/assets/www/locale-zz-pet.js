@@ -29,7 +29,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Çalan sese tepki ver (müzik, podcast, video)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Şu süreden sonra uyu (sessiz dakika: dokunuş yok, tepki verecek bir şey yok)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Ses çıkar (bir şey olduğunda mırıldanır, dokunulduğunda \"blup\" der)",
-      "Sound volume (%)": "Ses düzeyi (%)"
+      "Sound volume (%)": "Ses düzeyi (%)",
+      "Look": "Görünüm",
+      "Slime": "Balçık",
+      "Screen face": "Ekran yüzü",
+      "Screen colour (screen face)": "Ekran rengi (ekran yüzü)",
+      "Face colour (screen face)": "Yüz rengi (ekran yüzü)",
+      "On a tap": "Dokunulunca",
+      "Pull a face": "Surat yap",
+      "Fill the screen (tap again to shrink back)": "Ekranı kapla (küçültmek için yine dokun)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Dolu disk (%): bu kadar dolunca rahatsız olur (0 = kapalı)"
     },
     "panel": {
       "Thinking…": "Düşünüyor…",
@@ -47,7 +56,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Kota neredeyse bitti",
       "The computer is hot!": "Bilgisayar ısındı!",
       "Listening to the computer…": "Bilgisayarı dinliyor…",
-      "Character not found: {name}": "Karakter bulunamadı: {name}"
+      "Character not found: {name}": "Karakter bulunamadı: {name}",
+      "The disk is almost full": "Disk neredeyse dolu"
     }
   },
   "de": {
@@ -70,7 +80,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Auf laufenden Ton reagieren (Musik, Podcasts, Videos)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Einschlafen nach (ruhigen Minuten: keine Berührung und nichts, worauf es reagiert)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Geräusche machen (ein Brabbeln, wenn etwas passiert, ein Blubb bei Berührung)",
-      "Sound volume (%)": "Lautstärke (%)"
+      "Sound volume (%)": "Lautstärke (%)",
+      "Look": "Aussehen",
+      "Slime": "Schleim",
+      "Screen face": "Bildschirmgesicht",
+      "Screen colour (screen face)": "Bildschirmfarbe (Bildschirmgesicht)",
+      "Face colour (screen face)": "Gesichtsfarbe (Bildschirmgesicht)",
+      "On a tap": "Beim Antippen",
+      "Pull a face": "Eine Grimasse ziehen",
+      "Fill the screen (tap again to shrink back)": "Den Bildschirm füllen (erneut tippen zum Verkleinern)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Volle Festplatte (%): ab dieser Belegung unwohl (0 = aus)"
     },
     "panel": {
       "Thinking…": "Denkt nach…",
@@ -88,13 +107,14 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Kontingent fast aufgebraucht",
       "The computer is hot!": "Der Computer ist heiß!",
       "Listening to the computer…": "Hört den Computer…",
-      "Character not found: {name}": "Figur nicht gefunden: {name}"
+      "Character not found: {name}": "Figur nicht gefunden: {name}",
+      "The disk is almost full": "Die Festplatte ist fast voll"
     }
   },
   "fr": {
     "strings": {
-      "s.pet.hook": "Widget Animal",
-      "s.pet.hookHint": "Permet au widget Animal de réagir à ce que fait Claude Code (lecture, modification, exécution des tests…). Claude Code exécute alors une courte commande supplémentaire pour chaque outil utilisé ; l'agent la lit uniquement sur cet ordinateur pour choisir cet état et n'en garde rien. Désactivé tant que vous ne l'installez pas."
+      "s.pet.hook": "Widget Mascotte",
+      "s.pet.hookHint": "Permet au widget Mascotte de réagir à ce que fait Claude Code (lecture, modification, exécution des tests…). Claude Code exécute alors une courte commande supplémentaire pour chaque outil utilisé ; l'agent la lit uniquement sur cet ordinateur pour choisir cet état et n'en garde rien. Désactivé tant que vous ne l'installez pas."
     },
     "catalog": {
       "Character: a folder of PNG frames in the pets folder next to config.json (empty = the slime)": "Personnage : un dossier d'images PNG dans le dossier pets à côté de config.json (vide = le slime)",
@@ -111,7 +131,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Réagir au son en cours (musique, podcasts, vidéos)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "S'endormir après (minutes calmes : aucun toucher et rien à quoi réagir)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Faire des sons (un babil quand il se passe quelque chose, un « bloup » au toucher)",
-      "Sound volume (%)": "Volume du son (%)"
+      "Sound volume (%)": "Volume du son (%)",
+      "Look": "Apparence",
+      "Slime": "Slime",
+      "Screen face": "Visage d'écran",
+      "Screen colour (screen face)": "Couleur de l'écran (visage d'écran)",
+      "Face colour (screen face)": "Couleur du visage (visage d'écran)",
+      "On a tap": "Au toucher",
+      "Pull a face": "Faire une grimace",
+      "Fill the screen (tap again to shrink back)": "Remplir l'écran (toucher à nouveau pour réduire)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disque plein (%) : mal à l'aise à partir de ce taux d'occupation (0 = désactivé)"
     },
     "panel": {
       "Thinking…": "Réfléchit…",
@@ -129,7 +158,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Quota presque épuisé",
       "The computer is hot!": "L'ordinateur chauffe !",
       "Listening to the computer…": "Écoute l'ordinateur…",
-      "Character not found: {name}": "Personnage introuvable : {name}"
+      "Character not found: {name}": "Personnage introuvable : {name}",
+      "The disk is almost full": "Le disque est presque plein"
     }
   },
   "es": {
@@ -152,7 +182,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reaccionar al audio que suena (música, pódcasts, vídeos)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormirse tras (minutos de calma: sin tocarla y sin nada a lo que reaccionar)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Hacer sonidos (un balbuceo cuando pasa algo, un «blup» al tocarla)",
-      "Sound volume (%)": "Volumen del sonido (%)"
+      "Sound volume (%)": "Volumen del sonido (%)",
+      "Look": "Aspecto",
+      "Slime": "Slime",
+      "Screen face": "Cara de pantalla",
+      "Screen colour (screen face)": "Color de la pantalla (cara de pantalla)",
+      "Face colour (screen face)": "Color de la cara (cara de pantalla)",
+      "On a tap": "Al tocar",
+      "Pull a face": "Poner una cara",
+      "Fill the screen (tap again to shrink back)": "Llenar la pantalla (toca de nuevo para reducir)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disco lleno (%): incómodo a partir de este uso (0 = desactivado)"
     },
     "panel": {
       "Thinking…": "Pensando…",
@@ -170,7 +209,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Cuota casi agotada",
       "The computer is hot!": "¡El ordenador está caliente!",
       "Listening to the computer…": "Escuchando el ordenador…",
-      "Character not found: {name}": "Personaje no encontrado: {name}"
+      "Character not found: {name}": "Personaje no encontrado: {name}",
+      "The disk is almost full": "El disco está casi lleno"
     }
   },
   "it": {
@@ -193,7 +233,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reagisci all'audio in riproduzione (musica, podcast, video)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Addormentati dopo (minuti tranquilli: nessun tocco e niente a cui reagire)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Emetti suoni (un balbettio quando succede qualcosa, un «blup» al tocco)",
-      "Sound volume (%)": "Volume dei suoni (%)"
+      "Sound volume (%)": "Volume dei suoni (%)",
+      "Look": "Aspetto",
+      "Slime": "Slime",
+      "Screen face": "Faccia da schermo",
+      "Screen colour (screen face)": "Colore dello schermo (faccia da schermo)",
+      "Face colour (screen face)": "Colore del viso (faccia da schermo)",
+      "On a tap": "Al tocco",
+      "Pull a face": "Fare una smorfia",
+      "Fill the screen (tap again to shrink back)": "Riempire lo schermo (tocca di nuovo per rimpicciolire)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disco pieno (%): a disagio da questo utilizzo (0 = disattivato)"
     },
     "panel": {
       "Thinking…": "Sta pensando…",
@@ -211,7 +260,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Quota quasi esaurita",
       "The computer is hot!": "Il computer è caldo!",
       "Listening to the computer…": "Ascolta il computer…",
-      "Character not found: {name}": "Personaggio non trovato: {name}"
+      "Character not found: {name}": "Personaggio non trovato: {name}",
+      "The disk is almost full": "Il disco è quasi pieno"
     }
   },
   "pt": {
@@ -234,7 +284,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reagir ao som a tocar (música, podcasts, vídeos)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adormecer após (minutos calmos: sem toque e sem nada a que reagir)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Fazer sons (um balbucio quando algo acontece, um «blup» ao toque)",
-      "Sound volume (%)": "Volume do som (%)"
+      "Sound volume (%)": "Volume do som (%)",
+      "Look": "Aspeto",
+      "Slime": "Slime",
+      "Screen face": "Cara de ecrã",
+      "Screen colour (screen face)": "Cor do ecrã (cara de ecrã)",
+      "Face colour (screen face)": "Cor da cara (cara de ecrã)",
+      "On a tap": "Ao tocar",
+      "Pull a face": "Fazer uma careta",
+      "Fill the screen (tap again to shrink back)": "Ocupar o ecrã (toque de novo para reduzir)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disco cheio (%): desconfortável a partir desta ocupação (0 = desligado)"
     },
     "panel": {
       "Thinking…": "A pensar…",
@@ -252,7 +311,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Quota quase esgotada",
       "The computer is hot!": "O computador está quente!",
       "Listening to the computer…": "A ouvir o computador…",
-      "Character not found: {name}": "Personagem não encontrada: {name}"
+      "Character not found: {name}": "Personagem não encontrada: {name}",
+      "The disk is almost full": "O disco está quase cheio"
     }
   },
   "pt-BR": {
@@ -275,7 +335,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reagir ao som tocando (música, podcasts, vídeos)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Dormir depois de (minutos tranquilos: sem toque e sem nada a que reagir)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Fazer sons (um balbucio quando algo acontece, um \"blup\" ao toque)",
-      "Sound volume (%)": "Volume do som (%)"
+      "Sound volume (%)": "Volume do som (%)",
+      "Look": "Aparência",
+      "Slime": "Slime",
+      "Screen face": "Rosto de tela",
+      "Screen colour (screen face)": "Cor da tela (rosto de tela)",
+      "Face colour (screen face)": "Cor do rosto (rosto de tela)",
+      "On a tap": "Ao tocar",
+      "Pull a face": "Fazer uma careta",
+      "Fill the screen (tap again to shrink back)": "Ocupar a tela (toque de novo para reduzir)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disco cheio (%): desconfortável a partir deste uso (0 = desligado)"
     },
     "panel": {
       "Thinking…": "Pensando…",
@@ -293,7 +362,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Cota quase no fim",
       "The computer is hot!": "PC quente!",
       "Listening to the computer…": "Ouvindo o PC…",
-      "Character not found: {name}": "Personagem não encontrado: {name}"
+      "Character not found: {name}": "Personagem não encontrado: {name}",
+      "The disk is almost full": "O disco está quase cheio"
     }
   },
   "ro": {
@@ -316,7 +386,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reacționează la sunetul redat (muzică, podcasturi, videoclipuri)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Adoarme după (minute liniștite: fără atingere și nimic la care să reacționeze)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Scoate sunete (un gângurit când se întâmplă ceva, un „blup” la atingere)",
-      "Sound volume (%)": "Volumul sunetului (%)"
+      "Sound volume (%)": "Volumul sunetului (%)",
+      "Look": "Aspect",
+      "Slime": "Slime",
+      "Screen face": "Față de ecran",
+      "Screen colour (screen face)": "Culoarea ecranului (față de ecran)",
+      "Face colour (screen face)": "Culoarea feței (față de ecran)",
+      "On a tap": "La atingere",
+      "Pull a face": "Face o grimasă",
+      "Fill the screen (tap again to shrink back)": "Umple ecranul (atinge din nou pentru a micșora)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disc plin (%): inconfortabil de la acest grad de ocupare (0 = oprit)"
     },
     "panel": {
       "Thinking…": "Se gândește…",
@@ -334,7 +413,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Cota aproape epuizată",
       "The computer is hot!": "Calculatorul e fierbinte!",
       "Listening to the computer…": "Ascultă calculatorul…",
-      "Character not found: {name}": "Personaj negăsit: {name}"
+      "Character not found: {name}": "Personaj negăsit: {name}",
+      "The disk is almost full": "Discul este aproape plin"
     }
   },
   "nl": {
@@ -357,7 +437,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reageren op geluid dat speelt (muziek, podcasts, video's)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "In slaap vallen na (rustige minuten: geen aanraking en niets om op te reageren)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Geluid maken (gebrabbel als er iets gebeurt, een bloep bij aanraking)",
-      "Sound volume (%)": "Geluidsvolume (%)"
+      "Sound volume (%)": "Geluidsvolume (%)",
+      "Look": "Uiterlijk",
+      "Slime": "Slijm",
+      "Screen face": "Schermgezicht",
+      "Screen colour (screen face)": "Schermkleur (schermgezicht)",
+      "Face colour (screen face)": "Gezichtskleur (schermgezicht)",
+      "On a tap": "Bij een tik",
+      "Pull a face": "Een gezicht trekken",
+      "Fill the screen (tap again to shrink back)": "Het scherm vullen (tik opnieuw om te verkleinen)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Volle schijf (%): ongemakkelijk vanaf dit gebruik (0 = uit)"
     },
     "panel": {
       "Thinking…": "Denkt na…",
@@ -375,7 +464,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Quotum bijna op",
       "The computer is hot!": "De computer is heet!",
       "Listening to the computer…": "Luistert naar de computer…",
-      "Character not found: {name}": "Personage niet gevonden: {name}"
+      "Character not found: {name}": "Personage niet gevonden: {name}",
+      "The disk is almost full": "De schijf is bijna vol"
     }
   },
   "pl": {
@@ -398,7 +488,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reaguj na odtwarzany dźwięk (muzyka, podcasty, filmy)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Zaśnij po (spokojnych minutach: bez dotyku i bez niczego, na co reaguje)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Wydawaj dźwięki (gaworzenie, gdy coś się dzieje, „blup” po dotknięciu)",
-      "Sound volume (%)": "Głośność dźwięku (%)"
+      "Sound volume (%)": "Głośność dźwięku (%)",
+      "Look": "Wygląd",
+      "Slime": "Glut",
+      "Screen face": "Twarz na ekranie",
+      "Screen colour (screen face)": "Kolor ekranu (twarz na ekranie)",
+      "Face colour (screen face)": "Kolor twarzy (twarz na ekranie)",
+      "On a tap": "Po dotknięciu",
+      "Pull a face": "Zrobić minę",
+      "Fill the screen (tap again to shrink back)": "Wypełnić ekran (dotknij ponownie, aby zmniejszyć)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Pełny dysk (%): dyskomfort od takiego zajęcia (0 = wyłączone)"
     },
     "panel": {
       "Thinking…": "Myśli…",
@@ -416,7 +515,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Limit prawie wyczerpany",
       "The computer is hot!": "Komputer jest gorący!",
       "Listening to the computer…": "Słucha komputera…",
-      "Character not found: {name}": "Nie znaleziono postaci: {name}"
+      "Character not found: {name}": "Nie znaleziono postaci: {name}",
+      "The disk is almost full": "Dysk jest prawie pełny"
     }
   },
   "ru": {
@@ -439,7 +539,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Реагировать на звук (музыка, подкасты, видео)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засыпать через (минут покоя: без касаний и без поводов для реакции)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Издавать звуки (лепет, когда что-то происходит, «бульк» при касании)",
-      "Sound volume (%)": "Громкость звука (%)"
+      "Sound volume (%)": "Громкость звука (%)",
+      "Look": "Внешний вид",
+      "Slime": "Слизень",
+      "Screen face": "Лицо на экране",
+      "Screen colour (screen face)": "Цвет экрана (лицо на экране)",
+      "Face colour (screen face)": "Цвет лица (лицо на экране)",
+      "On a tap": "При касании",
+      "Pull a face": "Скорчить рожицу",
+      "Fill the screen (tap again to shrink back)": "Заполнить экран (коснитесь снова, чтобы уменьшить)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Заполненный диск (%): дискомфорт с такой заполненности (0 = выкл.)"
     },
     "panel": {
       "Thinking…": "Думает…",
@@ -457,7 +566,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Квота почти исчерпана",
       "The computer is hot!": "Компьютер перегрелся!",
       "Listening to the computer…": "Слушает компьютер…",
-      "Character not found: {name}": "Персонаж не найден: {name}"
+      "Character not found: {name}": "Персонаж не найден: {name}",
+      "The disk is almost full": "Диск почти заполнен"
     }
   },
   "el": {
@@ -480,7 +590,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Αντίδραση στον ήχο που παίζει (μουσική, podcast, βίντεο)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ύπνος μετά από (ήσυχα λεπτά: χωρίς άγγιγμα και χωρίς κάτι για να αντιδράσει)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Να βγάζει ήχους (ένα μουρμουρητό όταν συμβαίνει κάτι, ένα «μπλουπ» στο άγγιγμα)",
-      "Sound volume (%)": "Ένταση ήχου (%)"
+      "Sound volume (%)": "Ένταση ήχου (%)",
+      "Look": "Εμφάνιση",
+      "Slime": "Γλίτσα",
+      "Screen face": "Πρόσωπο οθόνης",
+      "Screen colour (screen face)": "Χρώμα οθόνης (πρόσωπο οθόνης)",
+      "Face colour (screen face)": "Χρώμα προσώπου (πρόσωπο οθόνης)",
+      "On a tap": "Με ένα άγγιγμα",
+      "Pull a face": "Κάνει γκριμάτσα",
+      "Fill the screen (tap again to shrink back)": "Γεμίζει την οθόνη (αγγίξτε ξανά για σμίκρυνση)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Γεμάτος δίσκος (%): δυσφορία από αυτή τη χρήση (0 = ανενεργό)"
     },
     "panel": {
       "Thinking…": "Σκέφτεται…",
@@ -498,7 +617,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Το όριο σχεδόν εξαντλήθηκε",
       "The computer is hot!": "Ο υπολογιστής ζεστάθηκε!",
       "Listening to the computer…": "Ακούει τον υπολογιστή…",
-      "Character not found: {name}": "Ο χαρακτήρας δεν βρέθηκε: {name}"
+      "Character not found: {name}": "Ο χαρακτήρας δεν βρέθηκε: {name}",
+      "The disk is almost full": "Ο δίσκος είναι σχεδόν γεμάτος"
     }
   },
   "vi": {
@@ -521,7 +641,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Phản ứng với âm thanh đang phát (nhạc, podcast, video)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Ngủ sau (số phút yên tĩnh: không chạm và không có gì để phản ứng)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Phát âm thanh (bập bẹ khi có chuyện xảy ra, kêu \"bụp\" khi chạm)",
-      "Sound volume (%)": "Âm lượng (%)"
+      "Sound volume (%)": "Âm lượng (%)",
+      "Look": "Diện mạo",
+      "Slime": "Chất nhờn",
+      "Screen face": "Khuôn mặt màn hình",
+      "Screen colour (screen face)": "Màu màn hình (khuôn mặt màn hình)",
+      "Face colour (screen face)": "Màu khuôn mặt (khuôn mặt màn hình)",
+      "On a tap": "Khi chạm",
+      "Pull a face": "Làm mặt xấu",
+      "Fill the screen (tap again to shrink back)": "Phủ kín màn hình (chạm lần nữa để thu nhỏ)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Ổ đĩa đầy (%): khó chịu từ mức sử dụng này (0 = tắt)"
     },
     "panel": {
       "Thinking…": "Đang suy nghĩ…",
@@ -539,7 +668,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Hạn mức sắp hết",
       "The computer is hot!": "Máy tính đang nóng!",
       "Listening to the computer…": "Đang nghe máy tính…",
-      "Character not found: {name}": "Không tìm thấy nhân vật: {name}"
+      "Character not found: {name}": "Không tìm thấy nhân vật: {name}",
+      "The disk is almost full": "Ổ đĩa sắp đầy"
     }
   },
   "zh": {
@@ -562,7 +692,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "对正在播放的声音做出反应（音乐、播客、视频）",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久后入睡（安静的分钟数：没有触摸，也没有需要反应的事）",
       "Make sounds (a babble when something happens, a bloop on a tap)": "发出声音（有事发生时咿咿呀呀，被触摸时“啵”一声）",
-      "Sound volume (%)": "音量 (%)"
+      "Sound volume (%)": "音量 (%)",
+      "Look": "外观",
+      "Slime": "史莱姆",
+      "Screen face": "屏幕脸",
+      "Screen colour (screen face)": "屏幕颜色（屏幕脸）",
+      "Face colour (screen face)": "脸部颜色（屏幕脸）",
+      "On a tap": "轻点时",
+      "Pull a face": "做个鬼脸",
+      "Fill the screen (tap again to shrink back)": "铺满屏幕（再次轻点缩小）",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "磁盘已满 (%)：使用量达到此值时会不舒服（0 = 关闭）"
     },
     "panel": {
       "Thinking…": "思考中…",
@@ -580,7 +719,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "配额快用完了",
       "The computer is hot!": "电脑很热！",
       "Listening to the computer…": "正在听电脑…",
-      "Character not found: {name}": "找不到角色：{name}"
+      "Character not found: {name}": "找不到角色：{name}",
+      "The disk is almost full": "磁盘快满了"
     }
   },
   "ja": {
@@ -603,7 +743,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "再生中の音に反応する（音楽、ポッドキャスト、動画）",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "眠るまでの時間（静かな分数：タッチも反応することもない）",
       "Make sounds (a babble when something happens, a bloop on a tap)": "音を出す（何か起きたときにおしゃべりし、タッチすると「ぷるん」と鳴る）",
-      "Sound volume (%)": "音量 (%)"
+      "Sound volume (%)": "音量 (%)",
+      "Look": "見た目",
+      "Slime": "スライム",
+      "Screen face": "スクリーンの顔",
+      "Screen colour (screen face)": "画面の色（スクリーンの顔）",
+      "Face colour (screen face)": "顔の色（スクリーンの顔）",
+      "On a tap": "タップしたとき",
+      "Pull a face": "表情を変える",
+      "Fill the screen (tap again to shrink back)": "画面いっぱいに表示（もう一度タップで縮小）",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "ディスク使用率 (%)：この使用率で不快そうにする（0 = オフ）"
     },
     "panel": {
       "Thinking…": "考え中…",
@@ -621,7 +770,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "クォータがもうすぐ上限",
       "The computer is hot!": "パソコンが熱い！",
       "Listening to the computer…": "パソコンの音を聴いています…",
-      "Character not found: {name}": "キャラクターが見つかりません：{name}"
+      "Character not found: {name}": "キャラクターが見つかりません：{name}",
+      "The disk is almost full": "ディスクがほぼいっぱいです"
     }
   },
   "ko": {
@@ -640,11 +790,20 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to the computer's load (CPU, GPU, RAM)": "컴퓨터 부하에 반응 (CPU, GPU, RAM)",
       "High CPU load (%)": "높은 CPU 부하 (%)",
       "React to GitHub CI": "GitHub CI에 반응",
-      "React to AI quotas": "AI 할당량에 반응",
+      "React to AI quotas": "AI 사용량에 따라 동작",
       "React to sound playing (music, podcasts, videos)": "재생 중인 소리에 반응 (음악, 팟캐스트, 동영상)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "잠들기까지 (조용한 분: 터치도 반응할 일도 없음)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "소리 내기 (무슨 일이 생기면 옹알이, 터치하면 '뽀용')",
-      "Sound volume (%)": "소리 크기 (%)"
+      "Sound volume (%)": "소리 크기 (%)",
+      "Look": "모양",
+      "Slime": "슬라임",
+      "Screen face": "화면 얼굴",
+      "Screen colour (screen face)": "화면 색 (화면 얼굴)",
+      "Face colour (screen face)": "얼굴 색 (화면 얼굴)",
+      "On a tap": "탭하면",
+      "Pull a face": "표정 짓기",
+      "Fill the screen (tap again to shrink back)": "화면 가득 채우기 (다시 탭하면 축소)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "디스크 가득 참 (%): 이만큼 쓰이면 불편해함 (0 = 끔)"
     },
     "panel": {
       "Thinking…": "생각 중…",
@@ -659,10 +818,11 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Done!": "완료!",
       "CI failed": "CI 실패",
       "CI passed!": "CI 통과!",
-      "Quota almost used up": "할당량이 거의 소진됨",
+      "Quota almost used up": "사용 한도에 거의 도달함",
       "The computer is hot!": "컴퓨터가 뜨거워요!",
       "Listening to the computer…": "컴퓨터 소리를 듣는 중…",
-      "Character not found: {name}": "캐릭터를 찾을 수 없음: {name}"
+      "Character not found: {name}": "캐릭터를 찾을 수 없음: {name}",
+      "The disk is almost full": "디스크가 거의 가득 찼습니다"
     }
   },
   "id": {
@@ -685,7 +845,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Bereaksi terhadap suara yang diputar (musik, podcast, video)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Tertidur setelah (menit tenang: tanpa sentuhan dan tanpa hal untuk ditanggapi)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Bersuara (celoteh saat ada kejadian, bunyi \"blup\" saat disentuh)",
-      "Sound volume (%)": "Volume suara (%)"
+      "Sound volume (%)": "Volume suara (%)",
+      "Look": "Tampilan",
+      "Slime": "Lendir",
+      "Screen face": "Wajah layar",
+      "Screen colour (screen face)": "Warna layar (wajah layar)",
+      "Face colour (screen face)": "Warna wajah (wajah layar)",
+      "On a tap": "Saat diketuk",
+      "Pull a face": "Membuat ekspresi",
+      "Fill the screen (tap again to shrink back)": "Memenuhi layar (ketuk lagi untuk mengecilkan)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Disk penuh (%): tidak nyaman mulai pemakaian ini (0 = mati)"
     },
     "panel": {
       "Thinking…": "Berpikir…",
@@ -703,7 +872,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Kuota hampir habis",
       "The computer is hot!": "Komputer panas!",
       "Listening to the computer…": "Mendengarkan komputer…",
-      "Character not found: {name}": "Karakter tidak ditemukan: {name}"
+      "Character not found: {name}": "Karakter tidak ditemukan: {name}",
+      "The disk is almost full": "Disk hampir penuh"
     }
   },
   "th": {
@@ -726,7 +896,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "ตอบสนองต่อเสียงที่กำลังเล่น (เพลง พอดแคสต์ วิดีโอ)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "หลับหลังจาก (นาทีที่เงียบ: ไม่มีการแตะและไม่มีอะไรให้ตอบสนอง)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "ส่งเสียง (พึมพำเมื่อมีเรื่องเกิดขึ้น และดัง \"บลุ๊บ\" เมื่อแตะ)",
-      "Sound volume (%)": "ระดับเสียง (%)"
+      "Sound volume (%)": "ระดับเสียง (%)",
+      "Look": "รูปลักษณ์",
+      "Slime": "สไลม์",
+      "Screen face": "หน้าจอใบหน้า",
+      "Screen colour (screen face)": "สีหน้าจอ (หน้าจอใบหน้า)",
+      "Face colour (screen face)": "สีใบหน้า (หน้าจอใบหน้า)",
+      "On a tap": "เมื่อแตะ",
+      "Pull a face": "ทำหน้า",
+      "Fill the screen (tap again to shrink back)": "เต็มหน้าจอ (แตะอีกครั้งเพื่อย่อ)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "ดิสก์เต็ม (%): อึดอัดเมื่อใช้ถึงระดับนี้ (0 = ปิด)"
     },
     "panel": {
       "Thinking…": "กำลังคิด…",
@@ -744,7 +923,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "โควตาใกล้หมด",
       "The computer is hot!": "คอมพิวเตอร์ร้อน!",
       "Listening to the computer…": "กำลังฟังคอมพิวเตอร์…",
-      "Character not found: {name}": "ไม่พบตัวละคร: {name}"
+      "Character not found: {name}": "ไม่พบตัวละคร: {name}",
+      "The disk is almost full": "ดิสก์ใกล้เต็มแล้ว"
     }
   },
   "uk": {
@@ -767,7 +947,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Реагувати на звук (музика, подкасти, відео)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Засинати через (хвилин спокою: без дотиків і без приводів для реакції)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Видавати звуки (белькіт, коли щось стається, «бульк» від дотику)",
-      "Sound volume (%)": "Гучність звуку (%)"
+      "Sound volume (%)": "Гучність звуку (%)",
+      "Look": "Вигляд",
+      "Slime": "Слиз",
+      "Screen face": "Обличчя на екрані",
+      "Screen colour (screen face)": "Колір екрана (обличчя на екрані)",
+      "Face colour (screen face)": "Колір обличчя (обличчя на екрані)",
+      "On a tap": "Під час дотику",
+      "Pull a face": "Скорчити гримасу",
+      "Fill the screen (tap again to shrink back)": "Заповнити екран (торкніться знову, щоб зменшити)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Заповнений диск (%): дискомфорт від такої заповненості (0 = вимк.)"
     },
     "panel": {
       "Thinking…": "Думає…",
@@ -785,7 +974,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Квоту майже вичерпано",
       "The computer is hot!": "Комп'ютер гарячий!",
       "Listening to the computer…": "Слухає комп'ютер…",
-      "Character not found: {name}": "Персонажа не знайдено: {name}"
+      "Character not found: {name}": "Персонажа не знайдено: {name}",
+      "The disk is almost full": "Диск майже заповнений"
     }
   },
   "hi": {
@@ -808,7 +998,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "चल रही आवाज़ पर प्रतिक्रिया दें (संगीत, पॉडकास्ट, वीडियो)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "इसके बाद सो जाए (शांत मिनट: न स्पर्श, न प्रतिक्रिया देने को कुछ)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "आवाज़ें निकाले (कुछ होने पर बड़बड़ाहट, छूने पर \"ब्लप\")",
-      "Sound volume (%)": "आवाज़ का स्तर (%)"
+      "Sound volume (%)": "आवाज़ का स्तर (%)",
+      "Look": "रूप",
+      "Slime": "स्लाइम",
+      "Screen face": "स्क्रीन चेहरा",
+      "Screen colour (screen face)": "स्क्रीन का रंग (स्क्रीन चेहरा)",
+      "Face colour (screen face)": "चेहरे का रंग (स्क्रीन चेहरा)",
+      "On a tap": "टैप करने पर",
+      "Pull a face": "चेहरा बनाए",
+      "Fill the screen (tap again to shrink back)": "स्क्रीन भर दे (छोटा करने के लिए फिर टैप करें)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "भरी डिस्क (%): इतना उपयोग होने पर असहज (0 = बंद)"
     },
     "panel": {
       "Thinking…": "सोच रहा है…",
@@ -826,7 +1025,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "कोटा लगभग ख़त्म",
       "The computer is hot!": "कंप्यूटर गर्म है!",
       "Listening to the computer…": "कंप्यूटर सुन रहा है…",
-      "Character not found: {name}": "किरदार नहीं मिला: {name}"
+      "Character not found: {name}": "किरदार नहीं मिला: {name}",
+      "The disk is almost full": "डिस्क लगभग भर गई है"
     }
   },
   "cs": {
@@ -849,7 +1049,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "Reagovat na přehrávaný zvuk (hudba, podcasty, videa)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "Usnout po (klidných minutách: bez doteku a bez ničeho, na co reagovat)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "Vydávat zvuky (žvatlání, když se něco stane, „blup“ při doteku)",
-      "Sound volume (%)": "Hlasitost zvuku (%)"
+      "Sound volume (%)": "Hlasitost zvuku (%)",
+      "Look": "Vzhled",
+      "Slime": "Sliz",
+      "Screen face": "Obličej na obrazovce",
+      "Screen colour (screen face)": "Barva obrazovky (obličej na obrazovce)",
+      "Face colour (screen face)": "Barva obličeje (obličej na obrazovce)",
+      "On a tap": "Po klepnutí",
+      "Pull a face": "Udělat obličej",
+      "Fill the screen (tap again to shrink back)": "Vyplnit obrazovku (dalším klepnutím zmenšit)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "Plný disk (%): nepohodlí od tohoto zaplnění (0 = vypnuto)"
     },
     "panel": {
       "Thinking…": "Přemýšlí…",
@@ -867,7 +1076,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "Kvóta skoro vyčerpaná",
       "The computer is hot!": "Počítač je horký!",
       "Listening to the computer…": "Poslouchá počítač…",
-      "Character not found: {name}": "Postava nenalezena: {name}"
+      "Character not found: {name}": "Postava nenalezena: {name}",
+      "The disk is almost full": "Disk je téměř plný"
     }
   },
   "ar": {
@@ -890,7 +1100,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "التفاعل مع الصوت المشغَّل (موسيقى، بودكاست، فيديو)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "النوم بعد (دقائق هادئة: دون لمس ودون ما يتفاعل معه)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "إصدار أصوات (ثرثرة عند حدوث شيء، و«بلوب» عند اللمس)",
-      "Sound volume (%)": "مستوى الصوت (%)"
+      "Sound volume (%)": "مستوى الصوت (%)",
+      "Look": "المظهر",
+      "Slime": "هلام",
+      "Screen face": "وجه الشاشة",
+      "Screen colour (screen face)": "لون الشاشة (وجه الشاشة)",
+      "Face colour (screen face)": "لون الوجه (وجه الشاشة)",
+      "On a tap": "عند النقر",
+      "Pull a face": "يصنع تعبيرًا",
+      "Fill the screen (tap again to shrink back)": "يملأ الشاشة (انقر مرة أخرى للتصغير)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "قرص ممتلئ (%): ينزعج من هذا الاستخدام (0 = إيقاف)"
     },
     "panel": {
       "Thinking…": "يفكر…",
@@ -908,7 +1127,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "الحصة على وشك النفاد",
       "The computer is hot!": "الكمبيوتر ساخن!",
       "Listening to the computer…": "يستمع إلى الكمبيوتر…",
-      "Character not found: {name}": "لم يتم العثور على الشخصية: {name}"
+      "Character not found: {name}": "لم يتم العثور على الشخصية: {name}",
+      "The disk is almost full": "القرص ممتلئ تقريبًا"
     }
   },
   "zh-Hant": {
@@ -931,7 +1151,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "對正在播放的聲音做出反應（音樂、Podcast、影片）",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "多久後入睡（安靜的分鐘數：沒有觸碰，也沒有需要反應的事）",
       "Make sounds (a babble when something happens, a bloop on a tap)": "發出聲音（有事發生時咿咿呀呀，被觸碰時「啵」一聲）",
-      "Sound volume (%)": "音量 (%)"
+      "Sound volume (%)": "音量 (%)",
+      "Look": "外觀",
+      "Slime": "史萊姆",
+      "Screen face": "螢幕臉",
+      "Screen colour (screen face)": "螢幕顏色（螢幕臉）",
+      "Face colour (screen face)": "臉部顏色（螢幕臉）",
+      "On a tap": "輕觸時",
+      "Pull a face": "做個鬼臉",
+      "Fill the screen (tap again to shrink back)": "填滿螢幕（再次輕觸縮小）",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "磁碟已滿 (%)：使用量達到此值時會不舒服（0 = 關閉）"
     },
     "panel": {
       "Thinking…": "思考中…",
@@ -949,7 +1178,8 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "Quota almost used up": "配額快用完了",
       "The computer is hot!": "電腦很熱！",
       "Listening to the computer…": "正在聽電腦…",
-      "Character not found: {name}": "找不到角色：{name}"
+      "Character not found: {name}": "找不到角色：{name}",
+      "The disk is almost full": "磁碟快滿了"
     }
   },
   "fa": {
@@ -966,7 +1196,19 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "React to sound playing (music, podcasts, videos)": "واکنش به پخش صدا (موسیقی، پادکست، ویدئو)",
       "Fall asleep after (quiet minutes: no tap and nothing to react to)": "به خواب رفتن پس از (دقایق آرام: بدون لمس و بدون رویداد)",
       "Make sounds (a babble when something happens, a bloop on a tap)": "پخش صدا (زمزمه هنگام رویداد، صدای حباب هنگام لمس)",
-      "Sound volume (%)": "بلندی صدا (٪)"
+      "Sound volume (%)": "بلندی صدا (٪)",
+      "Look": "ظاهر",
+      "Slime": "اسلایم",
+      "Screen face": "چهرهٔ صفحه",
+      "Screen colour (screen face)": "رنگ صفحه (چهرهٔ صفحه)",
+      "Face colour (screen face)": "رنگ چهره (چهرهٔ صفحه)",
+      "On a tap": "با ضربه",
+      "Pull a face": "شکلک درآوردن",
+      "Fill the screen (tap again to shrink back)": "پر کردن صفحه (برای کوچک کردن دوباره ضربه بزنید)",
+      "Full disk (%): uncomfortable from this much used (0 = off)": "دیسک پر (%): از این میزان استفاده ناراحت می‌شود (0 = خاموش)"
+    },
+    "panel": {
+      "The disk is almost full": "دیسک تقریباً پر است"
     }
   }
 }));

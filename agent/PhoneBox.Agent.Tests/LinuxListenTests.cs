@@ -18,8 +18,18 @@ public sealed class LinuxListenTests
         return new PortableDeckNative(new AudioControl(), media, _ => null, new PulseDeckAudio(Pactl(pipeWire)),
             captureStarter: args => { started.Add(string.Join(' ', args)); return new(new MemoryStream(audio), stopped ?? (() => { })); })
         {
-            ListenClock = clock ?? (() => Environment.TickCount64),
+            // a standing clock: on a busy machine the sound must not age out (ListenMaxAgeMs) while the test reads it
+            ListenClock = clock ?? (() => 0),
         };
+    }
+
+    /// <summary>Every packet the capture gives, within 15 seconds: a pump that stalls fails the test instead of standing still.</summary>
+    internal static async Task<List<DeckAudioPacket>> Heard(PortableDeckNative native)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        var packets = new List<DeckAudioPacket>();
+        await foreach (var p in native.Listen(limit.Token)) packets.Add(p);
+        return packets;
     }
 
     [Fact]
@@ -30,8 +40,7 @@ public sealed class LinuxListenTests
         var started = new List<string>();
         var stopped = 0;
         using var native = Native(true, sound, started, () => stopped++);
-        var packets = new List<DeckAudioPacket>();
-        await foreach (var p in native.Listen(CancellationToken.None)) packets.Add(p);
+        var packets = await Heard(native);
         Assert.Equal(2, packets.Count);
         Assert.All(packets, p => Assert.Equal((48000, 2, 16, "Pcm"), (p.Rate, p.Channels, p.Bits, p.Encoding)));
         Assert.Equal(sound.Length / 2, Convert.FromBase64String(packets[0].Data!).Length);
@@ -46,8 +55,7 @@ public sealed class LinuxListenTests
     public async Task SilenceIsNotSent()
     {
         using var native = Native(true, new byte[PortableDeckNative.ListenRate / 25 * 4 * 3], []);
-        var packets = new List<DeckAudioPacket>();
-        await foreach (var p in native.Listen(CancellationToken.None)) packets.Add(p);
+        var packets = await Heard(native);
         Assert.All(packets, p => Assert.Null(p.Data));
     }
 
@@ -56,7 +64,7 @@ public sealed class LinuxListenTests
     {
         var started = new List<string>();
         using var native = Native(false, new byte[1000], started);
-        await foreach (var _ in native.Listen(CancellationToken.None)) Assert.Fail("no packet");
+        Assert.Empty(await Heard(native));
         Assert.Empty(started);
     }
 
@@ -64,7 +72,9 @@ public sealed class LinuxListenTests
     private sealed class BlockingOutput : Stream
     {
         public readonly ManualResetEventSlim Stopped = new();
-        public override int Read(byte[] buffer, int offset, int count) { Stopped.Wait(); return 0; }
+        /// <summary>Done once the capture has asked for sound: from then on a read blocks.</summary>
+        public readonly TaskCompletionSource Reading = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override int Read(byte[] buffer, int offset, int count) { Reading.TrySetResult(); Stopped.Wait(); return 0; }
         public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken ct) => Task.Run(() => Read(buffer, offset, count), CancellationToken.None);
         public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken ct = default) => new(Task.Run(() => Read([], 0, 0), CancellationToken.None));
         public override bool CanRead => true; public override bool CanSeek => false; public override bool CanWrite => false;
@@ -87,10 +97,10 @@ public sealed class LinuxListenTests
             try { await foreach (var _ in native.Listen(leave.Token)) { } }
             catch (OperationCanceledException) { }
         });
-        await Task.Delay(100);
+        await output.Reading.Task.WaitAsync(TimeSpan.FromSeconds(15)); // not a fixed delay: on a busy machine the capture may start late
         leave.Cancel(); // the phone leaves while parec has nothing to say (quiet output, a read that ignores the token)
-        Assert.True(output.Stopped.Wait(2000), "parec was not stopped");
-        await listening.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(output.Stopped.Wait(TimeSpan.FromSeconds(15)), "parec was not stopped");
+        await listening.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.Equal(1, stops); // stopped once, not again when the stream ends
     }
 
@@ -155,7 +165,8 @@ public sealed class LinuxListenTests
         using var native = Native(true, sound, [], clock: () => 0);
         var read = new List<DeckAudioPacket>();
         var first = true;
-        await foreach (var p in native.Listen(CancellationToken.None))
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(15)); // a pump that stalls fails, not stands still
+        await foreach (var p in native.Listen(limit.Token))
         {
             read.Add(p);
             if (first) { first = false; await Task.Delay(500); } // the phone stalls while the capture runs ahead

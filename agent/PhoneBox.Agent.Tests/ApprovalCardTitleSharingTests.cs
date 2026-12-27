@@ -66,6 +66,27 @@ public sealed class ApprovalCardTitleSharingTests : IDisposable
     }
 
     [Fact]
+    public async Task AGlobalChatApprovalCardCarriesTheChatTitle()
+    {
+        // the monitor holds a Global chat's row: the permission hook's
+        // input names no edition, so the row is found across both prefixes
+        _sessions.Sessions =
+        [
+            new AgentSession("workbuddy-ai:chat-42", "workbuddy", "Global chat title",
+                "Global chat title", "busy", null, 1, 1, UntitledName: "global-workspace"),
+        ];
+        var store = Store();
+        using var input = JsonDocument.Parse("""{"tool_name":"Read","session_id":"chat-42","cwd":"/work/x"}""");
+        var asking = ClaudeHook.HandleWorkBuddyAsync(input.RootElement, _cfg, store, _sessions, CancellationToken.None);
+        var card = await CardAsync(store);
+        Assert.Equal("Global chat title", card.Project);
+        Assert.Equal("global-workspace", card.UntitledProject);
+        WriteConfig(shareTitles: false);
+        Assert.Equal("global-workspace", Assert.Single(store.Snapshot()).Project);
+        Assert.True(store.Decide(card.Id, "allow"));
+    }
+
+    [Fact]
     public async Task APermissionCardDropsTheChatTitleTheMomentSharingIsTurnedOff()
     {
         var store = Store();

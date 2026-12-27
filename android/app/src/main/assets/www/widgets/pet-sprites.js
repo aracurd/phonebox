@@ -9,6 +9,7 @@
 import { API, I18n, PANEL_HEADERS, curPage, eInk, haptic, idle, pages, playSound } from '../main.js';
 import { babbles, petMood, readSignals } from './pet-mood.js';
 import { babblePlan, playPlan, touchPlan } from './pet-voice.js';
+import { fullScreen } from './pet-full.js';
 
 // the animations to try for each activity, reason and mood, in order
 const BY_ACT = {
@@ -19,7 +20,7 @@ const BY_ACT = {
 const BY_REASON = {
   touch: ['love', 'happy'], 'ai-waiting': ['alert', 'surprised'], 'ai-done': ['happy', 'celebrate'],
   'ci-passed': ['celebrate', 'happy'], 'ci-failed': ['sad'], 'quota-high': ['sad'], 'pc-hot': ['hot', 'surprised'],
-  music: ['listening', 'music'], listening: ['listening', 'music'], sleep: ['sleeping'],
+  'pc-full': ['hot', 'surprised'], music: ['listening', 'music'], listening: ['listening', 'music'], sleep: ['sleeping'],
 };
 const BY_MOOD = {
   idle: ['idle'], happy: ['happy'], love: ['love', 'happy'], surprised: ['surprised', 'alert'], sad: ['sad'],
@@ -31,7 +32,7 @@ const CAPTION = {
   thinking: 'Thinking…', reading: 'Reading…', searching: 'Searching…', working: 'Working…', testing: 'Testing…',
   tests_ok: 'Tests passed!', tests_fail: 'Tests failed', error: 'Something failed', 'ai-waiting': 'Needs you!',
   'ai-done': 'Done!', 'ci-failed': 'CI failed', 'ci-passed': 'CI passed!', 'quota-high': 'Quota almost used up',
-  'pc-hot': 'The computer is hot!', listening: 'Listening to the computer…', sleep: 'zzz…', touch: '♥',
+  'pc-hot': 'The computer is hot!', 'pc-full': 'The disk is almost full', listening: 'Listening to the computer…', sleep: 'zzz…', touch: '♥',
 };
 const BUDGET = 16e6;   // frame pixels kept decoded at once (~64 MB); the rest is fetched again when needed
 const ANIM_BUDGET = BUDGET / 2;   // one animation's share: a longer or larger one keeps every k-th frame at a k-th of the pace
@@ -45,12 +46,13 @@ async function getJson(path) {
   return r.json();
 }
 
-export function spritePet(box, { o, page, opts, rawSignals }) {
+export function spritePet(box, { o, page, w, opts, rawSignals }) {
   const name = o.sprites.trim();
   const caption = o.caption !== false;
   box.classList.add('pet-sprite');
   const cv = document.createElement('canvas');
   cv.className = 'pet-canvas';
+  const full = fullScreen(box, cv, `${page?.id}:${w?.id}`);
   cv.setAttribute('role', 'button');
   cv.tabIndex = 0;
   cv.setAttribute('aria-label', I18n?.tc?.('Pet') ?? 'Pet');
@@ -156,8 +158,9 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   };
 
   // ---- drawing: only when the frame changes, only while on screen
+  // full screen, it is on screen whichever page is current (pet-full.js)
   const shows = () => !idle() && !document.body.classList.contains('night') && box.isConnected
-    && pages[curPage] === page && !box.closest('.stack-item:not(.active)');
+    && (full.on() || (pages[curPage] === page && !box.closest('.stack-item:not(.active)')));
   const still = () => eInk || reducedMotion.matches;   // one frame per animation, no transitions
   let timer = 0, shown = null, target = '', trans = null, pend = null, lastKey = '';
   function schedule(ms) { clearTimeout(timer); if (box.isConnected) timer = setTimeout(() => requestAnimationFrame(draw), ms); }
@@ -212,9 +215,15 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
     haptic(); touchAt = Date.now(); decide();
     if (touchAt - bloopedAt > 150) { bloopedAt = touchAt; voice(touchPlan('love')); }   // one sound for a quick run of taps
   };
+  // A tap pulls a face at once (pointerdown); filling the screen waits for the click, so a swipe that starts on the pet
+  // still turns the page and the tap that shrinks it back is not clicked again on what is underneath.
+  const grow = () => { if (opts.tap === 'fullscreen') { full.toggle(); schedule(0); } };
   cv.addEventListener('pointerdown', poke);
-  cv.addEventListener('click', (e) => { if (e.detail === 0) poke(); });
-  cv.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); poke(); } });
+  cv.addEventListener('click', (e) => { if (e.detail === 0) poke(); grow(); });
+  cv.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) { e.preventDefault(); poke(); grow(); } });
+  if (opts.tap === 'fullscreen') full.restore();
+  // let go of the layer once the widget is gone, also when its frames never loaded (then draw() never runs)
+  const gone = setInterval(() => { if (!box.isConnected) { clearInterval(gone); full.release(); } }, 1000);
 
   const load = () => getJson(`/pets/${encodeURIComponent(name)}`).then((m) => {
     if (!m?.anims || !Object.keys(m.anims).length) throw new Error('empty');
@@ -247,6 +256,8 @@ export function spritePet(box, { o, page, opts, rawSignals }) {
   let retryAt = 0;
   return {
     needs,
+    // full screen, the panel keeps it updated whichever page is current (main.js: pinned)
+    pinned: () => full.on(),
     update: () => {
       if (pet) read();
       else if (failed && Date.now() > retryAt) { retryAt = Date.now() + 30_000; failed = false; load(); }   // the folder may come later

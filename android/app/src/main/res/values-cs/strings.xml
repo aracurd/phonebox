@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s kód nepřijal. Kód platí 5 minut a lze ho použít jen jednou. Spusťte párování znovu na počítači.</string>
     <string name="pair_failed_answer">%1$s vrátil kód odpovědi %2$d.</string>
     <string name="pair_failed_certificate">Certifikát počítače se liší od certifikátu v QR kódu. Spusťte párování znovu.</string>
+    <string name="pair_paste">Vložit párovací odkaz</string>
+    <string name="pair_paste_empty">Ve schránce není žádný párovací odkaz. V počítači zvolte „Zkopírujte párovací odkaz“, pošlete odkaz do tohoto telefonu, zkopírujte ho zde a zkuste to znovu.</string>
+    <string name="pair_paste_invalid">Schránka neobsahuje úplný párovací odkaz PhoneBoxu. Zkopírujte celý odkaz znovu a zkuste to ještě jednou.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Panel na tomto telefonu nepoběží: Android nedokázal spustit WebView. Některé telefony s Androidem 5 nezvládnou verze WebView, které PhoneBox potřebuje.</string>
     <string name="bridge_title">Most k telefonu</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Na Macu se zobrazí hovory, zprávy a oznámení aplikací včetně textu. Vyberte jednotlivé aplikace nebo zapněte Všechny aplikace. Zapněte také oznámení z telefonu v nastavení telefonního mostu na Macu.</string>
     <string name="bridge_media_switch">Zobrazit hudbu z telefonu v Právě hraje</string>
     <string name="bridge_media_help">Skladba, která hraje v tomto telefonu, se zobrazí ve widgetu Právě hraje, když počítač nic nehraje, a tlačítka widgetu ji ovládají. Telefon neopouští. Vyžaduje přístup k oznámením.</string>
+    <string name="bridge_badges_switch">Zobrazovat odznaky oznámení ve widgetu Aplikace</string>
+    <string name="bridge_badges_help">Každá aplikace ve widgetu Aplikace ukazuje čekající oznámení tečkou nebo počtem, který zmizí, když je přečtete nebo smažete. Oznámení se jen počítají: jejich text se neukládá a počty nikdy neopustí telefon. Vyžaduje přístup k oznámením. Potom ve volbě Odznaky oznámení widgetu zvolte Tečka nebo Počet.</string>
     <string name="bridge_access_missing">Přístup k oznámením zatím není povolen. PhoneBox ho potřebuje, aby viděl vaše oznámení.</string>
     <string name="bridge_access_granted">Přístup k oznámením je povolen.</string>
     <string name="bridge_access_button">Povolit přístup k oznámením</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">Poslední oznámení se do Macu nedostalo; uchovává se dvě minuty</string>
     <string name="bridge_access_idle">Přístup k oznámením je povolen, ale Android ještě nespustil naslouchání. Otevřete tuto obrazovku znovu nebo zkontrolujte nastavení baterie PhoneBoxu.</string>
     <string name="no_clock_app">Nenašla se žádná aplikace hodin</string>
+    <string name="safe_graphics_on">PhoneBox spadl dvakrát během 15 minut, pravděpodobně kvůli grafickému ovladači tohoto telefonu. Nyní používá bezpečnou grafiku (bez rozostření a efektů skla). Změnit to můžete v přehledu stránek v části Grafika.</string>
+    <string name="safe_graphics_software">PhoneBox nyní vykresluje panel softwarově, což může být pomalejší: znovu spadl s vypnutými efekty, pravděpodobně kvůli grafickému ovladači tohoto telefonu. Změnit to můžete v přehledu stránek v části Grafika.</string>
+    <string name="conn_direct_wifi_standby">Uspat displej, když agent přestane odpovídat přes Wi-Fi</string>
+    <string name="bridge_players_title">Pořadí přehrávačů</string>
+    <string name="bridge_players_help">Zvolte pořadí ikon přehrávačů zobrazených v Právě hraje. Ikonu můžete také podržet a přetáhnout přímo na panelu.</string>
+    <string name="bridge_players_empty">V tomto telefonu nebyly nalezeny žádné přehrávače médií.</string>
+    <string name="bridge_players_reset">Obnovit pořadí</string>
+    <string name="bridge_players_up">Posunout %1$s nahoru</string>
+    <string name="bridge_players_down">Posunout %1$s dolů</string>
+    <string name="conn_local_weather">Počasí podle polohy telefonu</string>
+    <string name="conn_local_weather_hint">Při otevřeném panelu se přibližná poloha odesílá službě Open-Meteo. Bez polohy se použije uložené město.</string>
+    <string name="weather_here">Aktuální poloha</string>
 </resources>

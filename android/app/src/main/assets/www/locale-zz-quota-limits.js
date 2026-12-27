@@ -1,0 +1,28 @@
+// Per-widget usage limits in AI quotas and CodexBar (#2306).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.quotas.awaitLimits": "Limits appear after the first reading.", "s.quotas.missingLimit": "Currently unavailable", "w.quotas.allHidden": "All limits are hidden." } },
+  "tr": { "strings": { "s.quotas.awaitLimits": "Limitler ilk okumadan sonra görünür.", "s.quotas.missingLimit": "Şu anda kullanılamıyor", "w.quotas.allHidden": "Tüm limitler gizli." } },
+  "de": { "strings": { "s.quotas.awaitLimits": "Die Limits erscheinen nach dem ersten Abruf.", "s.quotas.missingLimit": "Derzeit nicht verfügbar", "w.quotas.allHidden": "Alle Limits sind ausgeblendet." } },
+  "fr": { "strings": { "s.quotas.awaitLimits": "Les limites apparaîtront après le premier relevé.", "s.quotas.missingLimit": "Actuellement indisponible", "w.quotas.allHidden": "Toutes les limites sont masquées." } },
+  "es": { "strings": { "s.quotas.awaitLimits": "Los límites aparecerán tras la primera consulta.", "s.quotas.missingLimit": "No disponible actualmente", "w.quotas.allHidden": "Todos los límites están ocultos." } },
+  "it": { "strings": { "s.quotas.awaitLimits": "I limiti appariranno dopo la prima lettura.", "s.quotas.missingLimit": "Al momento non disponibile", "w.quotas.allHidden": "Tutti i limiti sono nascosti." } },
+  "pt": { "strings": { "s.quotas.awaitLimits": "Os limites aparecem após a primeira leitura.", "s.quotas.missingLimit": "Indisponível de momento", "w.quotas.allHidden": "Todos os limites estão ocultos." } },
+  "pt-BR": { "strings": { "s.quotas.awaitLimits": "Os limites aparecem após a primeira leitura.", "s.quotas.missingLimit": "Indisponível no momento", "w.quotas.allHidden": "Todos os limites estão ocultos." } },
+  "ro": { "strings": { "s.quotas.awaitLimits": "Limitele apar după prima citire.", "s.quotas.missingLimit": "Momentan indisponibil", "w.quotas.allHidden": "Toate limitele sunt ascunse." } },
+  "nl": { "strings": { "s.quotas.awaitLimits": "De limieten verschijnen na de eerste meting.", "s.quotas.missingLimit": "Momenteel niet beschikbaar", "w.quotas.allHidden": "Alle limieten zijn verborgen." } },
+  "pl": { "strings": { "s.quotas.awaitLimits": "Limity pojawią się po pierwszym odczycie.", "s.quotas.missingLimit": "Obecnie niedostępne", "w.quotas.allHidden": "Wszystkie limity są ukryte." } },
+  "ru": { "strings": { "s.quotas.awaitLimits": "Лимиты появятся после первой загрузки данных.", "s.quotas.missingLimit": "Сейчас недоступно", "w.quotas.allHidden": "Все лимиты скрыты." } },
+  "el": { "strings": { "s.quotas.awaitLimits": "Τα όρια θα εμφανιστούν μετά την πρώτη ανάγνωση.", "s.quotas.missingLimit": "Προς το παρόν μη διαθέσιμο", "w.quotas.allHidden": "Όλα τα όρια είναι κρυφά." } },
+  "vi": { "strings": { "s.quotas.awaitLimits": "Các giới hạn sẽ xuất hiện sau lần đọc đầu tiên.", "s.quotas.missingLimit": "Hiện không có dữ liệu", "w.quotas.allHidden": "Đã ẩn tất cả giới hạn." } },
+  "zh": { "strings": { "s.quotas.awaitLimits": "首次读取数据后将显示额度。", "s.quotas.missingLimit": "暂不可用", "w.quotas.allHidden": "已隐藏所有额度。" } },
+  "ja": { "strings": { "s.quotas.awaitLimits": "初回のデータ取得後に上限が表示されます。", "s.quotas.missingLimit": "現在利用できません", "w.quotas.allHidden": "すべての上限が非表示です。" } },
+  "ko": { "strings": { "s.quotas.awaitLimits": "사용량을 처음 불러오면 항목이 표시됩니다.", "s.quotas.missingLimit": "현재 사용 불가", "w.quotas.allHidden": "모든 사용량 항목이 숨겨져 있습니다." } },
+  "id": { "strings": { "s.quotas.awaitLimits": "Batas akan muncul setelah pembacaan pertama.", "s.quotas.missingLimit": "Saat ini tidak tersedia", "w.quotas.allHidden": "Semua batas disembunyikan." } },
+  "th": { "strings": { "s.quotas.awaitLimits": "ขีดจำกัดจะแสดงหลังจากอ่านข้อมูลครั้งแรก", "s.quotas.missingLimit": "ไม่พร้อมใช้งานในขณะนี้", "w.quotas.allHidden": "ซ่อนขีดจำกัดทั้งหมดแล้ว" } },
+  "uk": { "strings": { "s.quotas.awaitLimits": "Ліміти з’являться після першого отримання даних.", "s.quotas.missingLimit": "Наразі недоступно", "w.quotas.allHidden": "Усі ліміти приховано." } },
+  "hi": { "strings": { "s.quotas.awaitLimits": "पहली बार डेटा मिलने पर सीमाएँ दिखेंगी।", "s.quotas.missingLimit": "फ़िलहाल उपलब्ध नहीं", "w.quotas.allHidden": "सभी सीमाएँ छिपी हैं।" } },
+  "cs": { "strings": { "s.quotas.awaitLimits": "Limity se zobrazí po prvním načtení.", "s.quotas.missingLimit": "Momentálně nedostupné", "w.quotas.allHidden": "Všechny limity jsou skryté." } },
+  "ar": { "strings": { "s.quotas.awaitLimits": "ستظهر الحدود بعد أول قراءة للبيانات.", "s.quotas.missingLimit": "غير متاح حاليًا", "w.quotas.allHidden": "جميع الحدود مخفية." } },
+  "zh-Hant": { "strings": { "s.quotas.awaitLimits": "首次讀取資料後會顯示額度。", "s.quotas.missingLimit": "目前無法使用", "w.quotas.allHidden": "已隱藏所有額度。" } },
+  "fa": { "strings": { "s.quotas.awaitLimits": "محدودیت‌ها پس از اولین دریافت داده‌ها نمایش داده می‌شوند.", "s.quotas.missingLimit": "در حال حاضر در دسترس نیست", "w.quotas.allHidden": "همهٔ محدودیت‌ها پنهان هستند." } }
+}));

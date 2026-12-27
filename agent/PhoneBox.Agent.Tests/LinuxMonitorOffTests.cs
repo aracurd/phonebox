@@ -36,8 +36,21 @@ public sealed class LinuxMonitorOffTests
         Assert.Equal(["kscreen-doctor -platform wayland --dpms off"], Commands(("WAYLAND_DISPLAY", "wayland-1"), ("XDG_CURRENT_DESKTOP", "KDE")));
 
     [Theory]
-    [InlineData("sway")]
     [InlineData("Hyprland")]
+    [InlineData("hyprland")]
+    public void HyprlandTriesTheHyprlangDispatchThenTheLuaOne(string desktop) =>
+        // what the agent sees as a systemd user service in a Hyprland session; the order matters: a Lua config refuses
+        // "dpms off" with a nonzero exit, so the second command runs only where the first one can't
+        Assert.Equal(["hyprctl dispatch dpms off", "hyprctl dispatch hl.dsp.dpms({ action = \"off\" })"],
+            Commands(("WAYLAND_DISPLAY", "wayland-1"), ("DISPLAY", ":1"), ("XDG_SESSION_TYPE", "wayland"), ("XDG_CURRENT_DESKTOP", desktop)));
+
+    [Fact]
+    public void HyprlandOnX11KeepsXset() =>
+        // the desktop name alone doesn't make a Wayland session
+        Assert.Equal(["xset dpms force off"], Commands(("DISPLAY", ":0"), ("XDG_SESSION_TYPE", "x11"), ("XDG_CURRENT_DESKTOP", "Hyprland")));
+
+    [Theory]
+    [InlineData("sway")]
     [InlineData("")]
     public void AnotherWaylandDesktopGetsNoCommandRatherThanXset(string desktop) =>
         Assert.Empty(Commands(("XDG_SESSION_TYPE", "wayland"), ("XDG_CURRENT_DESKTOP", desktop)));

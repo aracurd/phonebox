@@ -67,3 +67,46 @@ jobs:
         with:
           name: phonebox-ios-simulator
           path: ios/PhoneBox/build/Build/Products/Debug-iphonesimulator/PhoneBox.app
+
+      - name: Build the Device app (release, unsigned — for sideloading)
+        working-directory: ios/PhoneBox
+        run: |
+          xcodebuild \
+            -project PhoneBox.xcodeproj \
+            -scheme PhoneBox \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Verify the device binary platform (must NOT be simulator)
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          app="build/Build/Products/Release-iphoneos/PhoneBox.app"
+          test -f "$app/PhoneBox"
+          test -f "$app/Info.plist"
+          test -f "$app/PanelShim.js"
+          test -f "$app/www/index.html"
+          out="$(vtool -arch arm64 -show "$app/PhoneBox")"
+          echo "$out"
+          if echo "$out" | grep -Eiq 'simulator|platform 7'; then
+            echo "::error::device binary reports simulator platform"
+            exit 1
+          fi
+
+      - name: Package the unsigned device IPA
+        working-directory: ios/PhoneBox
+        run: |
+          set -eu
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/PhoneBox.app Payload/
+          zip -qry PhoneBox-device-unsigned.ipa Payload
+          ls -l PhoneBox-device-unsigned.ipa
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: phonebox-ios-device-unsigned
+          path: ios/PhoneBox/PhoneBox-device-unsigned.ipa

@@ -59,6 +59,45 @@ public sealed class CopilotApprovalsTests : IDisposable
     }
 
     [Fact]
+    public async Task ARequestTooLongForTheCardIsLeftToCopilot()
+    {
+        var id = Guid.NewGuid().ToString();
+        Assert.Equal(200, _copilot.Create(Body(id, args: JsonSerializer.Serialize(new { command = new string('x', ApprovalStore.MaxPermissionDetail + 1) }))).Status);
+        Assert.Equal("skipped", await StatusAsync(id, "skipped")); // Copilot CLI asks in its own window
+        Assert.Equal("too_long", Prop(_copilot.Get(id, "s1")!, "reason"));
+        Assert.Empty(_approvals.Snapshot());
+    }
+
+    [Fact]
+    public async Task ACommandAnOlderBridgeCutIsLeftToCopilot()
+    {
+        var id = Guid.NewGuid().ToString();
+        Assert.Equal(200, _copilot.Create(Body(id, args: JsonSerializer.Serialize(new { command = new string('x', 3000) + "…" }))).Status);
+        Assert.Equal("skipped", await StatusAsync(id, "skipped"));
+        Assert.Equal("too_long", Prop(_copilot.Get(id, "s1")!, "reason"));
+    }
+
+    [Theory]
+    [InlineData(false, "skipped")]
+    [InlineData(true, "pending")]
+    public async Task AToolWithUnknownArgumentsNeedsTheNewBridge(bool complete, string status)
+    {
+        var id = Guid.NewGuid().ToString();
+        var body = System.Text.Json.Nodes.JsonNode.Parse(Body(id, tool: "deploy", args: """{"hosts":["a","b"]}""").GetRawText())!;
+        if (complete) body["complete"] = true;
+        Assert.Equal(200, _copilot.Create(JsonSerializer.SerializeToElement(body)).Status);
+        if (complete) await CardAsync();
+        Assert.Equal(status, await StatusAsync(id, status));
+    }
+
+    [Fact]
+    public async Task TheCardSaysThatACommandAsksToLeaveTheSandbox()
+    {
+        _copilot.Create(Body(Guid.NewGuid().ToString(), args: """{"command":"make","requestSandboxBypass":true}"""));
+        Assert.Equal("requestSandboxBypass: true\n\nmake", (await CardAsync()).Detail);
+    }
+
+    [Fact]
     public async Task ThePhoneApprovesExactlyThatRequestAndOnlyOnce()
     {
         var id = Guid.NewGuid().ToString();

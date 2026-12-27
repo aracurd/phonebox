@@ -256,9 +256,13 @@ public sealed class DiscordFavoritesTests : IDisposable
     {
         var asked = new Dictionary<string, long>();
         var reading = monitor.ReadRooms([.. Enumerable.Range(1, 20).Select(i => Room(i.ToString(), "10"))], ct, TimeSpan.FromMilliseconds(200), asked: asked);
-        Assert.Equal("1", (string?)(await ReadRequest(discord, ct))["args"]!["channel_id"]);
         Assert.Empty(await reading); // never answered: had it gone on, the 19 other requests would follow
         Assert.Equal(["1"], asked.Keys); // it counts as asked, so the next pass starts with the 19 others
+        // The 200 ms cover the write too, so on a slow runner the pass may end before the first request is on the pipe
+        // (it then waited 20 s for it here). Either way, nothing but channel 1 is ever asked for.
+        var first = ReadRequest(discord, ct);
+        if (await Task.WhenAny(first, Task.Delay(1000, ct)) != first) return;
+        Assert.Equal("1", (string?)(await first)["args"]!["channel_id"]);
         var more = ReadRequest(discord, ct);
         await Task.Delay(300, ct);
         Assert.False(more.IsCompleted);

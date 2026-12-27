@@ -1,0 +1,28 @@
+// Processes widget: the Group by app option's label (#1659).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Group by app (one row per app; ending still happens one process at a time)"} },
+  "tr": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Uygulamaya göre grupla (uygulama başına tek satır; sonlandırma yine süreç süreç yapılır)"} },
+  "de": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Nach App gruppieren (eine Zeile pro App; Beenden weiterhin einzeln pro Prozess)"} },
+  "fr": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Grouper par application (une ligne par application ; la fermeture reste processus par processus)"} },
+  "es": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Agrupar por aplicación (una fila por aplicación; finalizar se sigue haciendo proceso a proceso)"} },
+  "it": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Raggruppa per app (una riga per app; la chiusura resta processo per processo)"} },
+  "pt": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Agrupar por aplicação (uma linha por aplicação; terminar continua a ser processo a processo)"} },
+  "pt-BR": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Agrupar por app (uma linha por app; encerrar continua sendo processo a processo)"} },
+  "ro": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Grupează după aplicație (un rând pe aplicație; închiderea rămâne proces cu proces)"} },
+  "nl": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Groeperen per app (één rij per app; afsluiten blijft per proces)"} },
+  "pl": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Grupuj według aplikacji (jeden wiersz na aplikację; kończenie nadal osobno dla każdego procesu)"} },
+  "ru": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Группировать по приложениям (одна строка на приложение; завершение по-прежнему отдельно для каждого процесса)"} },
+  "el": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Ομαδοποίηση ανά εφαρμογή (μία γραμμή ανά εφαρμογή· ο τερματισμός γίνεται πάντα ανά διεργασία)"} },
+  "vi": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Nhóm theo ứng dụng (một dòng cho mỗi ứng dụng; việc kết thúc vẫn làm từng tiến trình một)"} },
+  "zh": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "按应用分组（每个应用一行；结束进程仍然逐个进行）"} },
+  "ja": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "アプリごとにまとめる（アプリにつき1行。終了は引き続きプロセスごと）"} },
+  "ko": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "앱별로 묶기(앱당 한 행, 종료는 여전히 프로세스별로 진행)"} },
+  "id": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Kelompokkan per aplikasi (satu baris per aplikasi; mengakhiri tetap per proses)"} },
+  "th": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "จัดกลุ่มตามแอป (หนึ่งแถวต่อแอป การสิ้นสุดยังทำทีละโปรเซส)"} },
+  "uk": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Групувати за застосунками (один рядок на застосунок; завершення, як і раніше, окремо для кожного процесу)"} },
+  "hi": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "ऐप के अनुसार समूहित करें (हर ऐप की एक पंक्ति; समाप्त करना अब भी प्रक्रिया-दर-प्रक्रिया होता है)"} },
+  "cs": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "Seskupit podle aplikace (jeden řádek na aplikaci; ukončování zůstává po jednotlivých procesech)"} },
+  "ar": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "تجميع حسب التطبيق (صف واحد لكل تطبيق؛ وإنهاء العمليات يبقى عملية تلو الأخرى)"} },
+  "zh-Hant": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "依應用程式分組（每個應用程式一列；結束行程仍逐一進行）"} },
+  "fa": { "catalog": {"Group by app (one row per app; ending still happens one process at a time)": "گروه‌بندی بر اساس برنامه (یک ردیف برای هر برنامه؛ پایان دادن همچنان برای هر پردازش جداگانه است)"} }
+}));

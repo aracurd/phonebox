@@ -115,7 +115,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.websites.title": "État des sites web",
       "s.websites.enable": "Vérifier les sites web (pour le widget État des sites web et la règle « un site web est en panne »)",
-      "s.websites.hint": "Vérifiés depuis cet ordinateur par un simple GET, seulement lorsqu'un widget État des sites web ou une règle active utilise le site : pas de cookies, au plus 3 redirections, le certificat toujours vérifié. En ligne signifie une réponse 2xx ou 3xx (ou le statut attendu) et le mot saisi, s'il y en a un. Pour un site auto-signé, appuyez sur Test, puis sur Épingler ce certificat. Les adresses n'atteignent jamais le téléphone. Voir docs/WEBSITES.md.",
+      "s.websites.hint": "Vérifiés depuis cet ordinateur par un simple GET, seulement lorsqu'un widget État des sites web ou une règle active utilise le site : pas de cookies, au plus 3 redirections, le certificat toujours vérifié. En ligne signifie une réponse 2xx ou 3xx (ou le statut attendu) et le mot saisi, s'il y en a un. Pour un site auto-signé, appuyez sur Tester, puis sur Épingler ce certificat. Les adresses n'atteignent jamais le téléphone. Voir docs/WEBSITES.md.",
       "s.websites.every": "Vérifier toutes les (secondes, au moins 30)",
       "s.websites.add": "＋ Ajouter un site",
       "s.websites.name": "Nom",
@@ -622,7 +622,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.websites.title": "웹사이트 상태",
       "s.websites.enable": "웹사이트 확인(웹사이트 상태 위젯과 '웹사이트가 다운됨' 규칙용)",
-      "s.websites.hint": "이 컴퓨터에서 단순한 GET 요청으로 확인하며, 웹사이트 상태 위젯이나 켜진 규칙이 해당 사이트를 사용할 때만 확인합니다. 쿠키를 보내지 않고, 리디렉션은 최대 3번, 인증서는 항상 검증합니다. 정상은 2xx 또는 3xx 응답(또는 기대하는 상태)과, 입력한 단어가 있으면 그 단어가 포함된 것을 뜻합니다. 자체 서명 사이트는 테스트를 누른 뒤 이 인증서 고정을 누르세요. 주소는 휴대폰으로 전송되지 않습니다. docs/WEBSITES.md를 참고하세요.",
+      "s.websites.hint": "이 컴퓨터에서 단순한 GET 요청으로 확인하며, 웹사이트 상태 위젯이나 켜진 규칙이 해당 사이트를 사용할 때만 확인합니다. 쿠키를 보내지 않고, 리디렉션은 최대 3번, 인증서는 항상 검증합니다. 정상은 2xx 또는 3xx 응답(또는 기대하는 상태)과, 입력한 단어가 있으면 그 단어가 포함된 것을 뜻합니다. 자체 서명 사이트는 테스트를 누른 뒤 이 인증서 고정을 누르세요. 주소는 핸드폰으로 전송되지 않습니다. docs/WEBSITES.md를 참고하세요.",
       "s.websites.every": "확인 간격(초, 최소 30)",
       "s.websites.add": "＋ 사이트 추가",
       "s.websites.name": "이름",

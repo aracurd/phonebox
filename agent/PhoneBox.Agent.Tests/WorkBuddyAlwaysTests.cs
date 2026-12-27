@@ -285,6 +285,7 @@ public sealed class WorkBuddyAlwaysTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_home, ".workbuddy", "workspace-display-names.json"), JsonSerializer.Serialize(new
         {
+            version = 1,
             workspaces = new Dictionary<string, object> { [_app] = new { displayName = "Quarterly report", path = _app } },
         }));
         WorkBuddyAlways.Remember(_app, "Read", _home);

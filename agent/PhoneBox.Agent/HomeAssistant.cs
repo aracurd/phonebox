@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -77,12 +78,21 @@ public static class HaAddress
 }
 
 /// <summary>
-/// Home Assistant over its REST API with a long-lived access token (Settings › General). The phone only sees the
-/// entities listed in its Home Assistant widgets, and may only switch those whose widget allows it.
+/// Home Assistant with a long-lived access token (Settings › General): the widgets' entities pushed over its WebSocket
+/// API (<see cref="HaStream"/>), or read from its REST API when that cannot; switching and the rest over REST. The phone
+/// only sees the entities listed in its Home Assistant widgets, and may only switch those whose widget allows it.
 /// The token never leaves this computer.
 /// </summary>
-public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log)
+public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log) : IAsyncDisposable, IDisposable
 {
+    // the widgets' entities, pushed by Home Assistant while the panel asks for them; /api/states when it cannot
+    private readonly HaStream _stream = new(config, log);
+    internal HaStream Stream => _stream;
+
+    public ValueTask DisposeAsync() => _stream.DisposeAsync();
+
+    public void Dispose() => _stream.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(6));
+
     public const string VoiceWidgetType = "ha-voice";
     public const int VoiceMaxTextChars = 1000;
     public const int VoiceMaxReplyChars = 4000;
@@ -90,11 +100,15 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
     public const int VoiceTimeoutSeconds = 30;
     internal TimeSpan VoiceTimeout { get; set; } = TimeSpan.FromSeconds(VoiceTimeoutSeconds);
 
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(10) };
+    // /api/states lists every entity of the installation, read every few seconds while a widget shows one and the stream
+    // cannot answer: Home Assistant compresses it when asked, often to a tenth (#2186)
+    private static readonly HttpClient Http = new(new HttpClientHandler { AutomaticDecompression = DecompressionMethods.All })
+        { Timeout = TimeSpan.FromSeconds(10) };
     private static readonly HttpClient VoiceHttp = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(VoiceTimeoutSeconds) };
     internal Func<HttpRequestMessage, HttpCompletionOption, CancellationToken, Task<HttpResponseMessage>> SendAsync { get; set; } =
         (request, completion, ct) => VoiceHttp.SendAsync(request, completion, ct);
+    internal TimeSpan StatesCache { get; set; } = TimeSpan.FromSeconds(3); // how long one /api/states read answers
     private Dictionary<string, HaEntity> _states = [];
     private DateTime _statesAt = DateTime.MinValue;
     private string _cacheKey = "";
@@ -128,7 +142,8 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
                 if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.String) continue;
                 var id = idEl.GetString()!.Trim();
                 if (!id.Contains('.') || !seen.Add(id)) continue;
-                var control = item.TryGetProperty("control", out var c) && c.ValueKind is JsonValueKind.True or JsonValueKind.False ? c.GetBoolean() : widgetControl;
+                // a hand-written value that isn't true or false counts as off, rather than as the widget's
+                var control = item.TryGetProperty("control", out var c) ? c.ValueKind == JsonValueKind.True : widgetControl;
                 yield return (id, control);
             }
             yield break;
@@ -279,12 +294,18 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
     {
         var ha = cfg.HomeAssistant;
         var allowed = Widgets(cfg).SelectMany(EntitiesOf).ToHashSet();
+        // no entity in any widget: nothing to read, and certainly not the whole list
+        if (allowed.Count == 0) return (null, []);
+        if (fresh) return await ReadOneAsync(cfg, ids.Where(allowed.Contains).ToList());
+        // the live stream (#2186): only the listed entities, pushed by Home Assistant; null when it cannot answer
+        if (await _stream.TryReadAsync(ha.Url!, ha.Token!, allowed) is { } live)
+            return (null, ids.Where(allowed.Contains).Select(id => (id, live.TryGetValue(id, out var s) ? s : null)).ToList());
         var server = $"{ha.Url!.TrimEnd('/')}\n{ha.Token}";
         var key = $"{server}\n{string.Join(',', allowed.OrderBy(x => x, StringComparer.Ordinal))}";
         await _lock.WaitAsync();
         try
         {
-            if (fresh || DateTime.UtcNow - _statesAt > TimeSpan.FromSeconds(3) || _cacheKey != key)
+            if (fresh || DateTime.UtcNow - _statesAt > StatesCache || _cacheKey != key)
             {
                 try
                 {
@@ -297,15 +318,12 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
                     {
                         var id = e.GetProperty("entity_id").GetString()!;
                         if (!allowed.Contains(id)) continue;
-                        var attrs = e.TryGetProperty("attributes", out var a) ? a : default;
-                        string? A(string n) => attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
-                        var changed = e.TryGetProperty("last_changed", out var lc) && DateTimeOffset.TryParse(lc.GetString(), out var dt) ? dt.ToUnixTimeMilliseconds() : 0;
-                        map[id] = new HaEntity(id, e.GetProperty("state").GetString() ?? "", A("friendly_name") ?? id, A("unit_of_measurement"),
-                            A("device_class"), A("icon"), changed);
+                        map[id] = FromRest(id, e);
                     }
                     _states = map;
                     _statesServer = server;
                     _error = null;
+                    _stream.RestWorked(ha.Url!, ha.Token!);
                     _cacheKey = key;
                     _statesAt = DateTime.UtcNow;
                 }
@@ -323,6 +341,46 @@ public sealed class HomeAssistant(ConfigStore config, ILogger<HomeAssistant> log
             return (_error, list);
         }
         finally { _lock.Release(); }
+    }
+
+    private static HaEntity FromRest(string id, JsonElement e)
+    {
+        var attrs = e.TryGetProperty("attributes", out var a) ? a : default;
+        string? A(string n) => attrs.ValueKind == JsonValueKind.Object && attrs.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+        var changed = e.TryGetProperty("last_changed", out var lc) && DateTimeOffset.TryParse(lc.GetString(), out var dt) ? dt.ToUnixTimeMilliseconds() : 0;
+        return new HaEntity(id, e.GetProperty("state").GetString() ?? "", A("friendly_name") ?? id, A("unit_of_measurement"),
+            A("device_class"), A("icon"), changed);
+    }
+
+    /// <summary>
+    /// A fresh read of single entities (/api/states/{id}), for a switch whose service depends on the current state: a
+    /// successful read with these settings, never a cached one. An entity Home Assistant does not have is null.
+    /// The answer also goes to the stream and the list cache, unless they already have something newer.
+    /// </summary>
+    private async Task<(string? Error, List<(string Id, HaEntity? Entity)> States)> ReadOneAsync(AgentConfig cfg, List<string> ids)
+    {
+        var ha = cfg.HomeAssistant;
+        var server = $"{ha.Url!.TrimEnd('/')}\n{ha.Token}";
+        var list = new List<(string Id, HaEntity? Entity)>();
+        try
+        {
+            foreach (var id in ids)
+            {
+                using var req = Request(HttpMethod.Get, "/api/states/" + Uri.EscapeDataString(id), ha);
+                using var res = await Http.SendAsync(req);
+                if (res.StatusCode == HttpStatusCode.NotFound) { list.Add((id, null)); continue; }
+                if (!res.IsSuccessStatusCode) return ($"Home Assistant answered {(int)res.StatusCode} {res.ReasonPhrase}", []);
+                using var doc = JsonDocument.Parse(await res.Content.ReadAsStringAsync());
+                var entity = FromRest(id, doc.RootElement);
+                list.Add((id, entity));
+                _stream.Offer(ha.Url!, ha.Token!, id, doc.RootElement);
+                await _lock.WaitAsync();
+                try { if (_statesServer == server) _states[id] = entity; }
+                finally { _lock.Release(); }
+            }
+            return (null, list);
+        }
+        catch (Exception ex) { return (ex is TaskCanceledException ? "Home Assistant did not answer" : ex.Message, []); }
     }
 
     /// <summary>Makes the next read go to Home Assistant, after a service call that may have changed a state.</summary>

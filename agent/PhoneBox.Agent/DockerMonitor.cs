@@ -16,8 +16,13 @@ public sealed record DockerSnapshot(bool Available, string? Error, IReadOnlyList
 /// </summary>
 public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log) : BackgroundService
 {
-    private volatile DockerSnapshot _snap = new(false, null, [], 0);
+    private static readonly DockerSnapshot NotRead = new(false, null, [], 0);
+    private volatile DockerSnapshot _snap = NotRead;
     private long _lastRequest;
+    /// <summary>How long after the last request the containers are still read, and kept.</summary>
+    internal long IdleMs { get; init; } = 30_000;
+    /// <summary>For tests: what is held, without counting as a request.</summary>
+    internal DockerSnapshot Held => _snap;
     private Dictionary<string, (double Cpu, string Mem)> _stats = [];
     private DateTime _statsAt = DateTime.MinValue;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -38,8 +43,10 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
     public async Task<DockerSnapshot> SnapshotAsync(CancellationToken ct = default)
     {
         Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
-        if (_snap.Updated == 0)
-            await Task.WhenAny(RefreshColdCacheAsync(), Task.Delay(2000, ct));
+        // read once: the idle drop may run between a check and a second read, and would answer with nothing read
+        var snap = _snap;
+        if (snap.Updated != 0) return snap;
+        await Task.WhenAny(RefreshColdCacheAsync(), Task.Delay(2000, ct));
         return _snap;
     }
 
@@ -64,13 +71,19 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
     {
         while (!ct.IsCancellationRequested)
         {
-            if (Environment.TickCount64 - Interlocked.Read(ref _lastRequest) < 30_000)
+            if (Environment.TickCount64 - Interlocked.Read(ref _lastRequest) < IdleMs)
             {
                 try { await Refresh(ct); }
                 catch (Exception ex) when (!ct.IsCancellationRequested) { _snap = _snap with { Error = ex.Message }; }
                 await Task.Delay(4000, ct);
             }
-            else await Task.Delay(500, ct);
+            else
+            {
+                // nobody has asked for a while: the containers' names, images and figures are not kept either. The next
+                // request reads them again (SnapshotAsync waits for that first read).
+                if (_snap.Updated != 0) { _snap = NotRead; _stats = []; _statsAt = DateTime.MinValue; }
+                await Task.Delay(500, ct);
+            }
         }
     }
 
@@ -227,6 +240,8 @@ public sealed class DockerMonitor(ConfigStore config, ILogger<DockerMonitor> log
     {
         if (!ControlAllowed()) return "starting and stopping containers is turned off in the widget's settings";
         if (action is not ("start" or "stop" or "restart")) return "unknown action";
+        // an action counts as a request: the idle drop cannot empty the list between the read below and its check
+        Interlocked.Exchange(ref _lastRequest, Environment.TickCount64);
         // A cold action needs the container list only; metrics come with the next poll, so a slow stats call
         // cannot hold the action back.
         if (_snap.Updated == 0) await RefreshColdCacheAsync(withStats: false);

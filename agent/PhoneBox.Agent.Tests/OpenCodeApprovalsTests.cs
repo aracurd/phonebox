@@ -173,6 +173,27 @@ public sealed class OpenCodeApprovalsTests : IDisposable
     }
 
     [Fact]
+    public async Task PromptsTooLongForTheCardDoNotKeepAnotherOffThePhone()
+    {
+        // eight that get no card, as many as there are places, and then an ordinary one
+        var one = System.Text.Json.Nodes.JsonNode.Parse(QueueOne)!;
+        var list = one as System.Text.Json.Nodes.JsonArray ?? one["data"]!.AsArray();
+        var ordinary = list[0]!.DeepClone();
+        list.Clear();
+        for (var i = 0; i < 8; i++)
+        {
+            var big = ordinary.DeepClone();
+            big["id"] = "per_big" + i;
+            big["resources"] = new System.Text.Json.Nodes.JsonArray(new string('x', ApprovalStore.MaxPermissionDetail + 1));
+            list.Add(big);
+        }
+        list.Add(ordinary);
+        var store = new ApprovalStore(_events, NullLogger<ApprovalStore>.Instance, _clock);
+        await Monitor(store, new FakeOpenCode(ProjDir) { QueueJson = one.ToJsonString() }).PollOnceAsync(CancellationToken.None);
+        Assert.Equal("per_1", Assert.Single(store.Snapshot()).Id);
+    }
+
+    [Fact]
     public async Task DenyRepliesRejectAndAlwaysRepliesAlways()
     {
         foreach (var (decision, expected) in new[] { ("deny", "reject"), ("always", "always") })

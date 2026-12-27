@@ -1,0 +1,28 @@
+// Strings of the "No quota card" option of an extra Claude Code folder in Settings.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": {"s.claude.noQuota": "No quota card", "s.claude.noQuotaHint": "Keep this folder out of the AI quotas cards. Its sessions are still shown."} },
+  "tr": { "strings": {"s.claude.noQuota": "Kota kartı yok", "s.claude.noQuotaHint": "Bu klasörü yapay zekâ kota kartlarından çıkarır. Oturumları yine gösterilir."} },
+  "de": { "strings": {"s.claude.noQuota": "Keine Kontingentkarte", "s.claude.noQuotaHint": "Hält diesen Ordner aus den KI-Kontingentkarten heraus. Seine Sitzungen werden weiterhin angezeigt."} },
+  "fr": { "strings": {"s.claude.noQuota": "Pas de carte de quota", "s.claude.noQuotaHint": "Exclut ce dossier des cartes de quotas IA. Ses sessions restent affichées."} },
+  "es": { "strings": {"s.claude.noQuota": "Sin tarjeta de cuota", "s.claude.noQuotaHint": "Deja esta carpeta fuera de las tarjetas de cuotas de IA. Sus sesiones se siguen mostrando."} },
+  "it": { "strings": {"s.claude.noQuota": "Nessuna scheda quota", "s.claude.noQuotaHint": "Esclude questa cartella dalle schede delle quote IA. Le sue sessioni restano visibili."} },
+  "pt": { "strings": {"s.claude.noQuota": "Sem cartão de quota", "s.claude.noQuotaHint": "Deixa esta pasta fora dos cartões de quotas de IA. As suas sessões continuam a ser mostradas."} },
+  "pt-BR": { "strings": {"s.claude.noQuota": "Sem cartão de cota", "s.claude.noQuotaHint": "Deixa esta pasta fora dos cartões de cotas de IA. As sessões dela continuam sendo mostradas."} },
+  "ro": { "strings": {"s.claude.noQuota": "Fără card de cotă", "s.claude.noQuotaHint": "Lasă acest folder în afara cardurilor de cote AI. Sesiunile sale rămân afișate."} },
+  "nl": { "strings": {"s.claude.noQuota": "Geen quotakaart", "s.claude.noQuotaHint": "Houdt deze map buiten de AI-quotakaarten. De sessies ervan blijven zichtbaar."} },
+  "pl": { "strings": {"s.claude.noQuota": "Bez karty limitu", "s.claude.noQuotaHint": "Pomija ten folder w kartach limitów AI. Jego sesje nadal są wyświetlane."} },
+  "ru": { "strings": {"s.claude.noQuota": "Без карточки квоты", "s.claude.noQuotaHint": "Не показывать эту папку в карточках квот ИИ. Её сессии по-прежнему отображаются."} },
+  "el": { "strings": {"s.claude.noQuota": "Χωρίς κάρτα ποσόστωσης", "s.claude.noQuotaHint": "Αφήνει αυτόν τον φάκελο εκτός των καρτών ποσόστωσης AI. Οι συνεδρίες του εξακολουθούν να εμφανίζονται."} },
+  "vi": { "strings": {"s.claude.noQuota": "Không có thẻ hạn mức", "s.claude.noQuotaHint": "Loại thư mục này khỏi các thẻ hạn mức AI. Các phiên của nó vẫn được hiển thị."} },
+  "zh": { "strings": {"s.claude.noQuota": "不显示配额卡片", "s.claude.noQuotaHint": "不在 AI 配额卡片中显示此文件夹。它的会话仍会显示。"} },
+  "ja": { "strings": {"s.claude.noQuota": "クォータカードを表示しない", "s.claude.noQuotaHint": "このフォルダーを AI クォータのカードから除外します。セッションは引き続き表示されます。"} },
+  "ko": { "strings": {"s.claude.noQuota": "할당량 카드 없음", "s.claude.noQuotaHint": "이 폴더를 AI 할당량 카드에서 제외합니다. 세션은 계속 표시됩니다."} },
+  "id": { "strings": {"s.claude.noQuota": "Tanpa kartu kuota", "s.claude.noQuotaHint": "Tidak menampilkan folder ini di kartu kuota AI. Sesinya tetap ditampilkan."} },
+  "th": { "strings": {"s.claude.noQuota": "ไม่มีการ์ดโควต้า", "s.claude.noQuotaHint": "ไม่แสดงโฟลเดอร์นี้ในการ์ดโควต้า AI เซสชันของโฟลเดอร์ยังคงแสดงอยู่"} },
+  "uk": { "strings": {"s.claude.noQuota": "Без картки квоти", "s.claude.noQuotaHint": "Не показувати цю теку в картках квот ШІ. Її сесії, як і раніше, відображаються."} },
+  "hi": { "strings": {"s.claude.noQuota": "कोटा कार्ड नहीं", "s.claude.noQuotaHint": "इस फ़ोल्डर को AI कोटा कार्ड से बाहर रखता है। इसके सत्र फिर भी दिखाए जाते हैं।"} },
+  "cs": { "strings": {"s.claude.noQuota": "Bez karty kvóty", "s.claude.noQuotaHint": "Vynechá tuto složku z karet kvót AI. Její relace se i nadále zobrazují."} },
+  "ar": { "strings": {"s.claude.noQuota": "بدون بطاقة حصة", "s.claude.noQuotaHint": "يستبعد هذا المجلد من بطاقات حصص الذكاء الاصطناعي. تبقى جلساته معروضة."} },
+  "zh-Hant": { "strings": {"s.claude.noQuota": "不顯示配額卡片", "s.claude.noQuotaHint": "不在 AI 配額卡片中顯示此資料夾。它的工作階段仍會顯示。"} },
+  "fa": { "strings": {"s.claude.noQuota": "بدون کارت سهمیه", "s.claude.noQuotaHint": "این پوشه را از کارت‌های سهمیهٔ هوش مصنوعی کنار می‌گذارد. نشست‌های آن همچنان نمایش داده می‌شوند."} }
+}));

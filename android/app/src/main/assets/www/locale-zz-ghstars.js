@@ -66,7 +66,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.ghstars.notFound": "Introuvable ou non public",
       "w.ghstars.rateLimited": "La limite horaire de GitHub est atteinte ; nouvel essai plus tard",
       "w.ghstars.network": "GitHub est injoignable",
-      "w.ghstars.tooMany": "Plus de 8 dépôts au total : non lu",
+      "w.ghstars.tooMany": "Plus de 8 dépôts au total : non lus",
       "w.ghstars.other": "GitHub n’a pas répondu comme prévu"
     },
     "catalog": {

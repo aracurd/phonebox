@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s hat den Code nicht akzeptiert: Er funktioniert einmal und für 5 Minuten.Starten Sie die Kopplung erneut auf dem Computer.</string>
     <string name="pair_failed_answer">%1$s antwortete auf %2$d .</string>
     <string name="pair_failed_certificate">Der Computer verfügt über ein anderes Zertifikat als den Code QR. Starten Sie die Kopplung erneut.</string>
+    <string name="pair_paste">Pairing-Link einfügen</string>
+    <string name="pair_paste_empty">In der Zwischenablage liegt kein Pairing-Link. Wählen Sie am Computer „Kopieren Sie den Pairing-Link“, senden Sie den Link an dieses Telefon, kopieren Sie ihn hier und versuchen Sie es erneut.</string>
+    <string name="pair_paste_invalid">Die Zwischenablage enthält keinen vollständigen PhoneBox-Pairing-Link. Kopieren Sie den ganzen Link erneut und versuchen Sie es noch einmal.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Das Panel läuft auf diesem Telefon nicht: Android konnte sein WebView nicht starten. Manche Android-5-Telefone können die WebView-Versionen, die PhoneBox braucht, nicht ausführen.</string>
     <string name="bridge_title">Telefonbrücke</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Anrufe, Nachrichten und App-Mitteilungen erscheinen mit ihrem Text auf dem Mac. Wähle einzelne Apps oder aktiviere Alle Apps. Aktiviere auch die Telefonmitteilungen in den Einstellungen der Telefonbrücke auf dem Mac.</string>
     <string name="bridge_media_switch">Musik des Telefons unter „Wiedergabe“ anzeigen</string>
     <string name="bridge_media_help">Der Song, der auf diesem Telefon läuft, erscheint im Wiedergabe-Widget, wenn der Computer nichts abspielt, und die Tasten des Widgets steuern ihn. Er verlässt das Telefon nie. Benötigt Zugriff auf Mitteilungen.</string>
+    <string name="bridge_badges_switch">Benachrichtigungsabzeichen im Apps-Widget anzeigen</string>
+    <string name="bridge_badges_help">Jede App im Apps-Widget zeigt ihre offenen Mitteilungen als Punkt oder Anzahl; das Abzeichen verschwindet, wenn du sie liest oder löschst. Sie werden nur gezählt: Ihr Text wird nicht gespeichert, und die Zahlen verlassen das Telefon nie. Benötigt Zugriff auf Mitteilungen. Wähle dann in der Option „Benachrichtigungsabzeichen“ des Widgets „Punkt“ oder „Anzahl“.</string>
     <string name="bridge_access_missing">Der Zugriff auf Benachrichtigungen ist noch nicht erlaubt. PhoneBox braucht ihn, um deine Benachrichtigungen zu sehen.</string>
     <string name="bridge_access_granted">Der Zugriff auf Benachrichtigungen ist erlaubt.</string>
     <string name="bridge_access_button">Zugriff auf Benachrichtigungen erlauben</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">Die letzte Benachrichtigung hat den Mac nicht erreicht; sie wird zwei Minuten aufbewahrt</string>
     <string name="bridge_access_idle">Der Zugriff auf Benachrichtigungen ist erlaubt, aber Android hat den Listener noch nicht gestartet. Öffne diesen Bildschirm erneut oder prüfe die Akku-Einstellung von PhoneBox.</string>
     <string name="no_clock_app">Keine Uhr-App gefunden</string>
+    <string name="safe_graphics_on">PhoneBox ist innerhalb von 15 Minuten zweimal abgestürzt, wahrscheinlich wegen des Grafiktreibers dieses Telefons. Es verwendet jetzt sichere Grafik (ohne Unschärfe- und Glaseffekte). Das lässt sich in der Seitenübersicht unter Grafik ändern.</string>
+    <string name="safe_graphics_software">PhoneBox zeichnet das Panel jetzt per Software, was langsamer sein kann: Es ist mit ausgeschalteten Effekten erneut abgestürzt, wahrscheinlich wegen des Grafiktreibers dieses Telefons. Das lässt sich in der Seitenübersicht unter Grafik ändern.</string>
+    <string name="conn_direct_wifi_standby">Display ausschalten lassen, wenn der Agent über WLAN nicht mehr antwortet</string>
+    <string name="bridge_players_title">Reihenfolge der Player</string>
+    <string name="bridge_players_help">Wählen Sie die Reihenfolge der Player-Symbole unter „Wiedergabe“. Sie können ein Symbol auch direkt im Panel gedrückt halten und ziehen.</string>
+    <string name="bridge_players_empty">Auf diesem Telefon wurden keine Medienplayer gefunden.</string>
+    <string name="bridge_players_reset">Reihenfolge zurücksetzen</string>
+    <string name="bridge_players_up">%1$s nach oben verschieben</string>
+    <string name="bridge_players_down">%1$s nach unten verschieben</string>
+    <string name="conn_local_weather">Wetter am Standort des Telefons</string>
+    <string name="conn_local_weather_hint">Bei geöffnetem Panel wird der ungefähre Standort an Open-Meteo gesendet. Ohne Standort wird die gespeicherte Stadt verwendet.</string>
+    <string name="weather_here">Aktueller Standort</string>
 </resources>

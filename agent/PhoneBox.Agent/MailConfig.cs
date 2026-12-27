@@ -5,7 +5,7 @@ namespace PhoneBox.Agent;
 
 /// <summary>
 /// One IMAP account whose unread messages the Mail widget counts. The address, the user name and the password stay on this
-/// computer: the phone gets the account's name and its counts only. The password (an app password for Gmail and most
+/// computer: the phone gets the account's name and its counts (and the latest senders and subjects only for a widget with that option on). The password (an app password for Gmail and most
 /// providers) is write-only: Settings gets "passwordSet".
 /// </summary>
 public sealed class MailAccount

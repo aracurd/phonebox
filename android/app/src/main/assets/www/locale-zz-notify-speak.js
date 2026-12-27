@@ -1,0 +1,28 @@
+// Settings › Display › Let notifications speak: the one checkbox label, in the 25 languages of the panel.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.display.notifySpeak": "Let notifications speak" } },
+  "tr": { "strings": { "s.display.notifySpeak": "Bildirimlerin sesli okunmasına izin ver" } },
+  "de": { "strings": { "s.display.notifySpeak": "Benachrichtigungen dürfen sprechen" } },
+  "fr": { "strings": { "s.display.notifySpeak": "Autoriser les notifications à parler" } },
+  "es": { "strings": { "s.display.notifySpeak": "Permitir que las notificaciones hablen" } },
+  "it": { "strings": { "s.display.notifySpeak": "Consenti alle notifiche di parlare" } },
+  "pt": { "strings": { "s.display.notifySpeak": "Permitir que as notificações falem" } },
+  "pt-BR": { "strings": { "s.display.notifySpeak": "Permitir que as notificações falem" } },
+  "ro": { "strings": { "s.display.notifySpeak": "Permite notificărilor să vorbească" } },
+  "nl": { "strings": { "s.display.notifySpeak": "Meldingen mogen spreken" } },
+  "pl": { "strings": { "s.display.notifySpeak": "Pozwól powiadomieniom mówić" } },
+  "ru": { "strings": { "s.display.notifySpeak": "Разрешить озвучивание уведомлений" } },
+  "el": { "strings": { "s.display.notifySpeak": "Να επιτρέπεται η εκφώνηση ειδοποιήσεων" } },
+  "vi": { "strings": { "s.display.notifySpeak": "Cho phép đọc thông báo thành tiếng" } },
+  "zh": { "strings": { "s.display.notifySpeak": "允许语音播报通知" } },
+  "ja": { "strings": { "s.display.notifySpeak": "通知の読み上げを許可する" } },
+  "ko": { "strings": { "s.display.notifySpeak": "알림을 소리 내어 읽도록 허용" } },
+  "id": { "strings": { "s.display.notifySpeak": "Izinkan notifikasi berbicara" } },
+  "th": { "strings": { "s.display.notifySpeak": "อนุญาตให้การแจ้งเตือนพูดออกเสียง" } },
+  "uk": { "strings": { "s.display.notifySpeak": "Дозволити озвучення сповіщень" } },
+  "hi": { "strings": { "s.display.notifySpeak": "सूचनाओं को बोलने दें" } },
+  "cs": { "strings": { "s.display.notifySpeak": "Povolit oznámením mluvit" } },
+  "ar": { "strings": { "s.display.notifySpeak": "السماح بنطق الإشعارات" } },
+  "fa": { "strings": { "s.display.notifySpeak": "اجازهٔ خواندن اعلان‌ها با صدای بلند" } },
+  "zh-Hant": { "strings": { "s.display.notifySpeak": "允許語音播報通知" } }
+}));

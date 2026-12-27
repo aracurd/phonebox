@@ -23,6 +23,18 @@ public enum PanelProxyPolicy {
         "/api/wallpaper",
     ]
 
+    /// The largest request body the panel may send, in bytes.
+    public static let maxBodyBytes = 64 * 1024
+    /// The same for text pasted on the computer. The agent takes 100,000 characters (Dictation.MaxClipboard), and JSON
+    /// writes one in at most 6 bytes; a longer text still gets the agent's own "too long" answer up to here.
+    public static let maxClipboardBodyBytes = 1024 * 1024
+
+    /// The body limit for an agent path as `agentRequest` returns it (`/api/dictate/clipboard?widget=…`).
+    public static func bodyLimit(for agentTarget: String) -> Int {
+        let path = agentTarget.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).first.map(String.init)
+        return path == "/api/dictate/clipboard" ? maxClipboardBodyBytes : maxBodyBytes
+    }
+
     /// Returns the agent path and query to request (e.g. `/api/state?fresh=1`), or nil when the request must be
     /// refused. `pathAndQuery` is what the WebView asked for (e.g. `/agent/api/state?fresh=1`).
     public static func agentRequest(method: String, pathAndQuery: String, hasPanelHeader: Bool) -> String? {

@@ -25,6 +25,11 @@ async function showBatteries(page, devices, w, h) {
   return widget;
 }
 
+test('an empty first battery response replaces the loading message when the phone is hidden', async ({ page }) => {
+  const widget = await showBatteries(page, [], 4, 2);
+  await expect(widget.locator('.bt-list')).toHaveText('No wireless devices report a battery level');
+});
+
 test('battery bars share their width and leave a small gap before the charging reading', async ({ page }) => {
   const widget = await showBatteries(page, [mouse, phone], 4, 2);
   const rows = widget.locator('.bt-row');

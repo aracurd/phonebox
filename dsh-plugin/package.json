@@ -1,0 +1,33 @@
+{
+  "name": "dsh-phonebox-bridge",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Forward DeepSeek Harness approval prompts to a paired PhoneBox phone and send the answer back.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ersinkoc/phonebox.git",
+    "directory": "dsh-plugin"
+  },
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/bridge.test.mjs"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

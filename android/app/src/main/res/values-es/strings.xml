@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s no aceptó el código: funciona una vez y durante 5 minutos, comience de nuevo la vinculación en el ordenador.</string>
     <string name="pair_failed_answer">%1$s respondió %2$d .</string>
     <string name="pair_failed_certificate">El ordenador tiene un certificado diferente al código QR. Comience a emparejar de nuevo.</string>
+    <string name="pair_paste">Pegar un enlace de emparejamiento</string>
+    <string name="pair_paste_empty">No hay ningún enlace de emparejamiento en el portapapeles. En el ordenador elige «Copia el enlace de emparejamiento», envía el enlace a este teléfono, cópialo aquí e inténtalo de nuevo.</string>
+    <string name="pair_paste_invalid">El portapapeles no contiene un enlace de emparejamiento completo de PhoneBox. Copia de nuevo el enlace entero e inténtalo otra vez.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">El panel no puede funcionar en este teléfono: Android no pudo iniciar su WebView. Algunos teléfonos con Android 5 no pueden ejecutar las versiones de WebView que necesita PhoneBox.</string>
     <string name="bridge_title">Puente del teléfono</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Las llamadas, los mensajes y las notificaciones de aplicaciones aparecen en el Mac con su texto. Elige aplicaciones por separado o activa Todas las aplicaciones. Activa también las notificaciones del teléfono en los ajustes del puente del Mac.</string>
     <string name="bridge_media_switch">Mostrar la música del teléfono en Reproduciendo</string>
     <string name="bridge_media_help">La canción que suena en este teléfono aparece en el widget Reproduciendo cuando el ordenador no reproduce nada, y los botones del widget la controlan. Nunca sale del teléfono. Requiere acceso a las notificaciones.</string>
+    <string name="bridge_badges_switch">Mostrar distintivos de notificación en el widget Aplicaciones</string>
+    <string name="bridge_badges_help">Cada aplicación del widget Aplicaciones muestra sus notificaciones pendientes con un punto o un número, que desaparece cuando las lees o las borras. Solo se cuentan: su texto no se guarda y los números nunca salen del teléfono. Necesita acceso a las notificaciones. Después elige Punto o Número en la opción Distintivos de notificación del widget.</string>
     <string name="bridge_access_missing">Aún no se permite el acceso a las notificaciones. PhoneBox lo necesita para ver tus notificaciones.</string>
     <string name="bridge_access_granted">Se permite el acceso a las notificaciones.</string>
     <string name="bridge_access_button">Permitir el acceso a las notificaciones</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">La última notificación no llegó al Mac; se conserva dos minutos</string>
     <string name="bridge_access_idle">Se permite el acceso a las notificaciones, pero Android aún no ha iniciado el receptor. Abre esta pantalla de nuevo o revisa el ajuste de batería de PhoneBox.</string>
     <string name="no_clock_app">No se encontró ninguna app de reloj</string>
+    <string name="safe_graphics_on">PhoneBox se cerró por error dos veces en 15 minutos, probablemente por el controlador gráfico de este teléfono. Ahora usa gráficos seguros (sin desenfoque ni efectos de cristal). Puedes cambiarlo en Gráficos, en la vista general de páginas.</string>
+    <string name="safe_graphics_software">PhoneBox ahora dibuja el panel por software, lo que puede ser más lento: volvió a cerrarse por error con los efectos desactivados, probablemente por el controlador gráfico de este teléfono. Puedes cambiarlo en Gráficos, en la vista general de páginas.</string>
+    <string name="conn_direct_wifi_standby">Permitir que la pantalla se apague cuando el agente deje de responder por Wi-Fi</string>
+    <string name="bridge_players_title">Orden de reproductores</string>
+    <string name="bridge_players_help">Elige el orden de los iconos de reproductores en Reproduciendo. También puedes mantener pulsado y arrastrar un icono en el panel.</string>
+    <string name="bridge_players_empty">No se encontraron reproductores multimedia en este teléfono.</string>
+    <string name="bridge_players_reset">Restablecer orden</string>
+    <string name="bridge_players_up">Subir %1$s</string>
+    <string name="bridge_players_down">Bajar %1$s</string>
+    <string name="conn_local_weather">Usar la ubicación del teléfono para el tiempo</string>
+    <string name="conn_local_weather_hint">Con el panel abierto, se envía la ubicación aproximada a Open-Meteo. Si no está disponible, se usa la ciudad guardada.</string>
+    <string name="weather_here">Ubicación actual</string>
 </resources>

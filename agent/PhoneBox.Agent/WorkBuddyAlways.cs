@@ -227,10 +227,11 @@ public static class WorkBuddyAlways
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
-    private static string? StorePath(string? homeDir)
+    private static string? StorePath(string? homeDir, WorkBuddyEdition? edition = null)
     {
+        edition ??= WorkBuddyEdition.Cn;
         var home = homeDir ?? Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return home.Length == 0 ? null : System.IO.Path.Combine(home, ".workbuddy", FileName);
+        return home.Length == 0 ? null : System.IO.Path.Combine(home, edition.Folder, FileName);
     }
 
     /// <summary>

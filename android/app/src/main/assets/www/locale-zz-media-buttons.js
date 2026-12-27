@@ -1,0 +1,28 @@
+// Now playing: Button size (#1826).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Button size": "Button size", "Large": "Large", "Extra large": "Extra large", "No buttons": "No buttons"}},
+  "tr": {"catalog": {"Button size": "Düğme boyutu", "Large": "Büyük", "Extra large": "Çok büyük", "No buttons": "Düğme yok"}},
+  "de": {"catalog": {"Button size": "Größe der Tasten", "Large": "Groß", "Extra large": "Sehr groß", "No buttons": "Keine Tasten"}},
+  "fr": {"catalog": {"Button size": "Taille des boutons", "Large": "Grande", "Extra large": "Très grande", "No buttons": "Aucun bouton"}},
+  "es": {"catalog": {"Button size": "Tamaño de los botones", "Large": "Grande", "Extra large": "Muy grande", "No buttons": "Sin botones"}},
+  "it": {"catalog": {"Button size": "Dimensione dei pulsanti", "Large": "Grande", "Extra large": "Molto grande", "No buttons": "Nessun pulsante"}},
+  "pt": {"catalog": {"Button size": "Tamanho dos botões", "Large": "Grande", "Extra large": "Muito grande", "No buttons": "Sem botões"}},
+  "pt-BR": {"catalog": {"Button size": "Tamanho dos botões", "Large": "Grande", "Extra large": "Muito grande", "No buttons": "Sem botões"}},
+  "ro": {"catalog": {"Button size": "Mărimea butoanelor", "Large": "Mare", "Extra large": "Foarte mare", "No buttons": "Fără butoane"}},
+  "nl": {"catalog": {"Button size": "Grootte van de knoppen", "Large": "Groot", "Extra large": "Extra groot", "No buttons": "Geen knoppen"}},
+  "pl": {"catalog": {"Button size": "Rozmiar przycisków", "Large": "Duży", "Extra large": "Bardzo duży", "No buttons": "Bez przycisków"}},
+  "ru": {"catalog": {"Button size": "Размер кнопок", "Large": "Большой", "Extra large": "Очень большой", "No buttons": "Без кнопок"}},
+  "el": {"catalog": {"Button size": "Μέγεθος κουμπιών", "Large": "Μεγάλο", "Extra large": "Πολύ μεγάλο", "No buttons": "Χωρίς κουμπιά"}},
+  "vi": {"catalog": {"Button size": "Cỡ nút", "Large": "Lớn", "Extra large": "Rất lớn", "No buttons": "Không có nút"}},
+  "zh": {"catalog": {"Button size": "按钮大小", "Large": "大", "Extra large": "特大", "No buttons": "不显示按钮"}},
+  "ja": {"catalog": {"Button size": "ボタンの大きさ", "Large": "大", "Extra large": "特大", "No buttons": "ボタンなし"}},
+  "ko": {"catalog": {"Button size": "버튼 크기", "Large": "크게", "Extra large": "아주 크게", "No buttons": "버튼 없음"}},
+  "id": {"catalog": {"Button size": "Ukuran tombol", "Large": "Besar", "Extra large": "Sangat besar", "No buttons": "Tanpa tombol"}},
+  "th": {"catalog": {"Button size": "ขนาดปุ่ม", "Large": "ใหญ่", "Extra large": "ใหญ่มาก", "No buttons": "ไม่มีปุ่ม"}},
+  "uk": {"catalog": {"Button size": "Розмір кнопок", "Large": "Великий", "Extra large": "Дуже великий", "No buttons": "Без кнопок"}},
+  "hi": {"catalog": {"Button size": "बटन का आकार", "Large": "बड़ा", "Extra large": "बहुत बड़ा", "No buttons": "कोई बटन नहीं"}},
+  "cs": {"catalog": {"Button size": "Velikost tlačítek", "Large": "Velká", "Extra large": "Velmi velká", "No buttons": "Bez tlačítek"}},
+  "ar": {"catalog": {"Button size": "حجم الأزرار", "Large": "كبير", "Extra large": "كبير جدًا", "No buttons": "بلا أزرار"}},
+  "fa": {"catalog": {"Button size": "اندازهٔ دکمه‌ها", "Large": "بزرگ", "Extra large": "خیلی بزرگ", "No buttons": "بدون دکمه"}},
+  "zh-Hant": {"catalog": {"Button size": "按鈕大小", "Large": "大", "Extra large": "特大", "No buttons": "不顯示按鈕"}}
+}));

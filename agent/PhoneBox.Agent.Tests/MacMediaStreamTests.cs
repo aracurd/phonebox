@@ -6,6 +6,11 @@ using Xunit;
 
 public sealed class MacMediaStreamTests
 {
+    // How long a test, or the stream waiting for its reply, waits in real time for the other side to catch up. Every wait
+    // ends as soon as it has, so this only matters on a busy machine: one second was too short on a loaded macOS runner.
+    // The stream's cache and backoff run on a fake clock.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(15);
+
     private sealed class FakeSession
     {
         private readonly Channel<(bool End, string? Text)> _lines = Channel.CreateUnbounded<(bool, string?)>();
@@ -97,6 +102,7 @@ public sealed class MacMediaStreamTests
             () => { starts++; return fake.Session; },
             () => now,
             body => { readers++; return Task.Run(body); },
+            replyTimeout: Patience,
             cacheTtlMs: 10_000);
         using var updated = new SemaphoreSlim(0);
         stream.Updated += () => updated.Release();
@@ -124,18 +130,18 @@ public sealed class MacMediaStreamTests
         // Pushed notifications update the cache, reset TTL, and wake listeners only on actual changes.
         now = 9_000;
         fake.Update("{\"title\":\"Track\"}");
-        Assert.True(await updated.WaitAsync(TimeSpan.FromSeconds(1)));
+        Assert.True(await updated.WaitAsync(Patience));
         Assert.Equal("{\"title\":\"Track\"}", (await stream.ReadAsync()).Json);
         Assert.False(fake.Writes.Reader.TryRead(out _));
 
         fake.Update("{\"title\":\"Track\"}");
-        await fake.WaitForReadsAsync(4, TimeSpan.FromSeconds(1));
+        await fake.WaitForReadsAsync(4, Patience);
         Assert.Equal(0, updated.CurrentCount);
 
         // Once TTL elapses since the last update, ReadAsync sends one fresh heartbeat.
         now = 19_000;
         var resync = stream.ReadAsync();
-        using var heartbeatTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        using var heartbeatTimeout = new CancellationTokenSource(Patience);
         var resyncRequest = await fake.Writes.Reader.ReadAsync(heartbeatTimeout.Token);
         fake.Reply(Sequence(resyncRequest), "{\"title\":\"Track 2\"}");
         Assert.Equal("{\"title\":\"Track 2\"}", (await resync).Json);
@@ -166,7 +172,7 @@ public sealed class MacMediaStreamTests
     public async Task SequenceRefreshesAndControlsAreSerialized()
     {
         var fake = new FakeSession();
-        await using var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session);
+        await using var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience);
 
         var get = stream.GetAsync();
         var getRequest = await fake.Writes.Reader.ReadAsync();
@@ -222,7 +228,7 @@ public sealed class MacMediaStreamTests
     public async Task ReadMacSkipsLegacyHelperWhenStreamAnswersAndPreservesFallbacks()
     {
         var fake = new FakeSession();
-        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, cacheTtlMs: 0);
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience, cacheTtlMs: 0);
         using var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, stream) { AppPosition = _ => null };
 
         var legacyCalls = 0;
@@ -265,7 +271,7 @@ public sealed class MacMediaStreamTests
     public async Task StreamUpdatesWakeMediaMonitorWithoutMakingASnapshotRequest()
     {
         var fake = new FakeSession();
-        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session);
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience);
         using var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, stream);
 
         var get = stream.GetAsync();
@@ -274,7 +280,7 @@ public sealed class MacMediaStreamTests
         Assert.False(monitor.ReadingDue);
 
         fake.Update("{\"title\":\"Track\"}");
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(1);
+        var deadline = DateTimeOffset.UtcNow.Add(Patience);
         while (!monitor.ReadingDue && DateTimeOffset.UtcNow < deadline) await Task.Delay(5);
         Assert.True(monitor.ReadingDue);
     }
@@ -283,7 +289,7 @@ public sealed class MacMediaStreamTests
     public async Task ShutdownStopsTheOwnedSessionCancelsWaitersAndReturnsUnavailableAfterwards()
     {
         var fake = new FakeSession();
-        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session);
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience);
         var pending = stream.GetAsync();
         await fake.Writes.Reader.ReadAsync();
 
@@ -337,7 +343,7 @@ public sealed class MacMediaStreamTests
             3 => second.Session,
             _ => null,
         };
-        await using var stream = new MacMediaStream(NullLogger.Instance, NextSession, () => now);
+        await using var stream = new MacMediaStream(NullLogger.Instance, NextSession, () => now, replyTimeout: Patience);
 
         var initial = stream.GetAsync();
         first.Reply(Sequence(await first.Writes.Reader.ReadAsync()), "{\"title\":\"One\"}");
@@ -347,7 +353,7 @@ public sealed class MacMediaStreamTests
         Assert.True(stream.Running);
 
         first.Close();
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(1);
+        var deadline = DateTimeOffset.UtcNow.Add(Patience);
         while (stream.Running && DateTimeOffset.UtcNow < deadline) await Task.Delay(5);
         Assert.False(stream.Running);
         Assert.False(stream.Cached.Available);
@@ -373,7 +379,7 @@ public sealed class MacMediaStreamTests
         Assert.Equal(3, starts);
 
         second.Close();
-        deadline = DateTimeOffset.UtcNow.AddSeconds(1);
+        deadline = DateTimeOffset.UtcNow.Add(Patience);
         while (stream.Running && DateTimeOffset.UtcNow < deadline) await Task.Delay(5);
         Assert.False(stream.Running);
 
@@ -390,7 +396,7 @@ public sealed class MacMediaStreamTests
     public async Task ControlMacSystemMediaUsesStreamWhenAvailableAndFallsBackToNowPlayingCliOnFailure()
     {
         var fake = new FakeSession();
-        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, cacheTtlMs: 0);
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience, cacheTtlMs: 0);
         using var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, stream) { AppPosition = _ => null };
 
         var seed = monitor.ReadMac(CancellationToken.None);
@@ -445,7 +451,7 @@ public sealed class MacMediaStreamTests
 
         // Unknown actions and null seek return false without touching the stream, and dispatched controls never replay.
         var fake = new FakeSession();
-        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, cacheTtlMs: 0);
+        var stream = new MacMediaStream(NullLogger.Instance, () => fake.Session, replyTimeout: Patience, cacheTtlMs: 0);
         using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, stream) { AppPosition = _ => null })
         {
             var seed = monitor.ReadMac(CancellationToken.None);
@@ -469,7 +475,7 @@ public sealed class MacMediaStreamTests
 
         // Mid-flight EOF after write must not replay the control via nowplaying-cli.
         var dropFake = new FakeSession();
-        var dropStream = new MacMediaStream(NullLogger.Instance, () => dropFake.Session, cacheTtlMs: 0);
+        var dropStream = new MacMediaStream(NullLogger.Instance, () => dropFake.Session, replyTimeout: Patience, cacheTtlMs: 0);
         using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, dropStream) { AppPosition = _ => null })
         {
             var seed = monitor.ReadMac(CancellationToken.None);
@@ -520,7 +526,7 @@ public sealed class MacMediaStreamTests
             },
             _ => { readLines.Writer.TryWrite((true, null)); return Task.CompletedTask; });
 
-        var failStream = new MacMediaStream(NullLogger.Instance, () => writeFailSession, cacheTtlMs: 0);
+        var failStream = new MacMediaStream(NullLogger.Instance, () => writeFailSession, replyTimeout: Patience, cacheTtlMs: 0);
         using (var monitor = new MediaMonitor(NullLogger<MediaMonitor>.Instance, failStream) { AppPosition = _ => null })
         {
             Assert.NotNull((await monitor.ReadMac(CancellationToken.None)).Item1);

@@ -72,6 +72,41 @@ public sealed class ListenOptOutTests : IDisposable
         Assert.True(native.Cancelled.Task.IsCompleted);       // and the capture was stopped
     }
 
+    [Fact]
+    public async Task RevokingThePhonesAccessStopsTheCapture()
+    {
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return;
+        var path = Path.Combine(_dir, "revoked.json");
+        File.WriteAllText(path, ListenTestConfig.On);
+        var native = new StalledCapture();
+        using var deck = new ControlDeck(new ConfigStore(path), native, NullLogger<ControlDeck>.Instance) { ListenCheckMs = 50 };
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        var allowed = true;
+        var listening = deck.Listen(null, ListenTestConfig.Widget, context.Response, CancellationToken.None, () => Volatile.Read(ref allowed));
+        await Task.Delay(150);
+        Assert.False(listening.IsCompleted);
+        Volatile.Write(ref allowed, false); // the phone's key is revoked while it listens
+        await listening.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.True(native.Cancelled.Task.IsCompleted);
+    }
+
+    [Fact]
+    public async Task APhoneNoLongerAllowedIsRefusedBeforeTheCaptureStarts()
+    {
+        if (!(OperatingSystem.IsWindows() || OperatingSystem.IsLinux())) return;
+        var path = Path.Combine(_dir, "refused.json");
+        File.WriteAllText(path, ListenTestConfig.On);
+        var native = new StalledCapture();
+        using var deck = new ControlDeck(new ConfigStore(path), native, NullLogger<ControlDeck>.Instance) { ListenCheckMs = 50 };
+        var context = new DefaultHttpContext();
+        context.Response.Body = new MemoryStream();
+        await deck.Listen(null, ListenTestConfig.Widget, context.Response, CancellationToken.None, () => false)
+            .WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(403, context.Response.StatusCode);
+        Assert.False(native.Cancelled.Task.IsCompleted); // no capture was started
+    }
+
     /// <summary>A response body whose writes block until cancelled: a phone that stopped reading.</summary>
     private sealed class StuckBody : MemoryStream
     {

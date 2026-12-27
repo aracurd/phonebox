@@ -211,7 +211,7 @@ public sealed class NotificationBridge : IHostedService, IDisposable
         }
     }
 
-    private bool HoldsIcons { get { lock (_gate) return _icons.Count > 0; } }
+    internal bool HoldsIcons { get { lock (_gate) return _icons.Count > 0; } }
 
     /// <summary>How often the worker looks at the switch while it remembers icons (tests make it short).</summary>
     internal TimeSpan IconCheck { get; init; } = TimeSpan.FromSeconds(30);

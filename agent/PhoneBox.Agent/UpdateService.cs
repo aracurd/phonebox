@@ -15,7 +15,7 @@ public sealed record UpdateStatus(string AgentVersion, string? AppVersion, strin
 /// PhoneBoxAgent-&lt;v&gt;-&lt;rid&gt;.zip, rid = win-x64, win-arm64, linux-x64, linux-arm64, osx-arm64 or osx-x64):
 ///  - phone: installed with "adb install -r" while the phone is on USB (no prompt on the phone). Android refuses
 ///    an APK signed with a different key, and the agent never uninstalls to force it.
-///  - agent: files are swapped in place (running files are renamed to *.old, which Windows allows) and the agent
+///  - agent: files are swapped in place, all or nothing (running files are renamed to *.old, which Windows allows; AgentSwap) and the agent
 ///    restarts itself. Only when running from the installed location, never from a build folder. An agent running
 ///    from PhoneBox.app (the macOS disk image, PhoneBox-&lt;v&gt;-&lt;rid&gt;.dmg) replaces the whole app from the new image.
 /// </summary>
@@ -55,8 +55,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     public static bool RunningInBundle => OperatingSystem.IsMacOS() && BundleDir(AppContext.BaseDirectory) is not null;
 
-    /// <summary>The agent can replace itself: from the install folder (setup, zip) or as PhoneBox.app (disk image).</summary>
-    public static bool CanUpdateAgent => RunningInstalled || RunningInBundle;
+    /// <summary>
+    /// The agent can replace itself: from the install folder (setup, zip) or as PhoneBox.app (disk image), and never when a
+    /// package manager installed it (<see cref="PackageMarker"/>), even from one of those folders.
+    /// </summary>
+    public static bool CanUpdateAgent => CanUpdate(PackageMarker.ManagedBy, RunningInstalled, RunningInBundle);
+
+    internal static bool CanUpdate(string? managedBy, bool runningInstalled, bool runningInBundle) =>
+        managedBy is null && (runningInstalled || runningInBundle);
 
     /// <summary>
     /// On macOS/Linux the .NET host reports the agent's folder with symbolic links resolved, while the install folder
@@ -103,8 +109,14 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         _http.DefaultRequestHeaders.UserAgent.ParseAdd("PhoneBox/" + AppPaths.Version);
         _http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         CleanupOldFiles();
-        if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
-        if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
+        // a packaged agent's files belong to its package manager: nothing next to it is removed
+        if (PackageMarker.ManagedBy is { } manager)
+            log.LogInformation("installed by a package manager ({Manager}): it updates the agent, PhoneBox only the phone app", manager);
+        else
+        {
+            if (RunningInBundle) CleanupBundleLeftovers(BundleDir(AppContext.BaseDirectory)!);
+            if (RunningInstalled) RemoveFrameworkDependentLeftovers(InstallDir, SingleFile);
+        }
         await Task.Delay(TimeSpan.FromSeconds(20), ct);
         var nextCheck = DateTime.MinValue;
         while (!ct.IsCancellationRequested)
@@ -352,7 +364,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
                 version = latest.Version;
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 deadline.CancelAfter(PhoneApkDeadline);
-                var path = await VerifiedDownloadAsync(latest.Apk, $"PhoneBox-{latest.Version}.apk", deadline.Token, requireSums: true);
+                var path = await VerifiedDownloadAsync(latest.Apk, $"PhoneBox-{latest.Version}.apk", deadline.Token);
                 string sha;
                 using (var stream = File.OpenRead(path)) sha = Convert.ToHexStringLower(SHA256.HashData(stream));
                 _phoneApk = new PhoneApk(latest.Version, path, sha);
@@ -425,6 +437,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         foreach (var other in adb.AllDevices.Except(connected).Where(d => !cfg.Get().IgnoredDeviceSerials.Contains(d, StringComparer.Ordinal)))
             SkipOnce(other, AgentConfig.IsNetworkSerial(other)
                 ? "it is connected over the network, and Settings › Phone connection › Phone to use does not name it"
+                : adb.Untrusted.Contains(other, StringComparer.Ordinal) ? "it waits for Trust in Settings › Phone connection"
                 : "Settings › Phone connection › Phone to use names another phone");
         var attempted = new HashSet<string>();
         var updated = 0;
@@ -574,7 +587,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         {
             throw new InvalidOperationException($"{parent} is not writable, so PhoneBox.app cannot update itself there; move it to ~/Applications or install the new version by hand");
         }
-        var dmg = await VerifiedDownloadAsync(_latest!.AgentDmg!, $"PhoneBox-{_latest.Version}-{AppPaths.Rid}.dmg", ct, requireSums: true);
+        var dmg = await VerifiedDownloadAsync(_latest!.AgentDmg!, $"PhoneBox-{_latest.Version}-{AppPaths.Rid}.dmg", ct);
         try
         {
             await ExtractAppAsync(dmg, staging, ct);
@@ -711,19 +724,8 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         ZipFile.ExtractToDirectory(zip, staging);
         if (!File.Exists(Path.Combine(staging, ExeName))) throw new InvalidOperationException($"the agent package has no {ExeName}");
 
-        foreach (var src in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories))
-        {
-            var rel = Path.GetRelativePath(staging, src);
-            var dst = Path.Combine(InstallDir, rel);
-            Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            if (File.Exists(dst))
-            {
-                var old = dst + ".old";
-                if (File.Exists(old)) File.Delete(old);
-                File.Move(dst, old); // works even while the file is in use
-            }
-            File.Move(src, dst);
-        }
+        // all or nothing: a failure part way moves back what was moved (AgentSwap)
+        AgentSwap.Apply(staging, InstallDir);
         if (!OperatingSystem.IsWindows()) // zip files do not keep the executable bit
             File.SetUnixFileMode(Path.Combine(InstallDir, ExeName), (UnixFileMode)0b111_101_101);
         log.LogInformation("agent updated to {Version}, restarting", _latest.Version);
@@ -740,6 +742,7 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
 
     internal async Task<string> DownloadAsync(string url, string name, CancellationToken ct)
     {
+        name = SafeFileName(name);
         Directory.CreateDirectory(DownloadsDir);
         var path = Path.Combine(DownloadsDir, name);
         if (File.Exists(path)) return path;
@@ -825,14 +828,17 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The GitHub CLI's token (gh auth token), or null when gh is missing or not signed in.</summary>
-    internal static async Task<string?> GhTokenAsync(CancellationToken ct)
+    internal static Task<string?> GhTokenAsync(CancellationToken ct) => GhTokenAsync(ct, null);
+
+    internal static async Task<string?> GhTokenAsync(CancellationToken ct, string? hostname)
     {
         try
         {
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             cts.CancelAfter(TimeSpan.FromSeconds(10));
-            var t = (await GitHubMonitor.Gh(["auth", "token"], cts.Token)).Trim();
-            return t.Length > 0 && !t.Contains(' ') ? t : null;
+            string[] args = hostname is null ? ["auth", "token"] : ["auth", "token", "--hostname", hostname];
+            var t = (await GitHubMonitor.Gh(args, cts.Token)).Trim();
+            return t.Length > 0 && !t.Any(char.IsWhiteSpace) && !t.Any(char.IsControl) ? t : null;
         }
         catch (Exception) when (!ct.IsCancellationRequested) { return null; }
     }
@@ -865,14 +871,50 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         }
     }
 
-    /// <summary>Removes *.old files left behind by the previous update, plus old downloads.</summary>
-    private static void CleanupOldFiles()
+    /// <summary>
+    /// Tidies what an update put aside (AgentSwap): [file].old and [file].N.old (the old one), [file].new.old (the new one
+    /// moved out again), [file].copy.old (a copy back cut short). A file that a rollback could not put back is missing:
+    /// its old copy is moved back into its place first, since the rest of the folder was put back to the old version too
+    /// (only when there is one: of several, none is known to match).
+    /// Once a file is there, all its copies go. A file that is still missing keeps them: they are its only good copies. A
+    /// half copy always goes. A new file the old install never had ([file].new.old alone) is not put back, and goes.
+    /// </summary>
+    /// <returns>The files put back.</returns>
+    internal static IReadOnlyList<string> RemoveOldCopies(string dir)
+    {
+        static (string File, string Kind) Parse(string old)
+        {
+            var name = old[..^".old".Length];
+            var dot = name.LastIndexOf('.');
+            if (dot > 0 && name.Length > dot + 1 && name[(dot + 1)..].All(char.IsAsciiDigit)) name = name[..dot]; // a free name: .N
+            foreach (var kind in new[] { ".copy", ".new" })
+                if (name.EndsWith(kind, StringComparison.Ordinal)) return (name[..^kind.Length], kind);
+            return (name, "");
+        }
+        var copies = Directory.EnumerateFiles(dir, "*.old", SearchOption.AllDirectories).Select(f => (Path: f, Of: Parse(f))).ToList();
+        var restored = new List<string>();
+        // Only from a single old copy: with several (left by earlier tries), nothing says which one the rest of the folder
+        // went back to, so they all stay, for the next update or a hand to sort out.
+        foreach (var missing in copies.Where(c => c.Of.Kind == "").GroupBy(c => c.Of.File).Where(g => !File.Exists(g.Key) && g.Count() == 1))
+            try { File.Move(missing.Single().Path, missing.Key); restored.Add(missing.Key); }
+            catch { } // held: the next start
+        // a new file the old install never had (its .new.old, and no old copy of it) is not needed by the folder either
+        var withOld = copies.Where(c => c.Of.Kind == "").Select(c => c.Of.File).ToHashSet();
+        foreach (var (path, of) in copies)
+            if (of.Kind == ".copy" || File.Exists(of.File) || (of.Kind == ".new" && !withOld.Contains(of.File)))
+                try { File.Delete(path); } catch { }
+        return restored;
+    }
+
+    /// <summary>Tidies what the previous update put aside (RemoveOldCopies), plus old downloads.</summary>
+    private void CleanupOldFiles()
     {
         try
         {
             if (Directory.Exists(InstallDir))
-                foreach (var f in Directory.EnumerateFiles(InstallDir, "*.old", SearchOption.AllDirectories))
-                    try { File.Delete(f); } catch { }
+                foreach (var file in RemoveOldCopies(InstallDir))
+                    log.LogWarning("update: {File} was missing after an update that could not be put back; its earlier copy is in place again",
+                        Path.GetRelativePath(InstallDir, file));
             if (Directory.Exists(Downloads))
                 foreach (var f in Directory.EnumerateFileSystemEntries(Downloads).Where(f => File.GetLastWriteTimeUtc(f) < DateTime.UtcNow.AddDays(-7)))
                     try { if (Directory.Exists(f)) Directory.Delete(f, true); else File.Delete(f); } catch { }
@@ -1187,7 +1229,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
         automatic && last is { } l && l.Version == version && now < l.Next;
 
     /// <summary>The asset's file name: the last segment of its download link.</summary>
-    internal static string AssetName(string url) => Uri.UnescapeDataString(new Uri(url).Segments[^1]);
+    internal static string AssetName(string url) => SafeFileName(Uri.UnescapeDataString(new Uri(url).Segments[^1]));
+
+    private static string SafeFileName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.IndexOfAny(['/', '\\']) >= 0
+            || Path.GetFileName(name) != name)
+            throw new InvalidOperationException($"invalid release asset name: {name}");
+        return name;
+    }
 
     /// <summary>
     /// The SHA-256 that a "sha256sum" listing gives for a file ("&lt;hex&gt;  name" or "&lt;hex&gt; *name"), lower case,
@@ -1224,19 +1274,15 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
     /// <summary>
     /// Downloads a release asset and checks it against the release's SHA256SUMS. A copy that does not match (a damaged
     /// download, or an old partial file kept in the updates folder) is deleted and fetched once more, then refused. A
-    /// release without a checksum file (none so far) is installed as before, with a warning.
+    /// release without a checksum file is refused before anything is downloaded: every release since checksums began
+    /// has one, so a release without it was not made by release.yml, and nothing unchecked is ever installed.
     /// </summary>
-    /// <param name="requireSums">Refuse an asset of a release without a checksum file instead of installing it unchecked (an app update replaces a signed app, so it never goes unchecked).</param>
-    private async Task<string> VerifiedDownloadAsync(string url, string localName, CancellationToken ct, bool requireSums = false)
+    private async Task<string> VerifiedDownloadAsync(string url, string localName, CancellationToken ct)
     {
         var release = _latest!;
-        if (release.Sums is null && requireSums)
-            throw new InvalidOperationException($"release {release.Version} has no SHA256SUMS file, so {localName} cannot be checked and the update was not installed");
+        // the caller logs the reason and shows it next to the update
         if (release.Sums is null)
-        {
-            log.LogWarning("release {Version} has no SHA256SUMS file; {Name} is installed without a checksum check", release.Version, localName);
-            return await DownloadAsync(url, localName, ct);
-        }
+            throw new InvalidOperationException($"release {release.Version} has no SHA256SUMS file, so {localName} cannot be checked and the update was not installed");
         var asset = AssetName(url);
         var sumsName = AssetName(release.Sums);
         string? expected = null;
@@ -1255,6 +1301,131 @@ public sealed class UpdateService(ConfigStore cfg, AdbReverse adb, IHostApplicat
             log.LogWarning("{Name} does not match the release checksum; downloading it again", asset);
         }
         throw new InvalidOperationException($"{asset} does not match the release checksum; the update was not installed");
+    }
+}
+
+/// <summary>
+/// Puts a staged agent into the install folder, all or nothing: each file in place is renamed aside (a running one too,
+/// which Windows allows), then the new one is moved in. Any failure - a file an antivirus scan holds, a full disk - moves
+/// back what was moved, so the folder is never left half new, half old. A name aside still in use (the running image
+/// after an earlier try) is never needed: the next free one is taken, and the start after the restart removes them all.
+/// </summary>
+internal static class AgentSwap
+{
+    /// <summary>Tries for each move back: a scan holds a file only briefly (5 tries over about 2 s).</summary>
+    internal const int Tries = 5;
+    internal static readonly TimeSpan TryPause = TimeSpan.FromMilliseconds(500);
+
+    internal static void Apply(string staging, string installDir, Action<string, string>? move = null, Action<TimeSpan>? pause = null,
+        Action<string, string>? copy = null)
+    {
+        move ??= (from, to) => File.Move(from, to);
+        copy ??= (from, to) => File.Copy(from, to);
+        pause ??= Thread.Sleep;
+        var done = new List<(string Dst, string? Aside, bool Placed)>();
+        try
+        {
+            // the agent's executable goes last: a failure on any other file never touches it
+            var files = Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories)
+                .OrderBy(src => IsExecutable(staging, src) ? 1 : 0).ThenBy(src => src, StringComparer.Ordinal);
+            foreach (var src in files)
+            {
+                var dst = Path.Combine(installDir, Path.GetRelativePath(staging, src));
+                Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                string? aside = null;
+                if (File.Exists(dst))
+                {
+                    aside = FreeAsideName(dst);
+                    move(dst, aside);
+                }
+                done.Add((dst, aside, false));
+                try { move(src, dst); }
+                catch
+                {
+                    // dst was free before this move, so a file there now is what a move across volumes copied before it
+                    // failed: gone, or the old one could not take its place again
+                    try { File.Delete(dst); } catch { }
+                    throw;
+                }
+                done[^1] = (dst, aside, true);
+            }
+        }
+        catch (Exception failure)
+        {
+            // back in reverse order. The new copy is first moved out of the way, never deleted, then the old one moved back;
+            // each move is tried a few times. If the old one cannot come back, the new one goes back, and failing that a copy
+            // of the old one: no file of the agent is ever missing. What could not be put back is said with the failure.
+            bool Retry(string from, string to)
+            {
+                for (var i = 0; ; i++)
+                {
+                    try { move(from, to); return true; }
+                    catch (Exception) when (i < Tries - 1) { pause(TryPause); }
+                    catch (Exception) { return false; }
+                }
+            }
+            // copied to a name of its own first, and moved in only once whole: a copy cut short never takes dst's place
+            bool Copy(string from, string to)
+            {
+                string? tmp = null;
+                try
+                {
+                    tmp = FreeAsideName(to + ".copy");
+                    copy(from, tmp);
+                    if (Retry(tmp, to)) return true;
+                }
+                catch { }
+                if (tmp is not null) try { File.Delete(tmp); } catch { }
+                return false;
+            }
+            string? Aside(string dst) { try { return FreeAsideName(dst + ".new"); } catch { return null; } } // no free name
+            var notBack = new List<string>();
+            for (var i = done.Count - 1; i >= 0; i--)
+            {
+                var (dst, aside, placed) = done[i];
+                string? parked = null;
+                if (placed && aside is not null)
+                {
+                    parked = Aside(dst);
+                    if (parked is null || !Retry(dst, parked)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one stays, the old one aside
+                }
+                if (aside is null)
+                {
+                    // a file the old install didn't have: moved out, and so out of the way of the old install
+                    if (placed && (Aside(dst) is not { } away || !Retry(dst, away))) notBack.Add(Path.GetFileName(dst));
+                    continue;
+                }
+                if (Retry(aside, dst))
+                {
+                    if (parked is not null) try { File.Delete(parked); } catch { } // a .old: removed at a later start anyway
+                    continue;
+                }
+                if (Copy(aside, dst)) continue; // the old one is read, not moved: whole again, its .old goes at a later start
+                if (parked is not null && Retry(parked, dst)) { notBack.Add(Path.GetFileName(dst)); continue; } // the new one is back
+                notBack.Add($"{Path.GetFileName(dst)} (missing; copies in {Path.GetFileName(aside)}{(parked is null ? "" : " and " + Path.GetFileName(parked))})");
+            }
+            if (notBack.Count == 0) throw;
+            throw new IOException($"{failure.Message}; could not put back: {string.Join(", ", notBack)}", failure);
+        }
+    }
+
+    private static bool IsExecutable(string staging, string src) =>
+        Path.GetDirectoryName(Path.GetRelativePath(staging, src)) is "" or null
+        && Path.GetFileName(src) is "PhoneBoxAgent.exe" or "PhoneBoxAgent";
+
+    /// <summary>
+    /// [dst].old, or [dst].1.old, [dst].2.old... when that is still there and cannot be removed (in use). Every one ends in
+    /// .old, so CleanupOldFiles finds them.
+    /// </summary>
+    internal static string FreeAsideName(string dst)
+    {
+        for (var n = 0; n < 100; n++)
+        {
+            var aside = n == 0 ? dst + ".old" : $"{dst}.{n}.old";
+            if (!File.Exists(aside)) return aside;
+            try { File.Delete(aside); return aside; } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+        throw new IOException($"no free name to put {Path.GetFileName(dst)} aside");
     }
 }
 
@@ -1309,7 +1480,8 @@ public static class AppRestart
         if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
             // only a framework-dependent agent runs under dotnet; Assembly.Location is empty in a single-file app
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, typeof(AppRestart).Assembly.GetName().Name + ".dll"));
-        foreach (var arg in args.Where(a => a != "--restart")) start.ArgumentList.Add(arg);
+        // --open-settings opened the page at the first start; the page already open follows the restart on its own (#1982)
+        foreach (var arg in args.Where(a => a is not "--restart" and not "--open-settings")) start.ArgumentList.Add(arg);
         start.ArgumentList.Add("--restart");
         return start;
     }

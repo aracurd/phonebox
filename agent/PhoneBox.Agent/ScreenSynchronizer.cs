@@ -1,7 +1,7 @@
 namespace PhoneBox.Agent;
 
 /// <summary>Serializes setup and polling. Failed devices remain pending for the next poll.</summary>
-internal sealed class ScreenSynchronizer(Func<bool?> readLock, Func<string, bool, CancellationToken, Task> apply)
+internal sealed class ScreenSynchronizer(Func<CancellationToken, bool?> readLock, Func<string, bool, CancellationToken, Task> apply)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, bool> _applied = [];
@@ -16,7 +16,8 @@ internal sealed class ScreenSynchronizer(Func<bool?> readLock, Func<string, bool
             List<Exception> failures = [];
             foreach (var device in devices)
             {
-                var locked = readLock(); // sample inside the gate, including during USB setup
+                ct.ThrowIfCancellationRequested();
+                var locked = readLock(ct); // sample inside the gate, including during USB setup
                 if (locked is null) { available = false; _applied.Remove(device); continue; }
                 if (!force && _applied.TryGetValue(device, out var previous) && previous == locked) continue;
                 try

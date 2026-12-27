@@ -48,6 +48,17 @@ public sealed class CameraFeedsTests : IDisposable
     }
 
     [Fact]
+    public void FfmpegGetsFewThreadsSoPicturesDoNotWaitInIt()
+    {
+        var args = CameraFeeds.Arguments(new CameraSource { Url = "rtsp://10.0.0.3/a", Fps = 5 });
+        var input = Array.IndexOf(args, "-i");
+        string[] Threads(IEnumerable<string> part) => part.SkipWhile(a => a != "-threads").Take(2).ToArray();
+        // before -i the option is the decoder's, after it the encoder's
+        Assert.Equal(["-threads", "4"], Threads(args.Take(input)));
+        Assert.Equal(["-threads", "1"], Threads(args.Skip(input)));
+    }
+
+    [Fact]
     public void ARunawayImageIsDroppedInsteadOfGrowingWithoutBound()
     {
         var got = new List<byte[]>();
@@ -119,7 +130,7 @@ public sealed class CameraFeedsTests : IDisposable
         Assert.DoesNotContain("s3cret", pub);
         Assert.DoesNotContain("192.168.1.20", pub);
         Assert.DoesNotContain("Door", pub); // only the id and the frame rate, for pacing the widget
-        Assert.Contains("\"cameras\":[{\"Id\":\"cam000001\",\"Fps\":5,\"screen\":false}]", pub);
+        Assert.Contains("\"cameras\":[{\"Id\":\"cam000001\",\"Fps\":5,\"screen\":false,\"desktop\":false}]", pub);
     }
 
     [Theory]
@@ -180,7 +191,7 @@ public sealed class CameraFeedsTests : IDisposable
     {
         var runs = new List<(FakeRun, Action<byte[]>, CameraSource)>();
         long now = 1_000_000;
-        var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, source, onFrame) =>
+        var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, source, _, onFrame) =>
         {
             var r = new FakeRun();
             runs.Add((r, onFrame, source));
@@ -335,6 +346,28 @@ public sealed class CameraFeedsTests : IDisposable
         Assert.Equal(503, feeds.Frame(null, "p/w").Status);
         runs[1].Frame(Jpeg(1));
         Assert.Equal(Jpeg(1), feeds.Frame(null, "p/w").Jpeg);
+    }
+
+    [Fact]
+    public void ACameraThatSendsOnePictureAndDropsWaitsLongerEachTime_OneThatRanAWhileStartsOver()
+    {
+        var (feeds, runs, advance) = Make(Store());
+        using var _ = feeds;
+        feeds.Frame(null, "p/w");
+        long Restart(int run, long ranMs)
+        {
+            runs[run].Frame(Jpeg(1));                    // a picture, then the link drops
+            for (long t = 0; t < ranMs; t += 1000) { advance(1000); runs[run].Frame(Jpeg(1)); feeds.Frame(null, "p/w"); feeds.Tick(); }
+            runs[run].Run.HasEnded = true;
+            advance(1000); feeds.Frame(null, "p/w"); feeds.Tick();
+            long waited = 0;
+            while (runs.Count == run + 1) { advance(500); waited += 500; feeds.Frame(null, "p/w"); feeds.Tick(); }
+            return waited;
+        }
+        Assert.Equal(2000, Restart(0, 0));
+        Assert.Equal(4000, Restart(1, 0));               // one picture is not enough to start the pause over
+        Assert.Equal(8000, Restart(2, 0));
+        Assert.Equal(2000, Restart(3, CameraFeeds.HealthyMs)); // it ran half a minute: a new failure
     }
 
     [Fact]

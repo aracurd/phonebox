@@ -14,18 +14,23 @@ public sealed class Tray : IHostedService
     private readonly IHostApplicationLifetime _life;
     private readonly AdbReverse _adb;
     private readonly ConfigStore _config;
+    private readonly UsbTrust? _trust;
+    private readonly ILogger<Tray>? _log;
     private static readonly ResourceManager Strings = new("PhoneBox.Agent.TrayStrings", typeof(Tray).Assembly);
     private Thread? _thread;
     private ApplicationContext? _ctx;
     private Control? _invoker;
     private NotifyIcon? _icon;
 
-    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config)
+    public Tray(IHostApplicationLifetime life, AdbReverse adb, AgentEndpoint endpoint, ConfigStore config, UsbTrust? trust = null,
+        ILogger<Tray>? log = null)
     {
+        _log = log;
         SettingsUrl = endpoint.SettingsUrl;
         _life = life;
         _adb = adb;
         _config = config;
+        _trust = trust;
     }
 
     public Task StartAsync(CancellationToken ct)
@@ -80,6 +85,10 @@ public sealed class Tray : IHostedService
 
     private void Run()
     {
+        // whatever a menu item or a timer here throws is logged, never the WinForms "Unhandled exception" dialog, whose
+        // Quit button would end the agent; the items say what failed themselves where it matters
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => _log?.LogWarning("tray: {Msg}", e.Exception.Message);
         Application.EnableVisualStyles();
         // Invisible control used to marshal calls onto this UI thread (its handle is created here).
         var host = new Control();
@@ -99,16 +108,32 @@ public sealed class Tray : IHostedService
         var settings = new ToolStripMenuItem("", null, (_, _) => OpenUrl(SettingsUrl)) { Font = new Font(menu.Font, FontStyle.Bold) };
         menu.Items.Add(settings);
         // cancelled while Windows is ending the session (no adb is started then, for at most a minute): nothing to show
-        var openPanel = menu.Items.Add("", null, async (_, _) => { try { await _adb.OpenPanelAsync(); } catch (OperationCanceledException) { } });
+        var openPanel = menu.Items.Add("", null, async (_, _) =>
+        {
+            try { await _adb.OpenPanelAsync(); }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                // the phone was unplugged since the last look, adb refused, or it took too long: say so, the agent goes on
+                _log?.LogWarning("tray: opening the panel failed: {Msg}", ex.Message);
+                try { _icon?.ShowBalloonTip(10_000, "PhoneBox", Text("openPanelFailed", UiCulture()), ToolTipIcon.Warning); } catch { }
+            }
+        });
         menu.Items.Add(new ToolStripSeparator());
-        var editConfig = menu.Items.Add("", null, (_, _) => Open("notepad.exe", AppPaths.ConfigPath));
-        var openLog = menu.Items.Add("", null, (_, _) => Open("notepad.exe", AppPaths.LogPath));
+        var editConfig = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.ConfigPath));
+        var openLog = menu.Items.Add("", null, (_, _) => OpenInEditor(AppPaths.LogPath));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(autostart);
         menu.Items.Add(new ToolStripSeparator());
-        var quit = menu.Items.Add("", null, (_, _) => _life.StopApplication());
+        var quit = menu.Items.Add("", null, (_, _) =>
+        {
+            try { _life.StopApplication(); }
+            catch (Exception ex) { _log?.LogWarning("tray: quit: {Msg}", ex.Message); }
+        });
         menu.Opening += (_, _) =>
         {
+          try
+          {
             var culture = UiCulture();
             menu.RightToLeft = culture.TextInfo.IsRightToLeft ? RightToLeft.Yes : RightToLeft.No;
             settings.Text = Text("settings", culture);
@@ -120,6 +145,8 @@ public sealed class Tray : IHostedService
             status.Text = Status(culture);
             _icon!.Text = Tooltip(culture);
             autostart.Checked = File.Exists(AppPaths.StartupShortcut);
+          }
+          catch (Exception ex) { _log?.LogWarning("tray: menu: {Msg}", ex.Message); }
         };
 
         _icon = new NotifyIcon
@@ -134,12 +161,36 @@ public sealed class Tray : IHostedService
         {
             try { host.BeginInvoke(() => _icon.Text = Tooltip(UiCulture())); } catch { }
         };
+        // a USB phone that waits for Trust (UsbTrust): said once each time it is plugged in; a click opens the settings
+        _icon.BalloonTipClicked += (_, _) => OpenUrl(SettingsUrl);
+        void Waiting(string serial)
+        {
+            try
+            {
+                host.BeginInvoke(() =>
+                {
+                    var culture = UiCulture();
+                    _icon.ShowBalloonTip(10_000, "PhoneBox", string.Format(culture, Text("usbWaiting", culture), serial), ToolTipIcon.Warning);
+                });
+            }
+            catch { }
+        }
+        if (_trust is not null)
+        {
+            _trust.Waiting += Waiting;
+            // one that started waiting before this thread was up
+            if (_trust.Pending.FirstOrDefault() is { } early) Waiting(early);
+        }
         // a Wi-Fi phone coming or going raises no adb event: look again every few seconds (#1161)
         using var linkTimer = new System.Windows.Forms.Timer { Interval = 3000 };
         linkTimer.Tick += (_, _) =>
         {
-            var text = Tooltip(UiCulture());
-            if (_icon.Text != text) _icon.Text = text;
+            try
+            {
+                var text = Tooltip(UiCulture());
+                if (_icon.Text != text) _icon.Text = text;
+            }
+            catch (Exception ex) { _log?.LogDebug("tray: tooltip: {Msg}", ex.Message); }
         };
         linkTimer.Start();
 
@@ -153,9 +204,14 @@ public sealed class Tray : IHostedService
         try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
     }
 
-    private static void Open(string app, string path)
+    /// <summary>
+    /// Opens a file in Notepad. On a computer without Notepad (it is an optional Windows feature) the file is opened with
+    /// the program Windows has for its type instead, which shows the "Open with" list when there is none.
+    /// </summary>
+    private static void OpenInEditor(string path)
     {
-        try { Process.Start(new ProcessStartInfo(app, $"\"{path}\"") { UseShellExecute = true }); } catch { }
+        try { Process.Start(new ProcessStartInfo("notepad.exe", $"\"{path}\"") { UseShellExecute = true }); return; } catch { }
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); } catch { }
     }
 
     /// <summary>Adds/removes a Startup-folder shortcut (only when the user clicks the menu item).</summary>

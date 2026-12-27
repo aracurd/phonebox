@@ -141,3 +141,87 @@ test('Settings: on a fresh load an unchanged account shows its saved password, n
   expect(await row.locator('.mail-retype').evaluate((e) => e.hidden)).toBe(true);
   expect(await row.locator('button', { hasText: 'Remove the saved password' }).evaluate((e) => e.hidden)).toBe(false);
 });
+
+// The latest unread senders and subjects (#981): the demo, like the agent, sends them only for the widget asking, with
+// its option on, cut to its own number.
+test('with its option on, a widget lists the newest unread senders and subjects under each account', async ({ page }) => {
+  await open(page, config({ latest: true, latestCount: 2, folders: false }));
+  const work = page.locator('.w-mail .ml-acct').first();
+  await expect(work.locator('.ml-msg .ml-from')).toHaveText(['Ana Lima', 'GitHub']);
+  await expect(work.locator('.ml-msg .ml-subj')).toHaveText(['Invoice 42 for December', '[phonebox] New issue: lyrics in Japanese']);
+  await expect(work.locator('.ml-msg .ml-when').first()).toHaveText(/ago/);
+  await expect(work.locator('.ml-msg .ml-subj').first()).toHaveAttribute('dir', 'auto'); // each part keeps its own direction
+  await expect(page.locator('.w-mail .ml-folder')).toHaveCount(0);
+});
+
+/** Rewrites /api/mail's replies from the first one on, around the demo's own fetch, and records the paths asked. */
+async function doctorMail(page, latest) {
+  await page.addInitScript((latest) => {
+    const native = window.fetch;
+    let inner = native;
+    window.__mailAsked = [];
+    Object.defineProperty(window, 'fetch', { configurable: true, set(v) { inner = v; }, get() {
+      const target = inner; // the demo keeps the first one as its way to the server
+      return async (url, init) => {
+        const r = await target(url, init);
+        if (!String(url).includes('/api/mail')) return r;
+        window.__mailAsked.push(String(url));
+        const body = await r.json();
+        for (const a of body.accounts || []) a.latest = latest;
+        return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+      };
+    } });
+  }, latest);
+}
+
+test('a widget with the option off shows no senders, even when the reply carries some', async ({ page }) => {
+  await doctorMail(page, [{ sender: 'Leak', subject: 'Should not show', folder: 'INBOX', date: Date.now() }]);
+  await open(page, config({ latest: false }));
+  await expect(page.locator('.w-mail .ml-folder').first()).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__mailAsked.length)).toBeGreaterThan(0);
+  await expect(page.locator('.w-mail .ml-msg')).toHaveCount(0);
+});
+
+test('the widget asks for its own page and id, and an empty subject says so', async ({ page }) => {
+  await doctorMail(page, [{ sender: 'Ana', subject: '', folder: 'INBOX', date: Date.now() - 120_000 }]);
+  await open(page, config({ latest: true, latestCount: 1 }));
+  await expect(page.locator('.w-mail .ml-msg .ml-subj').first()).toHaveText('(no subject)');
+  const asked = await page.evaluate(() => window.__mailAsked.at(-1));
+  expect(new URL(asked, 'http://x').searchParams.get('page')).toBe('one');
+  expect(new URL(asked, 'http://x').searchParams.get('widget')).toBe('ml');
+});
+
+test('the editor offers how many only with the option on', async ({ page }) => {
+  await page.goto('/settings/#pages');
+  await page.waitForFunction(() => cfg && cfg.pages);
+  await page.evaluate(() => {
+    const p = curPage();
+    p.widgets.push({ id: 'mail-test', type: 'mail', x: 0, y: 0, w: 4, h: 3, options: {} });
+    selWidget = p.widgets.length - 1;
+    renderInspector();
+  });
+  const inspector = page.locator('#inspector');
+  await expect(inspector.getByText('How many to show', { exact: true })).toHaveCount(0);
+  await inspector.getByRole('checkbox', { name: 'Show the latest unread senders and subjects' }).check();
+  await expect(inspector.getByText('How many to show', { exact: true })).toHaveCount(1);
+});
+
+test('how long ago a message came moves on without a new count', async ({ page }) => {
+  await doctorMail(page, [{ sender: 'Ana', subject: 'Hi', folder: 'INBOX', date: Date.now() - 180_000 }]);
+  await open(page, config({ latest: true, latestCount: 1 }));
+  const when = page.locator('.w-mail .ml-msg .ml-when').first();
+  const before = await when.textContent();
+  await page.evaluate(() => { const now = Date.now; Date.now = () => now() + 5 * 60_000; });
+  await expect(when).not.toHaveText(before);
+});
+
+test('a card in a Smart Stack shows its own senders', async ({ page }) => {
+  await page.goto('/panel/style.css');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.setItem('pb-demo-config', JSON.stringify({ night: { enabled: false }, shortcuts: [], rules: [], display: { language: 'en' }, mail: { enabled: true, accounts: [{ name: 'Work', host: 'x', username: 'u', folders: 'INBOX' }] },
+      pages: [{ id: 'one', title: 'One', enabled: true, widgets: [{ id: 's', type: 'stack', x: 0, y: 0, w: 8, h: 4, options: { widgets: [{ id: 'm', type: 'mail', options: { latest: true, latestCount: 1 } }] } }] }] }));
+  });
+  await page.goto('/panel/');
+  await expect(page.locator('.w-mail .ml-msg .ml-from').first()).toHaveText('Ana Lima');
+});

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Coverage settings for the C# agent. Run it from tests/:
+       .\coverage.ps1                                              (every project)
+       .\coverage.ps1 -Project agent                                 (the C# suite and its gate)
+     Only the agent's own assembly is measured, and only hand-written code: the regex generator's sources under obj/ are
+     left out by path, and types marked [ExcludeFromCodeCoverage] (platform-only code that cannot run on this OS) by
+     attribute. Async state machines are NOT excluded: their lines are real logic the tests must reach. -->
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat code coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[PhoneBoxAgent]*</Include>
+          <ExcludeByFile>**/obj/**/*.cs</ExcludeByFile>
+          <ExcludeByAttribute>ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>

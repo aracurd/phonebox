@@ -123,5 +123,135 @@ fun main() {
         PhoneMediaModel.queueId("12a") == null && PhoneMediaModel.queueId("99999999999999999999") == null && PhoneMediaModel.queueId("1-2") == null &&
         PhoneMediaModel.queueId("0x10") == null && PhoneMediaModel.queueId("1".repeat(30)) == null)
 
+    // pinned player never auto-switches to another app
+    check("a pinned player is chosen even when another player is actively playing",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", playing = true), s("com.spotify", paused = true)), "com.spotify") == 1)
+    check("a pinned player in STOPPED state with metadata is still chosen instead of another app",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", paused = true), SessionFacts("com.spotify", playing = false, paused = false, hasTitle = true, stopped = true)), "com.spotify") == 1)
+    check("when the pinned player disappears from sessions, pick returns -1 rather than jumping to another app",
+        PhoneMediaModel.pick(OWN, listOf(s("com.yt", playing = true), s("com.amazon", paused = true)), "com.spotify") == -1)
+    val standby = PhoneMediaModel.standbyTrack("com.spotify.music", "Spotify")
+    check("standby track marks idle and carries the pinned package",
+        standby.idle && standby.pkg == "com.spotify.music" && PhoneMediaModel.json(standby).contains("\"idle\":true") &&
+            PhoneMediaModel.json(standby).contains("\"pkg\":\"com.spotify.music\""))
+    val pj = PhoneMediaModel.playersJson(listOf(
+        PhonePlayer("com.spotify.music", "Spotify", true, false, true, pinned = true),
+        PhonePlayer("com.amazon.mp3", "Amazon Music", false, true, false, pinned = false),
+    ))
+    check("players JSON serializes discovered players, selection and pin state",
+        pj.contains("\"pkg\":\"com.spotify.music\"") && pj.contains("\"selected\":true") &&
+            pj.contains("\"pinned\":true") && pj.contains("\"name\":\"Amazon Music\""))
+    check("connecting state (8) counts as pending playback alongside playing and buffering",
+        PhoneMediaModel.isConnecting(8) && !PhoneMediaModel.isConnecting(2) &&
+            PhoneMediaModel.isPendingPlayback(3) && PhoneMediaModel.isPendingPlayback(6) &&
+            PhoneMediaModel.isPendingPlayback(8) && !PhoneMediaModel.isPendingPlayback(2) &&
+            !PhoneMediaModel.isPendingPlayback(1))
+    check("fallback launch runs only for missing sessions or explicit picks when not already playing/buffering/connecting",
+        !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = true, explicitPick = false, playbackState = 2) &&
+            PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = true, explicitPick = true, playbackState = 2) &&
+            PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = false, playbackState = 0) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 3) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 6) &&
+            !PhoneMediaModel.shouldFallbackLaunch(hasExistingSession = false, explicitPick = true, playbackState = 8))
+    check("return watch pokes play after fallback launch only once when session is not yet playing/buffering/connecting",
+        PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 2, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 2, alreadySent = true) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = false, playbackState = 0, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_playing", hasSession = true, playbackState = 8, alreadySent = false) &&
+            !PhoneMediaModel.shouldPokePlayAfterLaunch("on_new_track", hasSession = true, playbackState = 2, alreadySent = false))
+    val agg = PhoneMediaModel.aggregatePlayerStates(listOf(
+        "com.spotify.music" to PhoneMediaModel.STATE_PLAYING,
+        "com.spotify.music" to PhoneMediaModel.STATE_PAUSED,
+        "com.amazon.mp3" to PhoneMediaModel.STATE_STOPPED,
+        "com.amazon.mp3" to PhoneMediaModel.STATE_PAUSED,
+    ))
+    check("aggregatePlayerStates keeps PLAYING when a second session of the same package is PAUSED",
+        agg["com.spotify.music"] == (true to false) && agg["com.amazon.mp3"] == (false to true))
+    check("tapping an unpinned player pins it, and tapping the already-pinned player returns to Auto",
+        PhoneMediaModel.nextPinnedPlayer("", "com.spotify.music") == "com.spotify.music" &&
+            PhoneMediaModel.nextPinnedPlayer("com.spotify.music", "com.amazon.mp3") == "com.amazon.mp3" &&
+            PhoneMediaModel.nextPinnedPlayer("com.spotify.music", "com.spotify.music") == "")
+    check("auto-return on_playing triggers as soon as playback begins",
+        !PhoneMediaModel.shouldReturnToPanel("on_playing", "", false, "k1") &&
+            PhoneMediaModel.shouldReturnToPanel("on_playing", "", true, "k1"))
+    // the browse watch: song A (4 min) seen playing at 1:00, written at t=10 s on the elapsed clock
+    val playingLook = PhoneMediaModel.Look.PLAYING
+    val a = PhoneMediaModel.WatchedTrack("k1", playingLook, stoppedOnce = false, positionMs = 60_000, updatedAtMs = 10_000, speed = 1f, durationMs = 240_000)
+    val step = PhoneMediaModel::browseStep
+    val follow = PhoneMediaModel.BrowseStep.FOLLOW
+    val back = PhoneMediaModel.BrowseStep.RETURN
+    check("browse: the same track, a pause, or no title yet changes nothing",
+        step(a, "k1", true, 20_000) == PhoneMediaModel.BrowseStep.WAIT &&
+            step(a, "k2", false, 20_000) == PhoneMediaModel.BrowseStep.WAIT &&
+            step(a, "", true, 20_000) == PhoneMediaModel.BrowseStep.WAIT)
+    check("browse: a pick in the middle of the old track returns to the panel", step(a, "k2", true, 70_000) == back) // at 2:00 of 4:00
+    check("browse: the old track running to its end is an auto-advance, followed, not a return",
+        step(a, "k2", true, 190_000) == follow && step(a, "k2", true, 400_000) == follow) // its end, and well after it
+    check("browse: a crossfade ending the old track up to 12 s early is its natural end too",
+        step(a, "k2", true, 178_000) == follow && step(a, "k2", true, 177_000) == back) // 12 s early; 13 s is a pick
+    check("browse: the old track's speed moves its end", step(a.copy(speed = 2f), "k2", true, 100_000) == follow)
+    check("browse: with nothing playing at first (or the old track paused at the last look), whatever starts is a pick",
+        step(a.copy(look = PhoneMediaModel.Look.STOPPED), "k2", true, 190_000) == back &&
+            step(PhoneMediaModel.WatchedTrack("", PhoneMediaModel.Look.STOPPED, true, -1, 0, 1f, 0), "k2", true, 5_000) == back)
+    check("browse: a track paused once and playing again still ends naturally by its clock",
+        step(a.copy(stoppedOnce = true), "k2", true, 190_000) == follow)
+    check("browse: a clock last seen buffering stands still: a pick 40 s later is a pick, not the end",
+        step(a.copy(look = PhoneMediaModel.Look.BUFFERING, positionMs = 81_000, durationMs = 120_000), "k2", true, 50_000) == back &&
+            step(a.copy(look = PhoneMediaModel.Look.BUFFERING, positionMs = 115_000, durationMs = 120_000), "k2", true, 50_000) == follow)
+    val next = a.copy(key = "k2", positionMs = 0, updatedAtMs = 190_000, followedAtMs = 190_000) // came by itself at t=190 s
+    check("browse: the details of a track that followed by itself, arriving in steps, are no pick",
+        step(next, "k2|artist", true, 190_400) == follow && step(next, "k2|artist", true, 193_000) == follow &&
+            step(next.copy(look = PhoneMediaModel.Look.STOPPED), "k2|artist", true, 191_000) == follow)
+    check("browse: a pick soon after that is one, also when the track was seen again meanwhile",
+        step(next, "k3", true, 193_001) == back &&
+            step(PhoneMediaModel.seenAgain(next, next.copy(followedAtMs = -1), 191_000), "k2|artist", true, 192_000) == follow)
+    val stale = a.copy(key = "k2", positionMs = 239_000, updatedAtMs = 189_000) // k2's title with k1's state
+    val begun = PhoneMediaModel.followed(a, stale, 190_000)
+    check("browse: a track that followed by itself begins its own clock, not the one of the track before",
+        step(begun, "k3", true, 200_000) == back &&
+            step(PhoneMediaModel.seenAgain(begun, stale, 190_500), "k3", true, 200_000) == back &&
+            PhoneMediaModel.followed(begun, stale.copy(key = "k2|artist"), 191_000).followedAtMs == 190_000L)
+    val stream = PhoneMediaModel.followed(a, stale.copy(durationMs = 0), 190_000)
+    val paused = PhoneMediaModel.seenAgain(stream, stream.copy(look = PhoneMediaModel.Look.STOPPED), 191_000)
+    check("browse: a stream that followed keeps a pause seen right after it, and has no position when the player gives none",
+        step(PhoneMediaModel.seenAgain(paused, stream, 194_000), "k3", true, 195_000) == back &&
+            step(PhoneMediaModel.followed(a, stale.copy(positionMs = -1), 190_000), "k3", true, 250_000) == follow)
+    check("browse: without a length (a stream) only a pause or stop on the way makes a change a pick",
+        step(a.copy(durationMs = 0), "k2", true, 70_000) == follow &&
+            step(a.copy(positionMs = -1), "k2", true, 70_000) == follow &&
+            step(a.copy(durationMs = 0, stoppedOnce = true), "k2", true, 70_000) == back)
+    val nearEnd = a.copy(positionMs = 235_000, updatedAtMs = 10_000) // 5 s before A's end
+    check("browse: the next track's start arriving before its title does not set the old one's clock back",
+        PhoneMediaModel.seenAgain(nearEnd, nearEnd.copy(positionMs = 0, updatedAtMs = 12_000), 12_000).let {
+            it.positionMs == 237_000L && step(it, "k2", true, 13_000) == follow
+        })
+    check("browse: the same track moving on as usual takes its new clock, and a pause is remembered",
+        PhoneMediaModel.seenAgain(a, a.copy(positionMs = 70_000, updatedAtMs = 20_000), 20_000).positionMs == 70_000L &&
+            PhoneMediaModel.seenAgain(a, a.copy(look = PhoneMediaModel.Look.STOPPED, positionMs = 70_000), 20_000).stoppedOnce)
+    val sampleLabels = mapOf(
+        "com.amazon.mp3" to "Amazon Music",
+        "deezer.android.app" to "Deezer",
+        "com.spotify.music" to "Spotify",
+        "com.google.android.youtube" to "YouTube",
+        "com.google.android.apps.youtube.music" to "YouTube Music",
+    )
+    check("default player sort keeps music apps before YouTube video",
+        PhoneMediaModel.sortPackages(sampleLabels.keys, sampleLabels) == listOf(
+            "com.amazon.mp3", "deezer.android.app", "com.spotify.music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        ))
+    check("preferred player order places chosen apps first while keeping the rest sorted",
+        PhoneMediaModel.sortPackages(sampleLabels.keys, sampleLabels, listOf("deezer.android.app")) == listOf(
+            "deezer.android.app", "com.amazon.mp3", "com.spotify.music",
+            "com.google.android.apps.youtube.music", "com.google.android.youtube",
+        ))
+    check("parsePlayerOrder trims, deduplicates, drops own package and invalid names",
+        PhoneMediaModel.parsePlayerOrder(" deezer.android.app , $OWN , bad pkg , com.spotify.music , deezer.android.app ", OWN) {
+            it.matches(Regex("[a-zA-Z0-9._]+")) && it.contains('.')
+        } == listOf("deezer.android.app", "com.spotify.music"))
+    check("parsePlayerOrder handles null or empty input",
+        PhoneMediaModel.parsePlayerOrder(null, OWN) { true }.isEmpty() &&
+            PhoneMediaModel.parsePlayerOrder(" , ", OWN) { true }.isEmpty())
+
     println("$passed phone media checks passed")
 }

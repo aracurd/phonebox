@@ -1,10 +1,13 @@
-import { h, haptic, t, tp } from '../main.js';
-import { W } from '../registry.js';
+import { boxKind, h, haptic, t, tp } from '../main.js';
+import { W, widgetDef, isPluginType, typeClass } from '../registry.js';
 
-// Only a Custom HTML card with its own page code can ask for attention: one that shows a web address (the same test as
-// widgets/pc.js) has no way to, so "only when it asks" would hide it for good. An imported page may carry that mix.
-const canAsk = (type, options) => String(type).trim() === 'html'
-  && !(typeof options?.url === 'string' && /^https?:\/\/[^\s]+$/i.test(options.url.trim()));
+// Only a Custom HTML card with its own page code, or a plugin's card, can ask for attention: one that shows a web address
+// (the same test as widgets/pc.js) has no way to, so "only when it asks" would hide it for good. An imported page may carry
+// that mix. Now playing asks by itself while something plays, but only when it is marked so: its card always moving to the
+// front would stop the rotation of every stack that has one.
+const canAsk = (type, options) => String(type).trim() === 'media' || (String(type).trim() === 'html'
+  && !(typeof options?.url === 'string' && /^https?:\/\/[^\s]+$/i.test(options.url.trim())))
+  || isPluginType(String(type).trim());
 
 /** The cards a Smart Stack shows: its list parsed, without nested stacks or commands, and without cards turned off. */
 export function parseWidgets(raw) {
@@ -92,13 +95,16 @@ W.stack = {
     let winner = -1; // the asking card the stack went to last; the user's own swipe stays until this changes
 
     subDefs.forEach((item, i) => {
-      const def = W[item.type];
+      const def = widgetDef(item.type);
       const itemEl = h('div', `stack-item${i === currentIndex ? ' active' : ''}`);
       itemEl.setAttribute('aria-hidden', String(i !== currentIndex));
       itemEl.inert = i !== currentIndex;
       const child = { item, inst: {}, needs: [], always: false, el: itemEl, asking: false };
-      const subBox = h('div', `w w-${item.type}${def?.bare ? ' bare' : ' card'}`);
+      const subBox = h('div', `w w-${typeClass(item.type)}${boxKind(def, item.options)}`);
       PhoneBoxAppearance.widget(subBox, ctx.appearance, ctx.w.appearance);
+      // a shadow chosen in Appearance is the stack's frame, drawn on its own card: on the card inside it would draw a second
+      // one (#2201). "false" stays, which the depth theme reads for the keys and rows inside
+      if (subBox.dataset.widgetShadow === 'true') delete subBox.dataset.widgetShadow;
       itemEl.appendChild(subBox);
       wrap.appendChild(itemEl);
 
@@ -110,7 +116,7 @@ W.stack = {
         box: subBox,
         at: ctx.at,
         // a card asks to be shown while it has something to say, and lets go when it is done (#1491)
-        attention: (on) => setAttention(child, on === true),
+        attention: item.type === 'media' && !item.attentionOnly ? undefined : (on) => setAttention(child, on === true),
       };
 
       let inst = {};
@@ -218,6 +224,7 @@ W.stack = {
         d.classList.toggle('on', idx === currentIndex);
       });
       dots.hidden = count < 2;
+      box.classList.toggle('has-dots', count >= 2); // the cards leave the dots their own room (#2276, style.css)
     }
 
     function setAttention(child, on) {
@@ -315,7 +322,7 @@ W.stack = {
     let startX = 0, startY = 0, startT = 0, swiping = false;
     wrap.addEventListener('touchstart', (e) => {
       // a list that scrolls keeps its vertical swipes (News feeds); one that fits still lets the stack cycle
-      const scroller = e.target.closest('.fd-list');
+      const scroller = e.target.closest('.fd-list, .q-list');
       swiping = e.touches.length === 1 && !e.target.closest('button, input, textarea, select, a, [contenteditable], .s-list')
         && !(scroller && scroller.scrollHeight > scroller.clientHeight + 1);
       if (!swiping) return;
@@ -363,6 +370,11 @@ W.stack = {
         for (const child of children) {
           try { child.inst.theme?.(); } catch (e) { console.warn(child.item.type, e); }
         }
+      },
+      // a child that fills the screen (a Pet) keeps the stack updated whichever page is current (main.js: pinned),
+      // but only with the data that child needs: its other cards are hidden, and nothing is read for them
+      pinned(kind) {
+        return children.some((child) => { try { return (!kind || child.needs.includes(kind)) && child.inst?.pinned?.() === true; } catch (_) { return false; } });
       },
       /**
        * Handles periodic tick and widget data updates for the stack and its children.

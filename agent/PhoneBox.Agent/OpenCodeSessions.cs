@@ -55,17 +55,18 @@ internal static class OpenCodeSessions
     /// </summary>
     internal static async Task<List<AgentSession>> ReadAsync(ILogger? log = null, CancellationToken ct = default,
         IEnumerable<OpenCodeApprovals.ServiceInfo>? services = null, long? nowMs = null, bool wslEnabled = false,
-        bool titles = false)
+        bool titles = false, Dictionary<string, OpenCodeApprovals.ServiceInfo>? sources = null)
     {
         var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var cutoff = now - Hours * 3600_000L;
-        var list = new List<AgentSession>();
+        var rows = new List<(AgentSession Session, OpenCodeApprovals.ServiceInfo Service)>();
         foreach (var service in services ?? Services(wslEnabled))
         {
             try
             {
                 var sessions = await ReadServiceAsync(Http, service, cutoff, ct, titles: titles);
-                if (sessions.Count > 0) list.AddRange(sessions.OrderByDescending(s => s.Since).Take(MaxPerService));
+                foreach (var row in sessions.OrderByDescending(s => s.Since).Take(MaxPerService))
+                    rows.Add((row, service));
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
             catch (OperationCanceledException ex)
@@ -78,7 +79,14 @@ internal static class OpenCodeSessions
                 log?.LogDebug("opencode sessions ({Url}): {Msg}", service.Url, ex.Message); // unreachable: contributes nothing this round
             }
         }
-        return list.OrderByDescending(s => s.Since).Take(MaxSessions).ToList();
+        // Keep each selected row attached to the service that supplied it. In case services reuse an ID,
+        // the same newest-first order used by the widget chooses both the visible row and its transcript source.
+        var selected = rows.OrderByDescending(x => x.Session.Since)
+            .DistinctBy(x => x.Session.Id, StringComparer.Ordinal)
+            .Take(MaxSessions).ToList();
+        if (sources is not null)
+            foreach (var (session, service) in selected) sources[session.Id] = service;
+        return selected.Select(x => x.Session).ToList();
     }
 
     /// <summary>Every running OpenCode service; tests hand their own list. Re-scanned at most every ServiceScanMs:
@@ -177,7 +185,7 @@ internal static class OpenCodeSessions
                 ReasoningTokens: tokens is { } tk5 ? Long(tk5, "reasoning") ?? 0 : 0,
                 TurnStartedAt: busy ? busyAt : null,
                 Outcome: outcome,
-                LastTool: null, // the last tool lives in the messages, which are never fetched
+                LastTool: null, // the list poll never fetches messages
                 Title: titles ? title : null)); // the widget shows the title as the label with the project folder under it
         }
         return list;

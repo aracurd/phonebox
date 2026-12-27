@@ -5,7 +5,7 @@ import { every } from './helpers.js';
 // ---------------------------------------------------------------- this device's apps
 // The native bridge supplies launchable apps and WebViewAssetLoader serves their cached icons
 // (see PhoneApps.kt), so this widget does not depend on the agent or a network connection.
-// The list stays on the phone: it is never sent to the agent, logged or stored by the page.
+// The list and the badge counts (AppBadges.kt) stay on the phone: never sent to the agent, logged or stored by the page.
 const ICON_BASE = '/phoneicons/';
 
 /** Search text without case or accents: "É" finds "e", "ı" and "İ" find "i". */
@@ -21,6 +21,7 @@ W.phoneapps = {
     // in the order they are given, so a small launcher of chosen apps keeps the order the user wrote.
     const only = String(o.only || '').split(',').map((s) => foldName(s.trim())).filter(Boolean);
     const rank = (a) => only.findIndex((part) => foldName(a.name).includes(part));
+    const badges = o.badges === 'dot' || o.badges === 'count' ? o.badges : ''; // off unless chosen
     // null: not read yet (or the phone is still reading the list); [] : no launcher apps
     let apps = null, raw = '', q = '', busy = null, armed = null, armTimer = 0, destroyed = false, shown = '';
     // id -> { key, el, img, name, fold }: tiles are built once per app and reused, so a search, a tap or a refresh with
@@ -35,15 +36,27 @@ W.phoneapps = {
     search.setAttribute('aria-label', tp('Search apps'));
     search.autocomplete = 'off';
     search.spellcheck = false;
-    search.addEventListener('input', () => {
+    const filter = () => {
       q = foldName(search.value.trim());
       box.classList.toggle('has-query', !!q); // a short tile keeps the search box while it filters (style.css)
       render();
-    });
+    };
+    search.addEventListener('input', filter);
+    // A search is done once its app opened or the panel moved to another page (#2114): the next visit starts from the full list.
+    const clearSearch = () => {
+      if (!search.value) return;
+      search.value = '';
+      filter();
+    };
     const grid = h('div', 'ap-grid');
     const empty = h('div', 'empty');
     empty.hidden = true;
     box.append(head, ...(o.search === false ? [] : [search]), grid, empty);
+    // the option is on but the phone's own switch is not: the line opens the screen that has it
+    const hint = h('button', 'ap-hint', tp('Turn on badges on this phone'));
+    hint.hidden = true;
+    hint.addEventListener('click', () => { haptic(); bridge?.openPhoneMedia?.(); });
+    if (badges) box.append(hint);
 
     // An icon is fetched when its tile first scrolls into view: a phone with hundreds of apps loads a screenful at first.
     const seen = typeof IntersectionObserver === 'function'
@@ -80,6 +93,7 @@ W.phoneapps = {
       let ok = false;
       try { ok = bridge.launchApp(a.id) === true; } catch (_) { ok = false; }
       if (!ok) toast(tpv('Could not open {name}', { name: a.name }), 'err');
+      else clearSearch(); // a failed launch keeps the search, to try again
       busy = null;
       mark();
     };
@@ -94,7 +108,20 @@ W.phoneapps = {
       const entry = { id: a.id, name: a.name, version: a.iconVersion == null ? '' : String(a.iconVersion), img, el, label: name,
         fold: foldName(a.name), key: JSON.stringify([a.name, a.iconVersion ?? '']), icon: false };
       el.pbTile = entry;
+      // A long press opens Android's App info for the app instead (#2113). The WebView sends contextmenu for a long press
+      // that stayed in place, not for one that scrolled the list; a mouse's right click is the same.
+      let heldAt = 0;
+      el.addEventListener('contextmenu', (ev) => {
+        ev.preventDefault();
+        if (!bridge?.appInfo) return; // an app from before this: nothing, and a tap still opens the app
+        heldAt = Date.now();
+        haptic();
+        let ok = false;
+        try { ok = bridge.appInfo(a.id) === true; } catch (_) { ok = false; }
+        if (!ok) toast(tpv('Could not open {name}', { name: a.name }), 'err');
+      });
       el.addEventListener('click', () => {
+        if (Date.now() - heldAt < 800) return; // the end of that long press, not a tap
         if (!confirm || armed === a.id) { clearTimeout(armTimer); armed = null; open(a); return; }
         haptic();
         armed = a.id;
@@ -112,6 +139,26 @@ W.phoneapps = {
         e.el.classList.toggle('armed', isArmed);
         e.el.classList.toggle('busy', busy === e.id);
         e.label.textContent = isArmed ? tp('Tap again to open') : e.name;
+      }
+    };
+
+    // The phone's counts on the tiles, in place. A count goes away with its notification: read in the app or cleared.
+    const showBadges = () => {
+      if (!badges || !bridge?.appBadges) return; // an app from before the badges: none
+      let counts = null;
+      try { counts = JSON.parse(bridge.appBadges() || 'null'); } catch (_) {}
+      hint.hidden = !!counts;
+      for (const e of tiles.values()) {
+        const n = Number(counts && Object.prototype.hasOwnProperty.call(counts, e.id) && counts[e.id]) || 0;
+        if (n > 0 && !e.badge) { e.badge = h('span', `ap-badge ${badges}`); e.el.append(e.badge); }
+        if (!e.badge) continue;
+        e.badge.hidden = n <= 0;
+        e.badge.textContent = badges === 'count' && n > 0 ? (n > 99 ? '99+' : String(n)) : '';
+        // a dot says nothing to a screen reader, and a bare number only half: the badge carries its own label
+        if (n > 0) {
+          e.badge.setAttribute('role', 'img');
+          e.badge.setAttribute('aria-label', badges === 'count' ? tpv('New notifications: {n}', { n: e.badge.textContent }) : tp('New notifications'));
+        } else e.badge.removeAttribute('aria-label');
       }
     };
 
@@ -158,6 +205,7 @@ W.phoneapps = {
       for (const el of added) if (seen) seen.observe(el); else loadIcon(el);
       shown = '';
       mark();
+      showBadges();
     };
 
     const message = (text) => {
@@ -189,8 +237,15 @@ W.phoneapps = {
       empty.hidden = true;
     };
 
+    // The pages sit side by side: this widget's page leaving the screen is the panel moving to another page.
+    const onScreen = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => { if (entries.some((e) => !e.isIntersecting)) clearSearch(); })
+      : null;
+    if (onScreen) onScreen.observe(box);
+
     const changed = () => { if (!destroyed && load()) render(); };
     window.addEventListener('phoneapps', changed);
+    window.addEventListener('phonebadges', showBadges);
     // Ask again now and then: the phone reads the list again when it is old, and when apps are installed or removed.
     const tick = every(10 * 60_000, () => { const ok = load(); render(); return ok; }, 3000);
     tick();
@@ -201,7 +256,9 @@ W.phoneapps = {
         destroyed = true;
         clearTimeout(armTimer);
         window.removeEventListener('phoneapps', changed);
+        window.removeEventListener('phonebadges', showBadges);
         if (seen) seen.disconnect();
+        if (onScreen) onScreen.disconnect();
       },
     };
   },

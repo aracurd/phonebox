@@ -1,0 +1,11 @@
+/* numpad (#909): a PC keypad, + and Enter two rows tall and 0 two columns wide, in the order of the keys */
+.w.np { position: relative; display: flex; }
+.np-grid { flex: 1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(0, 1fr)); grid-gap: 6px; min-height: 0; }
+.np-key { border: 1px solid rgba(255, 255, 255, .08); border-radius: 10px; background: rgba(255, 255, 255, .06); color: var(--text); font: inherit; font-size: 18px; padding: 0; min-width: 0; min-height: 0; overflow: hidden; white-space: nowrap; }
+.np-key.np-digit { background: rgba(255, 255, 255, .1); font-size: 20px; }
+.np-key[data-key="numlock"] { font-size: 13px; }
+.np-key.np-tall { grid-row: span 2; }
+.np-key.np-wide { grid-column: span 2; }
+.np-key:active { background: rgba(255, 255, 255, .18); }
+.np-key:disabled { opacity: .45; }
+.np-note { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px; background: rgba(0, 0, 0, .55); border-radius: inherit; }

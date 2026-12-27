@@ -1,13 +1,22 @@
-import { $, API, BROWSER, D, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText } from '../main.js';
+import { $, API, BROWSER, D, setText, degText, pcDeg, cpuModel, curPage, pages, PANEL_HEADERS, PREVIEW, LOCALE, Q_STYLE, providerLogo, agentClock, ago, api, bridge, cfg, cfgVersion, configMark, configReadSince, localWriteStored, loadConfig, noteFrameTouch, frameSwipe, online, wakeComputer, color, cssVar, rulesPaused, toggleRulesPause, fillIcon, fmtDur, fmtHM, fmtMem, fmtReset, gotoPageRef, gpuMem, gpusOf, h, en, haptic, icon, openSheet, paceInfo, pad, pairedPcs, quotaProviders, r1, shortDur, shortGpu, store, switchPc, t, tick, toast, transport, emo, labelled, rich, tp, tpv, quotaText, clockNow, wallNow, wallTime } from '../main.js';
 import { W } from '../registry.js';
-import { canKillAnywhere, dialEl, every } from './helpers.js';
+import { batteryStep, batteryTime } from './battery-pace.js';
+import { bindCpuDetails } from './basic.js';
+import { canKillAnywhere, dialEl, emptyHider, every } from './helpers.js';
 import { sameOriginFrame } from '../browser.js';
+import { FRAME_GRACE, spectrumShown, watchSpectrum } from './spectrum.js';
 
 // ---------------------------------------------------------------- phone & PC
+// The most OBS actions one Custom HTML widget has under way at a time: a page in a loop can't fill the agent's queue.
+const HTML_OBS_ACTS = 4;
 // Your own HTML / CSS / JavaScript in a sandboxed iframe (no access to the panel, the agent or the phone). It gets
-// the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn),
-// phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
-// give a value range, #677) or phonebox.goto(page). A touch inside the frame tells the panel, at most once a second, so
+// the panel's data through window.phonebox: phonebox.on('state' | 'push' | 'weather' | 'work' | 'quotas', fn), plus
+// phonebox.on('spectrum', fn) when the widget's "Receive the audio spectrum" option is on (at about 15 fps, only while
+// on screen), phonebox.data, and may ask for phonebox.run(shortcutId), phonebox.run(shortcutId, number) (for a key whose settings
+// give a value range, #677) or phonebox.goto(page). phonebox.on('online', fn) tells whether the computer answers, and
+// phonebox.on('obs', fn) and phonebox.obs.act(action, args) are the OBS widgets' state and actions, each behind an option of
+// its own (#2177, both off by default) and only while the widget is on screen; the agent checks the second one again.
+// phonebox.wake() does what the panel's Wake button does when the widget may (#1511, off by default). A touch inside the frame tells the panel, at most once a second, so
 // the idle return counts it (#1015); the panel's own touch listeners never see it. For the same reason a sideways swipe
 // inside the frame never reaches the pager, so the prelude tells the panel of a quick one, which turns the page as a
 // swipe on the pager would when the widget's "A sideways swipe turns the page" is on (off by default, #1418, so a page
@@ -16,6 +25,7 @@ import { sameOriginFrame } from '../browser.js';
 // not one whose touchstart, touchmove or touchend the page cancelled (preventDefault): that is read once the event has
 // reached all of the page's own listeners, those it adds to window after the prelude's included. The swipe is measured
 // on the screen: the frame's own coordinates move with it when the swipe drags the pager along.
+// Only the panel's own window may send it data: another frame (a plugin's, say) can post to this one too.
 // A dragged slider calls run(id, value) for every move. The prelude sends one value per key at most every VALUE_GAP ms,
 // always the newest, and the last one when the moves stop, so the key ends where the slider did. The agent itself
 // refuses more than 4 values a second for one key (429). The pace runs on performance.now(), so a change of the wall
@@ -25,14 +35,20 @@ import { sameOriginFrame } from '../browser.js';
 export const VALUE_GAP = 300;
 export const HTML_PRELUDE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark"><style>:root{color-scheme:dark}html,body{margin:0;height:100%;background:transparent;color:#eef2f6;font-family:Roboto,"Segoe UI",system-ui,sans-serif;overflow:hidden}</style>
-<script>(function(){var subs={},data={},vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
+<script>(function(){var subs={},data={},pushBase=null,vals=Object.create(null),last=0,post=function(m){m.frame='__PB_FRAME__';parent.postMessage(m,'*')};window.phonebox={data:data,
 on:function(k,f){(subs[k]=subs[k]||[]).push(f);if(data[k]!==undefined)try{f(data[k])}catch(e){console.error(e)}},
 run:function(id,v){id=String(id);if(v===undefined||v===null)return post({phonebox:'run',id:id});v=Number(v);if(!isFinite(v))return;
 var now=performance.now(),q=vals[id]||(vals[id]={at:-1e9});q.v=v;q.asked=last=Math.max(performance.timeOrigin+now,last+0.001);if(q.timer)return;var wait=q.at+${VALUE_GAP}-now;
 if(wait<=0){q.at=now;return post({phonebox:'run',id:id,value:v,asked:q.asked})}
 q.timer=setTimeout(function(){q.timer=0;q.at=performance.now();post({phonebox:'run',id:id,value:q.v,asked:q.asked})},wait)},
 goto:function(p){parent.postMessage({phonebox:'goto',page:p},'*')},
-attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})}};var asking=false;
+wake:function(){post({phonebox:'wake'})},
+attention:function(on){asking=on===true;post({phonebox:'attention',on:asking})},
+obs:{act:function(a,p){if(p===undefined||p===null)p={};else if(typeof p!=='object')p={id:p};
+var ok=function(v){return /^(string|number|boolean)$/.test(typeof v)?v:undefined},n=actDoc+(++actNo);
+return new Promise(function(done){acts[n]=done;post({phonebox:'obs',act:n,action:String(a),id:ok(p.id),value:ok(p.value),enabled:ok(p.enabled)})})}}};
+// an answer to the page before a reload must not settle a call of the new one
+var asking=false,acts={},actNo=0,actDoc=Math.random().toString(36).slice(2)+'-';
 var touched=-1e9,touch=function(){var now=performance.now();if(now-touched<1000)return;touched=now;post({phonebox:'touch'})};
 addEventListener('pointerdown',touch,{capture:true,passive:true});addEventListener('touchstart',touch,{capture:true,passive:true});
 var sw=null,keeps=function(n){for(;n&&n.nodeType===1;n=n.parentElement){if(n.matches('input,textarea,select,[contenteditable]'))return true;var cs=getComputedStyle(n),ta=cs.touchAction;
@@ -45,8 +61,39 @@ addEventListener('touchcancel',function(){sw=null},{capture:true,passive:true});
 addEventListener('touchend',function(e){var s=sw,t=Date.now();sw=null;if(!s||e.changedTouches.length!==1)return;var dx=e.changedTouches[0].screenX-s.x,dy=e.changedTouches[0].screenY-s.y;
 after(e,function(no){if(!no&&!s.no&&t-s.t<700&&Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.3)post({phonebox:'swipe',dir:dx<0?1:-1})})},{capture:true,passive:true});
 addEventListener('pagehide',function(){if(asking){asking=false;post({phonebox:'attention',on:false})}for(var id in vals){var q=vals[id];if(q.timer){clearTimeout(q.timer);q.timer=0;post({phonebox:'run',id:id,value:q.v,asked:q.asked})}}});
-addEventListener('message',function(e){var m=e.data;if(!m||m.phonebox!=='data')return;data[m.kind]=m.value;(subs[m.kind]||[]).forEach(function(f){try{f(m.value)}catch(err){console.error(err)}})});})();<\/script>`;
+addEventListener('message',function(e){var m=e.data;if(e.source!==parent||!m)return;
+if(m.phonebox==='acted'){var done=acts[m.act];delete acts[m.act];if(done)done(m.answer);return}
+if(m.phonebox!=='data')return;
+if(m.kind==='push'){
+// The public map is mutable; the baseline must not share any of its objects or the message's objects.
+// Push values are JSON trees. Preserve -0 and overflowed numbers even on older WebViews.
+var copy=function clone(v){if(!v||typeof v!=='object')return v;
+if(Array.isArray(v))return v.map(clone);
+var out={};Object.keys(v).forEach(function(k){Object.defineProperty(out,k,{value:clone(v[k]),enumerable:true,writable:true,configurable:true})});return out};
+if(!pushBase&&(m.delta||m.unchanged))return;
+if(m.delta){var d=m.delta;
+if(d.item===null)delete pushBase[d.key];else Object.defineProperty(pushBase,d.key,{value:copy(d.item),enumerable:true,writable:true,configurable:true})}
+else if(!m.unchanged)pushBase=copy(m.value);
+data.push=copy(pushBase)}
+else data[m.kind]=m.value;
+var value=data[m.kind];(subs[m.kind]||[]).forEach(function(f){try{f(value)}catch(err){console.error(err)}})});
+post({phonebox:'ready'});})();<\/script>`;
 export const HTML_KINDS = ['state', 'push', 'weather', 'work', 'quotas'];
+// About 15 frames a second (~66.7 ms on the 30 fps live stream, with a few ms for timer jitter) so custom pages do not
+// get flooded at 30 fps while staying smooth.
+export const HTML_SPECTRUM_GAP = 62;
+// phonebox.wake() counts only with a real tap in the widget, and the page's word is never enough. The browser tells the
+// panel of a tap anywhere (user activation, for 5 s, frames included). A tap on the panel itself is seen here too, one inside
+// a frame is not: so an activation without a tap of the panel's own in that time came from a frame. A tap on a Sleep key can't
+// let a page that hears "away" wake the computer again. A call waits for a finger still down (a hold-to-confirm becomes a tap
+// when it lifts) and for an earlier tap on the panel (the swipe to this page) to grow old. Without the API nothing is woken.
+// The activation doesn't say which frame, so the widget's own touch message must be there too: a page's timer isn't answered
+// because another widget was tapped. By itself that message proves nothing, a page could send it.
+const HTML_WAKE_WAIT_MS = 6000, PANEL_TAP_MS = 5500, HTML_WAKE_TOUCH_MS = 15000;
+let panelTap = -Infinity;
+for (const type of ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'click', 'keydown'])
+  document.addEventListener(type, (e) => { if (e.isTrusted) panelTap = performance.now(); }, { capture: true, passive: true });
+const frameTapped = () => navigator.userActivation?.isActive === true && performance.now() - panelTap > PANEL_TAP_MS;
 
 const httpUrl = (v) => (typeof v === 'string' && /^https?:\/\/[^\s]+$/i.test(v.trim()) ? v.trim() : '');
 
@@ -123,7 +170,7 @@ W.html = {
     const url = httpUrl(o.url);
     if (url) {
       webFrame(box, url);
-      return { update() {}, destroy() {} };
+      return { needs: [], update() {}, destroy() {} };
     }
     const frame = h('iframe', 'html-frame');
     frame.setAttribute('sandbox', 'allow-scripts');
@@ -133,31 +180,138 @@ W.html = {
     const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
     frame.srcdoc = HTML_PRELUDE.replace('__PB_FRAME__', token) + (o.html || '');
     box.append(frame);
-    const send = (kind) => { if (D[kind] != null) try { frame.contentWindow?.postMessage({ phonebox: 'data', kind, value: D[kind] }, '*'); } catch (_) {} };
-    frame.addEventListener('load', () => HTML_KINDS.forEach(send));
+    const wantsSpectrum = o.spectrum === true;
+    // Share Spectrum bars' capture keep-alive and visibility check so a Custom HTML widget counts only while on screen.
+    const unwatchSpectrum = wantsSpectrum ? watchSpectrum(box, page) : null;
+    const wantsObs = o.obs === true, controlsObs = wantsObs && o.obsControl === true;
+    let lastObs = '', obsBusy = false, obsActs = 0;
+    let loaded = false, lastSpecSent = -Infinity, lastSpecAt = null;
+    let lastPush = null, lastOnline = null, wakeTimer = 0, touchedAt = -Infinity;
+    const wake = (until) => {
+      clearTimeout(wakeTimer);
+      if (gone || pages[curPage] !== page) return;
+      if (frameTapped() && performance.now() - touchedAt < HTML_WAKE_TOUCH_MS) wakeComputer();
+      else if (performance.now() < until) wakeTimer = setTimeout(wake, 100, until);
+    };
+    const sendOnline = () => {
+      if (online == null || online === lastOnline || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ phonebox: 'data', kind: 'online', value: online }, '*');
+      if (loaded) lastOnline = online;
+    };
+    const send = (kind) => {
+      if (D[kind] == null) return;
+      try {
+        if (kind !== 'push') { frame.contentWindow?.postMessage({ phonebox: 'data', kind, value: D[kind] }, '*'); return; }
+        if (!frame.contentWindow) return;
+        // Scripts can listen before the frame's images finish loading. Do not retain a baseline
+        // until load: a full snapshot repairs anything sent before the listener existed.
+        if (!loaded) { frame.contentWindow.postMessage({ phonebox: 'data', kind, value: D.push }, '*'); return; }
+        // Push events replace individual items in place. Remember the references, not their (possibly large)
+        // data. A single changed/deleted item needs only that item; a reload or multi-key catch-up gets a snapshot.
+        const next = new Map(Object.entries(D.push));
+        let delta = null, changes = 0;
+        if (lastPush) {
+          for (const [key, item] of next) if (lastPush.get(key) !== item) { delta = { key, item }; changes++; }
+          for (const key of lastPush.keys()) if (!next.has(key)) { delta = { key, item: null }; changes++; }
+          if (changes === 0) {
+            frame.contentWindow.postMessage({ phonebox: 'data', kind, unchanged: true }, '*');
+            return;
+          }
+        }
+        const msg = changes === 1 ? { phonebox: 'data', kind, delta } : { phonebox: 'data', kind, value: D.push };
+        frame.contentWindow.postMessage(msg, '*');
+        lastPush = next;
+      } catch (_) {}
+    };
+    const sendSpectrum = () => {
+      if (!wantsSpectrum || !loaded || !D.spectrum || !spectrumShown(box, page)) return;
+      if (D.spectrumAt == null || Date.now() - D.spectrumAt > FRAME_GRACE || D.spectrumAt === lastSpecAt) return;
+      const now = performance.now();
+      if (now - lastSpecSent < HTML_SPECTRUM_GAP) return;
+      lastSpecSent = now;
+      lastSpecAt = D.spectrumAt;
+      send('spectrum');
+    };
+    const sendObs = async () => {
+      if (!wantsObs || !loaded || obsBusy || !spectrumShown(box, page)) return;
+      obsBusy = true;
+      let value;
+      try { value = await api('/controls/obs', 'GET', 20000); }
+      catch (_) { value = { connected: false, error: 'PhoneBox did not answer' }; }
+      finally { obsBusy = false; }
+      const text = JSON.stringify(value);
+      if (gone || text === lastObs || !frame.contentWindow || !spectrumShown(box, page)) return;
+      lastObs = text;
+      frame.contentWindow.postMessage({ phonebox: 'data', kind: 'obs', value }, '*');
+    };
+    // The page gets an answer to every call, also one that was not allowed: its promise never stays open.
+    const actObs = async (m) => {
+      const answer = (value) => { if (!gone) frame.contentWindow?.postMessage({ phonebox: 'acted', act: m.act, answer: value }, '*'); };
+      const refuse = (error) => answer({ ok: false, error });
+      if (!controlsObs) return refuse('Control OBS is off in the widget\'s settings');
+      if (!spectrumShown(box, page)) return refuse('The widget is not on screen');
+      if (typeof m.action !== 'string' || !/^[a-z-]{1,20}$/.test(m.action)) return refuse('This OBS control is unavailable');
+      if (obsActs >= HTML_OBS_ACTS) return refuse('Too many OBS actions at once');
+      const args = {};
+      if (typeof m.id === 'string' || typeof m.id === 'number') args.id = m.id;
+      if (typeof m.value === 'number' && Number.isFinite(m.value)) args.value = Math.round(m.value);
+      if (typeof m.enabled === 'boolean') args.enabled = m.enabled;
+      obsActs++;
+      try {
+        const r = await api('/controls/obs/' + m.action + '?' + new URLSearchParams(args), 'POST', 20000);
+        answer(r?.ok === true ? { ok: true } : { ok: false, error: r?.error || 'This OBS control is unavailable' });
+      } catch (_) { refuse('PhoneBox did not answer'); }
+      finally { obsActs--; sendObs(); }
+    };
+    frame.addEventListener('load', () => {
+      loaded = true;
+      lastObs = '';
+      lastPush = null; // a new frame has no prior push data
+      lastOnline = null;
+      sendOnline();
+      HTML_KINDS.forEach(send);
+      sendSpectrum();
+      sendObs();
+    });
     let gone = false;
     const onMsg = (e) => {
       if (!e.data || (e.source !== frame.contentWindow && e.data.frame !== token)) return;
       const m = e.data;
       if (gone && !(m.phonebox === 'run' && 'value' in m)) return;
+      // The WindowProxy survives a reload. Seed the new listener before images finish loading.
+      // A ready message may itself arrive after load, so don't roll back the load flag.
+      if (m.phonebox === 'ready' && e.source === frame.contentWindow && m.frame === token && loaded) {
+        lastPush = null;
+        lastOnline = null;
+        lastObs = '';
+        send('push');
+        sendOnline();
+      }
       if (m.phonebox === 'run' && (cfg.shortcuts || []).some((s) => s.id === m.id)) {
         if (!('value' in m)) { haptic(); api('/run/' + encodeURIComponent(m.id), 'POST', 5000).catch(() => toast(t('panel.pcNoAnswer'), 'err')); }
         else if (typeof m.value === 'number' && Number.isFinite(m.value)) runValue(m.id, m.value, m.asked);
       }
       if (m.phonebox === 'goto') gotoPageRef(m.page);
+      if (m.phonebox === 'obs' && e.source === frame.contentWindow && m.frame === token) actObs(m);
       // in a Smart Stack: show this card while its page asks (#1491); anywhere else the call does nothing
       if (m.phonebox === 'attention' && !gone) attention?.(m.on === true);
       // a touch inside the frame (#1015), at most one a second: only while this widget's page is the one on screen
-      if (m.phonebox === 'touch' && pages[curPage] === page) noteFrameTouch();
+      if (m.phonebox === 'touch' && pages[curPage] === page) { touchedAt = performance.now(); noteFrameTouch(); }
+      if (m.phonebox === 'wake' && o.wake === true) wake(performance.now() + HTML_WAKE_WAIT_MS);
       // a sideways swipe inside the frame, which the pager never sees: only with the widget's option on, and only from the
       // page on screen
       if (m.phonebox === 'swipe' && o.swipe === true && (m.dir === 1 || m.dir === -1) && pages[curPage] === page) frameSwipe(m.dir);
     };
     window.addEventListener('message', onMsg);
     return {
-      update(kind) { if (HTML_KINDS.includes(kind)) send(kind); },
+      needs: [...HTML_KINDS, ...(wantsSpectrum ? ['spectrum'] : []), ...(wantsObs ? ['tick'] : [])],
+      update(kind) {
+        if (kind === 'spectrum') sendSpectrum();
+        else if (kind === 'tick') sendObs();
+        else if (HTML_KINDS.includes(kind)) { if (kind === 'state') sendOnline(); send(kind); }
+      },
       // a moment more for the value a removed frame sends as it unloads
-      destroy() { gone = true; setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
+      destroy() { gone = true; clearTimeout(wakeTimer); unwatchSpectrum?.(); setTimeout(() => window.removeEventListener('message', onMsg), 1000); },
     };
   },
 };
@@ -274,10 +428,11 @@ W.batteries = {
       if (o.phone !== false && bridge) {
         try { const b = JSON.parse(bridge.battery()); if (b.level >= 0) devices.push({ name: tp('This phone'), level: b.level, kind: 'phone', charging: b.plugged }); } catch (_) {}
       }
-      const key = JSON.stringify([devices, box.clientHeight]);
+      const loading = !data && !devices.length;
+      const key = JSON.stringify([loading, devices, box.clientHeight]);
       if (key === lastKey) return;
       lastKey = key;
-      if (!data && !devices.length) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
+      if (loading) { list.replaceChildren(h('div', 'empty', t('w.loading'))); return; }
       if (!devices.length) { list.replaceChildren(h('div', 'empty', tp('No wireless devices report a battery level'))); return; }
       // Keep the bars aligned and reserve room for a bolt only while a displayed device is charging.
       list.classList.toggle('has-charging', devices.some(d => d.charging));
@@ -511,7 +666,7 @@ const dcFocus = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -893,6 +1048,14 @@ W['discord-bar'] = {
     let data = null, lastKey = '', busy = null;
     let share = null, shareBusy = false, shareWaiting = false, shareNext = 0;
     const rings = new Map();
+    let overflowMenu = null, syncMore = () => {};
+    const closeMore = () => {
+      if (!overflowMenu) return;
+      const menu = overflowMenu; overflowMenu = null;
+      menu.close(); menu.remove();
+    };
+    const sizeObserver = new ResizeObserver(() => syncMore());
+    sizeObserver.observe(box);
     const load = async () => { try { data = await api('/discord'); } catch (_) {} };
     const loadShare = async () => {
       shareWaiting = true;
@@ -908,7 +1071,7 @@ W['discord-bar'] = {
     };
     // after a rebuild (a rotation, a settings save) a late answer must not reflow the old page
     let destroyed = false;
-    const hide = (v) => { if (!destroyed && box.hidden !== v) { box.hidden = v; reflow?.(); } };
+    const hide = (v) => { if (!destroyed && box.hidden !== v) { if (v) closeMore(); box.hidden = v; reflow?.(); } };
     // It hides only on a page grid that can give its rows away (a Smart Stack card has no reflow), never in the
     // settings' live preview, and only once the agent has answered, so it doesn't blink away while the page loads.
     const canHide = o.autoHide !== false && !!reflow && !PREVIEW;
@@ -938,6 +1101,7 @@ W['discord-bar'] = {
       box.replaceChildren(controls);
     };
     const render = (force = false) => {
+      if (destroyed) return;
       renderBackground();
       const s = data?.snapshot;
       if (!s?.channelId || !data.enabled || !s.connected) {
@@ -950,6 +1114,7 @@ W['discord-bar'] = {
         }
         lastKey = '';
         hide(false);
+        closeMore(); syncMore = () => {};
         box.replaceChildren(h('div', 'empty', !data ? t('w.loading') : !data.enabled ? t('w.discord.turnOn') : !s.connected ? (s.error || t('panel.connecting')) : t('w.discord.notInChannel')));
         return;
       }
@@ -962,6 +1127,7 @@ W['discord-bar'] = {
       const key = JSON.stringify([quiet, data.control, data.share, data.shareState, data.chatTab, data.chatUnread, busy, live, share?.name, shareBusy]);
       if (!force && key === lastKey) { for (const m of s.members) rings.get(m.id)?.classList.toggle('speaking', !!m.speaking); return; }
       lastKey = key;
+      closeMore();
       rings.clear();
       const btn = (kind) => {
         const { on, ic, label } = dcCall(kind, s);
@@ -990,6 +1156,55 @@ W['discord-bar'] = {
         chatB.addEventListener('click', () => { haptic(); dcOpen('chat'); });
       }
       const btns = [btn('mute'), btn('deafen'), screen, chatB, btn('leave')].filter(Boolean);
+      const more = labelled(h('button', 'dcb-btn dcb-overflow', '⋯'), t('panel.showMore'));
+      more.hidden = true;
+      more.setAttribute('aria-haspopup', 'dialog');
+      const hidden = () => btns.filter(b => getComputedStyle(b).display === 'none');
+      syncMore = () => {
+        const actions = hidden();
+        if (overflowMenu && (more.hidden || !visible() || actions.some((b, i) => b !== overflowMenu.actions[i])
+            || actions.length !== overflowMenu.actions.length)) closeMore();
+        more.hidden = !actions.length;
+        more.classList.toggle('has-unread', actions.some(b => b.querySelector('.dcb-dot')));
+      };
+      more.onclick = () => {
+        const actions = hidden();
+        if (!actions.length) return;
+        closeMore();
+        // A modal makes the rest of the document inert, including time-limited prompt controls.
+        const prompts = ['approval', 'otherPcAsk'].map(id => document.getElementById(id)).filter(Boolean);
+        const promptVisible = () => prompts.some(el => !el.hidden);
+        if (promptVisible()) return;
+        const menu = h('dialog', 'dcb-menu');
+        menu.setAttribute('aria-label', t('panel.showMore'));
+        // The panel also handles Escape and arrow keys on document (overview and page navigation).
+        // While this modal has focus, those keys belong to the dialog instead.
+        menu.addEventListener('keydown', e => {
+          e.stopPropagation();
+          if (e.key === 'Escape') { e.preventDefault(); closeMore(); }
+        });
+        const close = labelled(h('button', 'dcb-menu-close', t('panel.close')), t('panel.close'));
+        close.onclick = closeMore;
+        for (const action of actions) {
+          const item = action.cloneNode(true);
+          item.onclick = () => { closeMore(); action.click(); };
+          menu.append(item);
+        }
+        menu.append(close);
+        menu.actions = actions;
+        const watch = new MutationObserver(() => {
+          if (overflowMenu === menu && promptVisible()) closeMore();
+        });
+        for (const el of prompts) watch.observe(el, { attributeFilter: ['hidden'] });
+        menu.addEventListener('close', () => {
+          watch.disconnect();
+          if (overflowMenu === menu) overflowMenu = null;
+          menu.remove();
+        });
+        overflowMenu = menu;
+        document.body.append(menu);
+        menu.showModal();
+      };
       // a member list scrolled by hand (tall bars) stays where it was when someone joins or leaves
       const scrolled = box.querySelector('.dcb-chips')?.scrollTop || 0;
       box.replaceChildren(h('div', 'dcb' + (live ? ' live' : ''),
@@ -997,7 +1212,8 @@ W['discord-bar'] = {
           h('div', 'dcb-head', icon('volume-2', 'dcb-vi'), h('b', 'dcb-name', s.channelName || ''), live ? h('span', 'dcb-badge', t('w.discord.live')) : null, here?.guild ? h('span', 'dcb-guild', here.guild) : null),
           h('div', 'dcb-chips', ...chips),
           h('div', 'dcb-stack', ...stack, s.members.length > 5 ? h('span', 'dcb-av dcb-more', '+' + (s.members.length - 5)) : null)),
-        h('div', 'dcb-btns n' + btns.length, ...btns)));
+        h('div', 'dcb-btns n' + btns.length, ...btns.slice(0, -1), more, btns[btns.length - 1])));
+      syncMore();
       if (scrolled) { const list = box.querySelector('.dcb-chips'); if (list) list.scrollTop = scrolled; }
     };
     const visible = () => dcVisible(box, page);
@@ -1019,7 +1235,7 @@ W['discord-bar'] = {
       loadShare().then(() => render());
     };
     // 'fast' also counts down the grace period before hiding
-    return { update: (kind) => { if (destroyed) return; poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; } };
+    return { update: (kind) => { if (destroyed) return; if (!visible()) closeMore(); poll(); if (!callButtons) pollShare(); if (kind !== 'fast' || awaySince) render(); }, destroy: () => { destroyed = true; sizeObserver.disconnect(); closeMore(); } };
   },
 };
 
@@ -1448,7 +1664,7 @@ W.discord = {
     };
     const when = (ms) => {
       if (!ms) return '';
-      const d = new Date(ms), now = new Date();
+      const d = wallTime(ms), now = wallNow();
       const time = d.toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' });
       return d.toDateString() === now.toDateString() ? time : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'short' }) + ' ' + time;
     };
@@ -1933,11 +2149,11 @@ function steamPortrait(friend) {
 function refreshSteamTimes(box) {
   box.querySelectorAll('.st-sub[data-last-logoff]').forEach((label) => {
     const lastLogoff = Number(label.dataset.lastLogoff);
-    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(Date.now() - lastLogoff * 1000) });
+    if (lastLogoff > 0) label.textContent = t('w.steam.lastSeen', { time: shortDur(clockNow() - lastLogoff * 1000) });
   });
   box.querySelectorAll('.st-time[data-at]').forEach((label) => {
     const at = Number(label.dataset.at);
-    const age = Math.max(0, Date.now() - at);
+    const age = Math.max(0, clockNow() - at);
     label.textContent = age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) });
   });
 }
@@ -1987,7 +2203,7 @@ W.steam = {
       else body.push(h('div', 'st-list', ...friends.map((f) => steamFriendRow(f,
         f.game ? t('w.steam.playing', { game: f.game })
           : f.state > 0 ? stateLabel(f.state)
-            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(Date.now() - f.lastLogoff * 1000) })
+            : f.lastLogoff ? t('w.steam.lastSeen', { time: shortDur(clockNow() - f.lastLogoff * 1000) })
               : Number.isInteger(f.state) ? stateLabel(f.state) : '?'))));
       box.replaceChildren(h('div', 'st-head', h('div', 'w-title', t('w.steam.title')),
         h('span', 'st-count', t('w.steam.onlineCount', { online: s.onlineCount || 0, total: s.totalFriends || 0 }))), ...body);
@@ -2021,7 +2237,7 @@ W['steam-activity'] = {
       const rows = events.map((e) => {
         const label = e.kind === 'playing' ? t('w.steam.activity.playing', { game: e.game || '' })
           : e.kind === 'offline' ? t('w.steam.activity.offline') : t('w.steam.activity.online');
-        const age = e.at ? Date.now() - e.at : 0;
+        const age = e.at ? clockNow() - e.at : 0;
         const time = h('small', 'st-time', age < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(age) }));
         if (e.at) time.dataset.at = String(e.at);
         return h('div', 'st-event', steamPortrait(e),
@@ -2086,7 +2302,7 @@ W.ha = {
       if (seenIds.size >= HA_MAX_ITEMS) break; // the cap counts usable rows, like the agent's
       seenIds.add(id);
       items.push({ id, name: String(it.name || '').trim(), icon: String(it.icon || '').trim(), showName: it.showName !== false, showIcon: it.showIcon !== false,
-        control: typeof it.control === 'boolean' ? it.control : o.control === true });
+        control: 'control' in it ? it.control === true : o.control === true }); // like the agent: not true or false is off
     }
     // like the agent: a non-empty "items" list is final, even when none of its rows is usable
     if (!listed.length) for (const id of String(o.entities || '').split(/[\s,;]+/).filter((x) => x.includes('.')).slice(0, HA_MAX_ITEMS)) items.push({ id, name: '', icon: '', showName: true, showIcon: true, control: o.control === true });
@@ -2209,14 +2425,42 @@ W.docker = {
 
 // The computer's installed applications (macOS, Linux): search, tap one to open it (or bring it forward) on the computer.
 // The phone only sends the app's id; the agent opens apps from its own scan.
+// Widgets whose stars are being set (page/widget -> { editing, saving, pinned: the order on screen, show }):
+// reading the settings again after a star, or turning the phone, can draw the widget anew. The new one then takes this
+// over: it goes on choosing instead of opening the next app tapped, and waits for the save under way
+const appsChoosing = new Map();
 W.apps = {
   needs: ['tick'],
-  create(box, { o }) {
-    const pinned = String(o.pinned || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  create(box, { o, page, w }) {
+    const names = () => String(o.pinned || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    // Favourites (★) are that same list, saved in this widget's options on the computer. A widget inside a Smart Stack
+    // or a preview has no saved place of its own to write to.
+    const canEdit = !PREVIEW && !!w && !String(w.id).includes(':') && !!page?.id;
+    const place = canEdit ? page.id + '/' + w.id : '';
+    const before = appsChoosing.get(place);
+    // pinned is the order on screen: while stars are being set the tiles stay where they are
+    const st = before && (before.saving || before.editing) ? before
+      : { editing: false, saving: false, pinned: names() };
+    if (canEdit) appsChoosing.set(place, st);
+    // a save is settled: the widget on screen by then shows it, with the new list when there is one
+    st.show = (list) => {
+      if (list !== undefined) o.pinned = list;
+      if (!st.editing) st.pinned = names(); // Done came before the answer
+      render(true);
+    };
     const confirm = o.confirm !== false; // first tap selects, a second tap within a few seconds opens
     let data = null, q = '', busy = null, armed = null, armTimer = 0, lastKey = '';
     const disarm = () => { clearTimeout(armTimer); if (armed) { armed = null; render(true); } };
-    const head = h('div', 'w-title', o.title || en('Apps'), h('span', 'ap-count'));
+    const favs = h('button', 'dc-favbtn ap-favs');
+    favs.hidden = true;
+    favs.addEventListener('click', () => {
+      haptic();
+      st.editing = !st.editing;
+      clearTimeout(armTimer); armed = null;
+      if (!st.editing) st.pinned = names();
+      render(true);
+    });
+    const head = h('div', 'w-title', h('span', 'ap-title', o.title || en('Apps'), h('span', 'ap-count')), favs);
     const search = h('input', 'ap-search');
     search.type = 'search';
     search.placeholder = tp('Search apps');
@@ -2238,86 +2482,189 @@ W.apps = {
       } catch (_) { toast(tp('The PC did not answer'), 'err'); }
       busy = null; render(true);
     };
-    const rank = (a) => { const i = pinned.indexOf(a.name.toLowerCase()); return i < 0 ? pinned.length : i; };
-    const tile = (a) => {
+    const starred = (a) => names().includes(a.name.trim().toLowerCase());
+    const star = async (a) => {
+      if (st.saving) return; // one save at a time: each one carries the settings version the previous one produced
+      // without a settings version from the computer, what is on screen may be an old copy: nothing is written over it
+      if (cfgVersion == null) { toast(t('w.discord.favFailed'), 'err'); return; }
+      st.saving = true;
+      haptic(); render(true);
+      let list;
+      const sent = cfgVersion;
+      try {
+        const mark = configMark();
+        const r = await api('/widget/' + encodeURIComponent(page.id) + '/' + encodeURIComponent(w.id) + '/app-favorite?id=' + encodeURIComponent(a.id)
+          + '&on=' + !starred(a) + '&version=' + encodeURIComponent(sent), 'POST', 8000);
+        // settings read meanwhile may be newer than this answer: then they count, not its list. Where that read failed, the
+        // panel still has the settings from before
+        if (configReadSince(mark)) await loadConfig();
+        // keep the panel's own copy of the settings in step, so the saved version doesn't rebuild the page (as Discord does)
+        if (cfgVersion === sent) {
+          list = r.pinned;
+          const saved = (cfg.pages || []).find((p) => p.id === page.id)?.widgets?.find((x) => x.id === w.id);
+          if (saved) { saved.options = { ...(saved.options || {}), pinned: r.pinned }; store.set('cfg', cfg); }
+          localWriteStored(r.version);
+        }
+      } catch (e) {
+        toast(t(e?.status === 409 ? 'w.discord.favChanged' : 'w.discord.favFailed'), 'err');
+        await loadConfig(); // a save whose answer was lost shows, and the next star isn't refused over an old version
+      }
+      st.saving = false;
+      st.show(list);
+    };
+    const rank = (a) => { const i = st.pinned.indexOf(a.name.toLowerCase()); return i < 0 ? st.pinned.length : i; };
+    // Tiles keep their elements from one paint to the next (app id -> { el, label, icon, failed, a }): a new <img>
+    // paints empty until it decodes again, so rebuilding the grid on a tap blanked every icon (#2052). The grid is put
+    // together again only when the list or its order changes; a tap or a selection only touches the tile's class and label.
+    const tiles = new Map();
+    let listKey = '';
+    const iconEl = (rec) => {
       const img = h('img', 'ap-ico');
       img.loading = 'lazy';
       img.decoding = 'async';
       img.alt = '';
-      const src = `${API}/apps/icon?id=${encodeURIComponent(a.id)}`;
+      const src = `${API}/apps/icon?id=${encodeURIComponent(rec.a.id)}`;
       img.src = src;
       // The first conversion of an icon can outlast the request on a busy computer; show the initial, try once more later.
+      // The next change of the list also tries again (with a new element), as the rebuilt grid did before.
       img.addEventListener('error', () => {
-        const letter = h('span', 'ap-ico ap-letter', a.name.slice(0, 1).toUpperCase());
+        const letter = h('span', 'ap-ico ap-letter', rec.a.name.slice(0, 1).toUpperCase());
         img.replaceWith(letter);
+        rec.icon = letter;
+        rec.failed = true;
         setTimeout(() => {
-          if (!letter.isConnected) return;
+          if (rec.icon !== letter || !letter.isConnected) return;
           const again = h('img', 'ap-ico');
           again.alt = '';
-          again.addEventListener('load', () => { if (letter.isConnected) letter.replaceWith(again); }, { once: true });
+          again.addEventListener('load', () => {
+            if (rec.icon !== letter) return;
+            letter.replaceWith(again);
+            rec.icon = again;
+            rec.failed = false;
+          }, { once: true });
           again.src = src + '&retry=1';
         }, 15_000);
       }, { once: true });
-      const isArmed = armed === a.id;
-      const t = h('button', 'ap-tile' + (busy === a.id ? ' busy' : '') + (isArmed ? ' armed' : ''), img,
-        h('span', 'ap-name', isArmed ? tp('Tap again to open') : a.name));
-      t.title = a.name;
-      t.addEventListener('click', () => {
-        if (!confirm || armed === a.id) { clearTimeout(armTimer); armed = null; open(a); return; }
-        haptic();
-        armed = a.id;
-        clearTimeout(armTimer);
-        armTimer = setTimeout(disarm, 4000);
-        render(true);
-      });
-      return t;
+      return img;
+    };
+    const tileFor = (a) => {
+      let rec = tiles.get(a.id);
+      if (!rec) {
+        rec = { a, failed: false };
+        rec.icon = iconEl(rec);
+        rec.label = h('span', 'ap-name');
+        rec.star = h('span', 'ap-star');
+        rec.star.setAttribute('aria-hidden', 'true');
+        rec.el = h('button', 'ap-tile', rec.icon, rec.label, rec.star);
+        // rec.a, not a: the same tile serves the app after a rename in a later scan
+        rec.el.addEventListener('click', () => {
+          const app = rec.a;
+          if (st.editing) { star(app); return; }
+          if (!confirm || armed === app.id) { clearTimeout(armTimer); armed = null; open(app); return; }
+          haptic();
+          armed = app.id;
+          clearTimeout(armTimer);
+          armTimer = setTimeout(disarm, 4000);
+          render(true);
+        });
+        tiles.set(a.id, rec);
+      } else if (rec.failed) {
+        const img = iconEl(rec);
+        rec.icon.replaceWith(img);
+        rec.icon = img;
+        rec.failed = false;
+      }
+      rec.a = a;
+      rec.el.title = a.name;
+      return rec.el;
+    };
+    const paint = (rec) => {
+      const id = rec.a.id, isArmed = armed === id;
+      rec.el.classList.toggle('busy', busy === id);
+      rec.el.classList.toggle('armed', isArmed);
+      const text = isArmed ? tp('Tap again to open') : rec.a.name;
+      if (rec.label.textContent !== text) rec.label.textContent = text;
+      const on = st.editing && starred(rec.a);
+      rec.star.hidden = !st.editing;
+      rec.star.textContent = on ? '★' : '☆';
+      rec.star.classList.toggle('on', on);
+      // a name with a comma can't stand in the comma-separated list
+      rec.el.disabled = st.editing && (st.saving || rec.a.name.includes(','));
+      if (st.editing) rec.el.setAttribute('aria-label', rec.a.name + ' · ' + t(on ? 'w.discord.removeFav' : 'w.discord.addFav'));
+      else rec.el.removeAttribute('aria-label');
     };
     const render = (force = false) => {
       const all = data?.apps || [];
+      favs.hidden = !canEdit || !all.length;
+      const favsText = st.editing ? t('w.discord.done') : '★';
+      if (favs.textContent !== favsText) favs.textContent = favsText;
+      favs.classList.toggle('on', st.editing);
+      favs.setAttribute('aria-label', st.editing ? t('w.discord.done') : t('w.discord.favorites'));
       const items = all.filter((a) => !q || a.name.toLowerCase().includes(q))
         .sort((x, y) => rank(x) - rank(y) || x.name.localeCompare(y.name));
       const key = JSON.stringify([items.map((a) => [a.id, a.name]), busy, armed, data?.supported, data?.canOpen]);
       if (!force && key === lastKey) return;
       lastKey = key;
       head.querySelector('.ap-count').textContent = all.length ? ` ${q ? items.length + '/' : ''}${all.length}` : '';
-      if (!data) { grid.replaceChildren(h('div', 'empty', tp('Loading…'))); return; }
-      if (!data.supported) { grid.replaceChildren(h('div', 'empty', tp('The apps list is available on macOS and Linux for now'))); return; }
-      if (!items.length) { grid.replaceChildren(h('div', 'empty', q ? tpv('No apps match "{q}"', { q: search.value.trim() }) : tp('No apps found'))); return; }
-      grid.replaceChildren(...items.map(tile));
+      const empty = !data ? tp('Loading…') : !data.supported ? tp('The apps list is available on macOS and Linux for now')
+        : !items.length ? (q ? tpv('No apps match "{q}"', { q: search.value.trim() }) : tp('No apps found')) : '';
+      if (empty) { listKey = ''; grid.replaceChildren(h('div', 'empty', empty)); return; }
+      const nextList = JSON.stringify(items.map((a) => [a.id, a.name]));
+      if (nextList !== listKey) {
+        listKey = nextList;
+        const known = new Set(all.map((a) => a.id));
+        for (const id of tiles.keys()) if (!known.has(id)) tiles.delete(id);
+        // the same nodes, moved: a focused tile that stays in the list keeps the keyboard focus
+        const focused = document.activeElement;
+        grid.replaceChildren(...items.map(tileFor));
+        if (focused && focused !== document.activeElement && grid.contains(focused)) focused.focus({ preventScroll: true });
+      }
+      for (const a of items) paint(tiles.get(a.id));
     };
     const tick = every(60_000, async () => { const ok = await load(); render(); return ok; }, 5000);
     return { update: () => { tick(); render(); } };
   },
 };
 
+// A calendar's events in the time of day to show (wallTime), as `now` is there; an all-day event is a date already.
+const wallEvents = (cal) => (cal?.events || []).map((e) => (e.allDay ? e : { ...e, start: wallTime(e.start).getTime(), end: wallTime(e.end).getTime() }));
+
 // Upcoming events from the calendars set up in the agent (ICS feeds). Small: the current / next event; larger: a
 // list grouped by day, with the event that is happening now highlighted.
 W.agenda = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const days = Math.max(1, Math.min(14, +o.days || 7));
+    const showCountdown = o.showCountdown !== false;
+    const showEndTime = o.showEndTime !== false;
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     let lastKey = '';
     const hm = (ms) => fmtHM(new Date(ms));
+    const currentEventSubtitle = (event) => showEndTime
+      ? tpv('Now · until {time}', { time: hm(event.end) })
+      : `${tp('Now')} · ${hm(event.start)}`;
     const dayKey = (ms) => new Date(ms).toDateString();
     const dayName = (ms) => {
-      const d = new Date(ms), now = new Date();
+      const d = new Date(ms), now = wallNow();
       const diff = Math.round((new Date(d.toDateString()) - new Date(now.toDateString())) / 864e5);
       return diff === 0 ? t('time.today') : diff === 1 ? t('time.tomorrow') : d.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' });
     };
     const inMin = (ms) => {
-      const m = Math.round((ms - Date.now()) / 60000);
-      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(ms - Date.now()) }) : '';
+      const left = ms - wallNow().getTime(), m = Math.round(left / 60000);
+      return m < 1 ? t('time.now') : m < 60 ? t('time.inDur', { dur: t('time.min', { m }) }) : m < 24 * 60 ? t('time.inDur', { dur: fmtDur(left) }) : '';
     };
     const render = () => {
       const cal = D.calendar;
-      const now = Date.now();
+      const now = wallNow().getTime();
       const today = new Date(now);
       // Whole days follow the local calendar even when the clocks change, also where a day starts at 01:00 because
       // its midnight is skipped (Santiago): the end is built from the date, not moved on from today's start.
       const wholeDays = Math.floor(days);
       const until = new Date(today.getFullYear(), today.getMonth(), today.getDate() + wholeDays).getTime() + (days - wholeDays) * 864e5;
-      const list = (cal?.events || []).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      const list = wallEvents(cal).filter((e) => e.end > now && e.start < until && (!only.length || only.includes(e.calendar.toLowerCase())));
+      hideWhenEmpty(!!cal?.updated && !list.length);
       const small = box.clientHeight < 110;
       const key = JSON.stringify([list.map((e) => e.start + e.title), Math.floor(now / 30000), small, box.clientHeight]);
       if (key === lastKey) return;
@@ -2333,7 +2680,7 @@ W.agenda = {
         if (!e) { box.replaceChildren(h('div', 'ag-big-t', tp('No events')), h('div', 'ag-big-s', tpv('next {n} days', { n: days }))); return; }
         box.style.setProperty('--c', e.color);
         box.replaceChildren(
-          h('div', 'ag-big-s', e === cur ? tpv('Now · until {time}', { time: hm(e.end) }) : e.allDay ? dayName(e.start) + tp(' · all day') : `${dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
+          h('div', 'ag-big-s', e === cur ? currentEventSubtitle(e) : e.allDay ? dayName(e.start) + tp(' · all day') : `${showCountdown && dayName(e.start) === t('time.today') ? inMin(e.start) || t('time.today') : dayName(e.start)} · ${hm(e.start)}`),
           h('div', 'ag-big-t', e.title));
         return;
       }
@@ -2349,7 +2696,8 @@ W.agenda = {
           h('span', 'ag-dot'),
           h('span', 'ag-time', e.allDay ? tp('all day') : hm(e.start)),
           h('span', 'ag-title', e.title, o.location !== false && e.location ? h('small', null, ' · ' + e.location) : null),
-          h('span', 'ag-when', isNow ? `until ${hm(e.end)}` : e === next ? inMin(e.start) : ''));
+          h('span', 'ag-when', isNow && showEndTime ? tpv('until {time}', { time: hm(e.end) })
+            : showCountdown && e === next ? inMin(e.start) : ''));
         row.style.setProperty('--c', e.color);
         if (isNow) row.style.setProperty('--p', Math.min(1, (now - e.start) / Math.max(1, e.end - e.start)));
         rows.push(row);
@@ -2399,16 +2747,25 @@ W['meeting-status'] = W.onair;
 
 W.battery = {
   needs: ['tick'],
+  always: true, // the pace needs every change of the level, also while another page is open
   create(box) {
-    const dial = dialEl(), sub = h('div', 'g-sub');
-    box.append(dial, h('div', 'g-label', tp('PHONE')), sub);
+    const dial = dialEl(), sub = h('div', 'g-sub'), time = h('div', 'g-sub bat-time');
+    box.append(dial, h('div', 'g-label', tp('PHONE')), sub, time);
+    let pace = store.get('batpace', null);
     const load = every(20_000, () => {
       if (!bridge) { dial.set(0, '—'); sub.textContent = tp('Only on the phone'); return; }
       try {
         const b = JSON.parse(bridge.battery());
         box.style.setProperty('--q', b.plugged ? '#22c55e' : b.level <= 20 ? '#ef4444' : b.level <= 40 ? '#f59e0b' : '#84cc16');
         dial.set(b.level, b.level, '%');
-        sub.replaceChildren(rich((b.plugged ? '⚡ ' + tp('Charging') : tp('On battery')) + (b.temp ? ` · ${b.temp.toFixed(0)}°C` : '')));
+        sub.replaceChildren(rich((b.plugged ? '⚡ ' + tp('Charging') : tp('On battery')) + (b.temp ? ' · ' + degText(b.temp) : '')));
+        const now = Date.now();
+        const next = Number.isFinite(b.level) ? batteryStep(pace, b, now) : null;
+        if (next !== pace) store.set('batpace', next);
+        pace = next;
+        const est = batteryTime(pace, now);
+        box.classList.toggle('bat-est', !!est);
+        setText(time, !est ? '' : est.kind === 'wait' ? t('w.battery.wait') : t('w.battery.' + est.kind, { dur: fmtDur(est.ms) }));
       } catch (_) {}
     });
     return { update: load };
@@ -2491,28 +2848,238 @@ W.topprocs = {
   },
 };
 
+const parseQuotaLimit = (v) => (v === '' || v == null ? null : Number.isFinite(Number(v)) ? Number(v) : null);
+
+// `base` is the ring's own tone (--q outer, --q2 inner); warning/critical override it on either ring.
+const quotaLimitColor = (l, base = 'var(--q)') => (l.percent >= 95 || l.severity === 'critical'
+  ? 'var(--err)'
+  : l.percent >= 80 || l.severity === 'warning'
+    ? 'var(--warn)'
+    : base);
+
+// Inner-ring tone of the outer ring's colour: lightness 60 % when that is clearly different from the colour's own,
+// else 17 points darker on dark themes (22 lighter on white). A grey (Codex and Grok on White) has no hue to keep, so
+// only its lightness moves; without that both rings, numbers and dots would be drawn in the same colour.
+// Computed here so no CSS relative colour or color-mix is needed (Android WebView 87).
+function innerTone(colour, white) {
+  // `var(--muted)` and other theme colours are read from the theme; an rgb() value is taken as it is
+  const ref = /^var\((--[\w-]+)\)$/.exec(colour);
+  const v = ref ? cssVar(ref[1]) : colour;
+  const m = /^#([0-9a-f]{6})$/i.exec(v) || /^#([0-9a-f]{3})$/i.exec(v);
+  const rgb = /^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/i.exec(v);
+  // a colour that can't be read still needs a tone of its own: the theme's info colour stands in as its second one
+  if (!m && !rgb) return 'var(--info)';
+  const hex = m && (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1]);
+  const [r, g, b] = hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : rgb.slice(1, 4).map((x) => Math.min(255, +x) / 255);
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  const s = d ? d / (1 - Math.abs(2 * l - 1)) : 0;
+  const hue = d ? (mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4) * 60 : 0;
+  const tl = Math.abs(l - .6) >= .2 ? .6 : white ? Math.min(l + .22, .7) : l - .17;
+  const k = (n) => (n + hue / 30) % 12;
+  const a = s * Math.min(tl, 1 - tl);
+  const ch = (n) => Math.round(255 * (tl - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
+  return `#${ch(0)}${ch(8)}${ch(4)}`;
+}
+
+// Concentric outer/inner rings with individual pace markers; SVG is rotated -90deg by CSS so 0 is 12 o'clock.
+function dualRingSvg(pct1, el1, col1, pct2, el2, col2) {
+  const layer = (r, pct, el, cls, style, t1, t2) => {
+    const c = 2 * Math.PI * r;
+    const off = c * (1 - Math.max(0, Math.min(100, pct)) / 100);
+    let tick = '';
+    if (el != null) {
+      const a = el * 2 * Math.PI;
+      const pt = (rad) => [50 + Math.cos(a) * rad, 50 + Math.sin(a) * rad].map((v) => v.toFixed(1));
+      const [x1, y1] = pt(t1), [x2, y2] = pt(t2);
+      const pts = `x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"`;
+      tick = `<line class="pace-outline" ${pts}/><line class="pace" ${pts}/>`;
+    }
+    return `<circle class="bg ${cls}" cx="50" cy="50" r="${r}"/>` +
+      `<circle class="fg ${cls}" cx="50" cy="50" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" style="${style}"/>${tick}`;
+  };
+  // Each pace marker stays on its own ring's track (stroke 7: outer 39.5-46.5, inner 27.5-34.5).
+  return `<svg viewBox="0 0 100 100">${layer(43, pct1, el1, 'qr-out', `stroke:${col1}`, 39.5, 47)}${layer(31, pct2, el2, 'qr-in', `stroke:${col2}`, 27.5, 35)}</svg>`;
+}
+
 W.quotaring = {
   needs: ['quotas', 'tick'],
-  create(box, { o }) {
-    const prov = o.provider || 'claude', idx = Number(o.limit) || 0;
-    const st = Q_STYLE[String(prov).split('@')[0]] || { color: '#94a3b8', logo: '●' };
-    const paint = () => box.style.setProperty('--q', document.body.dataset.theme === 'white' ? st.light || 'var(--muted)' : st.color);
-    paint();
-    const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
-    box.append(dial, label, sub);
-    let last = 0;
-    const render = () => {
-      const p = quotaProviders().find((x) => x.id === prov);
-      const l = p?.limits?.[idx];
-      if (!l) { dial.set(0, '—'); label.textContent = `${st.logo} ${p?.name || prov}`; sub.textContent = D.quotas ? tp('No data') : tp('Waiting…'); return; }
-      const pace = paceInfo(l);
-      dial.style.setProperty('--qc', l.percent >= 95 ? 'var(--err)' : l.percent >= 80 ? 'var(--warn)' : 'var(--q)');
-      dial.set(l.percent, Math.round(l.percent), '%', pace?.elapsed);
-      label.textContent = `${st.logo} ${p.name} · ${quotaText(l.label)}`;
-      sub.textContent = fmtReset(l.resetsAt) || quotaText(l.resetDescription) || ''; // clock time in the phone's zone and language, then the time left
-      sub.className = 'g-sub ' + (pace?.cls === 'over' ? 'hot' : '');
+  create(box, { o, at }) {
+    const prov = o.provider || 'claude';
+    const baseProviderId = (id) => String(id || '').split('@')[0];
+    const layoutOpt = ['single', 'dual', 'bars', 'auto'].includes(o.layout) ? o.layout : 'single';
+    const idx1 = parseQuotaLimit(o.limit) ?? 0;
+    // a layout uses only its own limits; the others stay saved for switching back
+    const indices = layoutOpt === 'single'
+      ? [idx1]
+      : [idx1, parseQuotaLimit(o.limit2), layoutOpt === 'dual' ? null : parseQuotaLimit(o.limit3)].filter((v) => v != null);
+    const st = Q_STYLE[baseProviderId(prov)] || { color: '#94a3b8', logo: '●' };
+    const paint = () => {
+      const white = document.body.dataset.theme === 'white';
+      const base = white ? st.light || 'var(--muted)' : st.color;
+      box.style.setProperty('--q', base);
+      box.style.setProperty('--q2', innerTone(base, white));
     };
-    return { theme: paint, update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); } };
+    paint();
+
+    let last = 0, lastAuto = '', resolvedCount = indices.length;
+    // Wide widgets suit stacked horizontal bars; compact/square widgets fit rings.
+    const resolveMode = (count) => {
+      if (layoutOpt !== 'auto') return layoutOpt;
+      const w = box.clientWidth || at?.w || 1;
+      const hh = box.clientHeight || at?.h || 1;
+      if (w >= hh * 1.45) return 'bars';
+      return count >= 2 ? 'dual' : 'single';
+    };
+    const showRemaining = o.showRemaining === true;
+    const displayPct = (l) => showRemaining ? Math.max(0, Math.min(100, 100 - l.percent)) : l.percent;
+    const displayElapsed = (pace) => pace?.elapsed != null ? (showRemaining ? 1 - pace.elapsed : pace.elapsed) : undefined;
+    const resetTextOf = (p, l) => fmtReset(l.resetsAt, baseProviderId(p?.id || prov) === 'copilot' && p.source === 'local') || quotaText(l.resetDescription) || '';
+    const emptyMsg = (p) => tp(baseProviderId(p?.id || prov) === 'copilot' && p?.error ? p.error : D.quotas ? 'No data' : 'Waiting…');
+
+    const renderSingle = (p, l) => {
+      box.classList.remove('qr-bars-mode', 'qr-dual-mode');
+      const dial = dialEl(), label = h('div', 'g-label'), sub = h('div', 'g-sub');
+      if (!l) {
+        dial.set(0, '—');
+        label.append(providerLogo(st), ' ', p?.name || prov);
+        sub.textContent = emptyMsg(p);
+      } else {
+        const pace = paceInfo(l);
+        const shown = displayPct(l);
+        dial.style.setProperty('--qc', quotaLimitColor(l));
+        dial.set(shown, Math.round(shown), '%', displayElapsed(pace));
+        label.append(providerLogo(st), ` ${p.name} · ${quotaText(l.label)}`);
+        sub.textContent = resetTextOf(p, l);
+        if (pace?.cls === 'over') sub.className = 'g-sub hot';
+      }
+      box.replaceChildren(dial, label, sub);
+    };
+
+    const renderDual = (p, l1, l2) => {
+      // Fall back to a single clean ring when only one limit is available.
+      if (!l1 || !l2) { renderSingle(p, l1); return; }
+      box.classList.remove('qr-bars-mode');
+      box.classList.add('qr-dual-mode');
+      const p1 = paceInfo(l1), p2 = paceInfo(l2);
+      const dial = h('div', 'g-dial qr-dual-dial');
+      const c1 = quotaLimitColor(l1), c2 = quotaLimitColor(l2, 'var(--q2)'); // one source for ring, number and dot
+      dial.innerHTML = dualRingSvg(displayPct(l1), displayElapsed(p1), c1, displayPct(l2), displayElapsed(p2), c2); // numbers only
+      const num = (cls, l, c) => {
+        const n = h('span', cls, String(Math.round(displayPct(l))), h('small', null, '%'));
+        n.style.color = c;
+        return n;
+      };
+      dial.appendChild(h('div', 'g-val qr-dual-val', num('qr-v1', l1, c1), num('qr-v2', l2, c2)));
+      const label = h('div', 'g-label', providerLogo(st), ' ', p.name);
+      const subs = h('div', 'qr-dual-subs');
+      for (const [l, pace, c] of [[l1, p1, c1], [l2, p2, c2]]) {
+        const rst = resetTextOf(p, l);
+        const row = h('div', 'g-sub qr-dual-sub' + (pace?.cls === 'over' ? ' hot' : '') + (rst ? ' has-rst' : ''));
+        const dot = h('i', 'qr-dot');
+        dot.style.background = c;
+        row.appendChild(dot);
+        row.appendChild(h('span', 'qr-lbl', quotaText(l.label)));
+        if (rst) row.append(h('span', 'qr-sep', ' · '), h('span', 'qr-rst', rst));
+        subs.appendChild(row);
+      }
+      box.replaceChildren(dial, label, subs);
+      fitDualNames();
+    };
+
+    // A limit name cut short gives way to the reset time; the dot already ties the line to its ring. Measured again
+    // on resize too, so a widget made wider gets its names back and one made narrower drops them.
+    const fitDualNames = () => {
+      for (const row of box.querySelectorAll('.qr-dual-sub.has-rst')) {
+        row.classList.remove('no-lbl');
+        const name = row.querySelector('.qr-lbl');
+        if (name.scrollWidth > name.clientWidth + 1) row.classList.add('no-lbl');
+      }
+    };
+
+    const renderBars = (p, items) => {
+      box.classList.remove('qr-dual-mode');
+      box.classList.add('qr-bars-mode');
+      const head = h('div', 'qr-head', h('span', 'qr-logo', providerLogo(st)), h('span', 'qr-name', p?.name || prov));
+      if (!items.length) {
+        box.replaceChildren(head, h('div', 'qr-empty', emptyMsg(p)));
+        return;
+      }
+      // Each new bar starts at the width its old one had and then moves to the new figure, so the width transition
+      // plays instead of the bar jumping (the rows are built anew, but only when a figure changed).
+      const was = [...box.querySelectorAll('.qr-bar-fill')].map((el) => el.style.width);
+      const list = h('div', 'qr-bars'), fills = [];
+      list.dataset.n = String(items.length);
+      for (const l of items) {
+        const pace = paceInfo(l);
+        const rst = resetTextOf(p, l);
+        const fill = h('i', 'qr-bar-fill');
+        const shown = displayPct(l);
+        const width = `${Math.max(0, Math.min(100, shown))}%`;
+        fill.style.width = was[fills.length] || width;
+        fills.push([fill, width]);
+        fill.style.background = quotaLimitColor(l);
+        const track = h('div', 'qr-bar-track', fill);
+        const pacePos = displayElapsed(pace);
+        if (pacePos != null) {
+          const tick = h('i', 'qr-bar-pace');
+          tick.style.left = `${(pacePos * 100).toFixed(1)}%`;
+          track.appendChild(tick);
+        }
+        list.appendChild(h('div', 'qr-bar-row',
+          h('span', 'qr-bar-lbl', quotaText(l.label)),
+          rst ? h('span', 'qr-bar-reset' + (pace?.cls === 'over' ? ' hot' : ''), rst) : null,
+          h('span', 'qr-bar-pct', `${Math.round(shown)}%`),
+          track));
+      }
+      box.replaceChildren(head, list);
+      if (fills.some(([fill, width]) => fill.style.width !== width)) {
+        void list.offsetWidth; // lay out the start widths first, or the browser skips straight to the end
+        for (const [fill, width] of fills) fill.style.width = width;
+      }
+    };
+
+    // The figures last drawn. A push or 30 s tick that brings the same ones leaves the widget as it is (as the quota
+    // list does since #1976): nothing flashes, Dual does not measure its lines again, and the bars can animate.
+    let drawn = '';
+    const signature = (p, mode, limits) => JSON.stringify([mode, showRemaining, p?.name || prov, limits.length ? '' : emptyMsg(p),
+      limits.map((l) => {
+        const pace = paceInfo(l);
+        // the pace marker is drawn to a tenth of a per cent, so a smaller step changes nothing on screen
+        return [l.percent, quotaText(l.label), pace?.cls, pace ? Math.round(pace.elapsed * 1000) : null, resetTextOf(p, l), quotaLimitColor(l)];
+      })]);
+
+    const render = () => {
+      const providers = quotaProviders();
+      const p = providers.find((x) => x.id === prov) ?? providers.find((x) => baseProviderId(x.id) === prov);
+      const limits = indices.map((i) => p?.limits?.[i]).filter(Boolean).slice(0, 3);
+      resolvedCount = limits.length || indices.length;
+      const mode = resolveMode(limits.length);
+      lastAuto = mode;
+      const sig = signature(p, mode, limits);
+      if (sig === drawn) return;
+      drawn = sig;
+      box.dataset.layout = mode;
+      if (mode === 'bars') renderBars(p, limits);
+      else if (mode === 'dual') renderDual(p, limits[0], limits[1]);
+      else renderSingle(p, limits[0]);
+    };
+
+    // On resize Auto draws again only when its layout flips (the mode is part of the signature), so the observer
+    // can't feed itself; Dual only measures its names again.
+    const watch = (layoutOpt === 'auto' || layoutOpt === 'dual') && typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => {
+          if (!box.isConnected) return;
+          if (layoutOpt === 'auto' && resolveMode(resolvedCount) !== lastAuto) render();
+          else if (box.classList.contains('qr-dual-mode')) fitDualNames();
+        })
+      : null;
+    if (watch) watch.observe(box);
+
+    return {
+      theme: paint,
+      update(kind) { if (kind === 'tick' && Date.now() - last < 30_000) return; last = Date.now(); render(); },
+      destroy() { watch?.disconnect(); },
+    };
   },
 };
 
@@ -2520,7 +3087,7 @@ W.volume = {
   needs: ['state'],
   create(box) {
     const fill = h('i'), bar = h('div', 'vb', fill), pct = h('div', 'vb-v', '--');
-    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = h('button', 'pb', '−'), up = h('button', 'pb', '+');
+    const mute = labelled(h('button', 'pb', icon('volume-x')), t('w.a.mute')), down = labelled(h('button', 'pb', '−'), tp('Volume') + ' −'), up = labelled(h('button', 'pb', '+'), tp('Volume') + ' +');
     box.append(h('div', 'w-title', en('Volume')), h('div', 'vb-row', bar, pct), h('div', 'pomo-btns', mute, down, up));
     let dragging = false, timer = 0, dragEndTimer = 0, level = 0;
     const vertical = () => box.clientHeight > box.clientWidth * 1.15;
@@ -2547,7 +3114,7 @@ W.volume = {
     const cancelDrag = () => { clearTimeout(dragEndTimer); dragEndTimer = 0; clearTimeout(timer); dragging = false; };
     bar.addEventListener('pointercancel', cancelDrag);
     bar.addEventListener('lostpointercapture', () => { if (dragging && !dragEndTimer) dragging = false; });
-    const op = (q) => async () => { haptic(); try { const a = await api('/volume?' + q, 'POST'); paint(a.volume, a.muted); } catch (_) {} };
+    const op = (q) => async () => { haptic(); try { const a = await api('/volume?' + q, 'POST'); if (a && typeof a === 'object') paint(a.volume, a.muted); } catch (_) {} };
     mute.addEventListener('click', op('op=mute'));
     down.addEventListener('click', op('op=down'));
     up.addEventListener('click', op('op=up'));
@@ -2562,8 +3129,8 @@ W.volume = {
 };
 
 // The agent's automation rules: which hold right now, and a button to pause them all for an hour.
-const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'process-running': '🪟', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
-  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'review-requested': '👀',
+const RULE_WHEN = { 'session-waiting': '✳️', 'session-busy': '⚙️', 'media-playing': '🎵', 'media-title': '🎵', 'process-running': '🪟', 'title-in-front': '🪟', 'url-in-front': '🌐', 'mic-in-use': '🎙️', 'camera-in-use': '📷',
+  'obs-live': '🔴', 'calendar-event': '📆', 'calendar-soon': '⏰', 'cpu-above': '🔥', 'cpu-temp-above': '🌡️', 'phone-battery-temp-above': '🌡️', 'phone-battery-below': '🪫', 'phone-battery-above': '🔋', idle: '🌙', time: '🕙', push: '📡', 'quota-above': '🎯', 'quota-below': '🪫', 'quota-error': '⚠️', 'quota-stale': '⏳', 'review-requested': '👀',
   'ci-failed': '❌', 'battery-low': '🔋', 'ping-high': '📶', always: '📅' };
 W.rules = {
   needs: ['state'],
@@ -2576,7 +3143,7 @@ W.rules = {
       update() {
         const rules = (cfg.rules || []).filter((r) => r.enabled !== false);
         const active = D.state?.rules || [];
-        const paused = rulesPaused && rulesPaused > Date.now();
+        const paused = rulesPaused && rulesPaused > clockNow();
         const k = JSON.stringify([rules, active, paused]);
         if (k === key) return;
         key = k;
@@ -2585,7 +3152,7 @@ W.rules = {
         box.classList.toggle('paused', !!paused);
         if (!rules.length) { list.replaceChildren(h('div', 'empty', tp('Add rules in Settings › Rules'))); return; }
         const sorted = [...rules].sort((a, b) => active.includes(b.id) - active.includes(a.id));
-        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(new Date(rulesPaused)) }))] : []),
+        list.replaceChildren(...(paused ? [h('div', 'ru-note', tpv('Paused until {time}', { time: fmtHM(wallTime(rulesPaused)) }))] : []),
           ...sorted.map((r) => h('div', 'ru-row' + (active.includes(r.id) && !paused ? ' on' : ''),
             h('span', 'ru-ico', emo(RULE_WHEN[r.when] || '⚡')), h('span', 'ru-name', r.name || r.when), h('i', 'ru-dot'))));
       },
@@ -2619,7 +3186,7 @@ W.chargecare = {
       q('.cc-state').replaceChildren(emo(b.plugged ? '⚡' : '🔋'));
       const col = b.level <= 20 ? '#ef4444' : ch.enabled && b.level > max ? '#f59e0b' : b.plugged ? '#22c55e' : 'rgb(var(--ambient))';
       box.style.setProperty('--cc', col);
-      q('.cc-text').textContent = !ch.enabled ? tp('Battery care is off') + (b.temp ? ` · ${b.temp.toFixed(0)} °C` : '')
+      q('.cc-text').textContent = !ch.enabled ? tp('Battery care is off') + (b.temp ? ' · ' + degText(b.temp, true) : '')
         : b.plugged ? tpv('Charges up to {n}%', { n: max }) + (b.level >= max ? tp(' · power off soon') : '') : tpv('Charges again at {n}%', { n: min });
     });
     return { update: load };
@@ -2629,7 +3196,9 @@ W.chargecare = {
 // The next calendar event, big, with a countdown (or how much of the current one is left).
 W.nextup = {
   needs: ['calendar', 'tick'],
-  create(box, { o }) {
+  create(box, ctx) {
+    const { o } = ctx;
+    const hideWhenEmpty = emptyHider(ctx);
     const only = String(o.calendars || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
     const when = h('div', 'nu-when'), title = h('div', 'nu-title'), meta = h('div', 'nu-meta'), bar = h('i'), track = h('div', 'track nu-track', bar);
     box.append(h('div', 'w-title', o.title || en('Next up')), when, title, meta, track);
@@ -2637,10 +3206,11 @@ W.nextup = {
     const hm = (ms) => fmtHM(new Date(ms));
     return {
       update() {
-        const cal = D.calendar, now = Date.now();
-        const evs = (cal?.events || []).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
+        const cal = D.calendar, now = wallNow().getTime();
+        const evs = wallEvents(cal).filter((e) => !e.allDay && e.end > now && (!only.length || only.includes(e.calendar.toLowerCase()))).sort((a, b) => a.start - b.start);
         const cur = evs.find((e) => e.start <= now), next = evs.find((e) => e.start > now);
         const ev = cur || next;
+        hideWhenEmpty(!ev && !!(cal?.updated || evs.length));
         const k = JSON.stringify([ev?.start, ev?.title, Math.floor(now / 15000), !!cal]);
         if (k === key) return;
         key = k;
@@ -2653,7 +3223,7 @@ W.nextup = {
         }
         const left = Math.round(((cur ? ev.end : ev.start) - now) / 60000);
         const dur = left < 60 ? t('time.min', { m: Math.max(1, left) }) : fmtDur((cur ? ev.end : ev.start) - now);
-        const sameDay = new Date(ev.start).toDateString() === new Date().toDateString();
+        const sameDay = new Date(ev.start).toDateString() === new Date(now).toDateString();
         when.textContent = cur ? t('w.nowLeft', { dur }) : sameDay || left < 12 * 60 ? t('time.inDur', { dur }) : new Date(ev.start).toLocaleDateString(LOCALE, { weekday: 'long' });
         title.textContent = ev.title;
         meta.textContent = [`${hm(ev.start)}–${hm(ev.end)}`, ev.location,
@@ -2670,6 +3240,67 @@ W.nextup = {
 const GPU_VENDOR = { nvidia: 'NVIDIA', amd: 'AMD', intel: 'Intel', apple: 'Apple', qualcomm: 'Qualcomm' };
 const GPU_SOURCE = { 'nvidia-smi': 'nvidia-smi', lhm: 'LibreHardwareMonitor', windows: 'Windows', sysfs: 'sysfs', ioreg: 'ioreg' };
 
+/** One bar of the CPU and GPU details: its name, its value as text and how full it is. */
+const hwMeter = (title, txt, pct, c) => {
+  const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
+  e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
+  if (c) e.style.setProperty('--c', c);
+  return e;
+};
+const hwHeat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+
+// The processor in detail (#1013). What the computer doesn't report is left out, never shown as 0: Windows gives the
+// clock and the voltage only through LibreHardwareMonitor, macOS gives neither.
+W.cpu = {
+  needs: ['state'],
+  create(box) {
+    box.style.setProperty('--c', cssVar('--cpu'));
+    const name = h('span', 's-name');
+    const big = h('div', 'gd-big'), cores = h('div', 'cd-cores'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
+    box.append(h('div', 's-head', h('span', 's-label', 'CPU'), name), big, cores, rows, chips);
+    cores.setAttribute('aria-hidden', 'true'); // a double tap opens the same readings as a table
+    bindCpuDetails(box);
+    return {
+      theme() { box.style.setProperty('--c', cssVar('--cpu')); },
+      update() {
+        const pc = D.state?.pc;
+        const loads = (pc?.cpuCores || []).filter((c) => c.load != null);
+        cores.hidden = !loads.length;
+        box.classList.toggle('cd-bars', loads.length > 0);
+        if (!pc) {
+          name.textContent = '';
+          big.replaceChildren(h('div', 'empty', tp('Waiting…')));
+          rows.replaceChildren();
+          chips.replaceChildren();
+          return;
+        }
+        name.textContent = cpuModel(pc.cpuName);
+        name.title = pc.cpuName || '';
+        const facts = [pc.cpuTemp != null ? degText(pc.cpuTemp) : null, pc.cpuPower != null ? `${Math.round(pc.cpuPower)} ${tp('W')}` : null].filter(Boolean);
+        big.replaceChildren(h('b', null, pc.cpu != null ? String(Math.round(pc.cpu)) : '—'),
+          h('small', 'gd-full', tp('% load')), h('small', 'gd-compact', '%'), h('span', 'cd-facts', facts.join(' · ')));
+        cores.classList.toggle('dense', loads.length > 48); // a 64-thread workstation in a narrow card: no gaps
+        while (cores.children.length > loads.length) cores.lastChild.remove();
+        loads.forEach((core, i) => {
+          const bar = cores.children[i] || cores.appendChild(h('i', null, h('b')));
+          bar.firstChild.style.height = Math.max(3, Math.min(100, core.load)) + '%';
+        });
+        const list = [];
+        if (pc.cpuCoreMaxLoad != null) list.push(hwMeter(tp('Highest core load'), `${Math.round(pc.cpuCoreMaxLoad)}%`, pc.cpuCoreMaxLoad));
+        if (pc.cpuTemp != null) list.push(hwMeter(tp('Temperature'), degText(pc.cpuTemp), pc.cpuTemp, hwHeat(pc.cpuTemp, 100)));
+        rows.replaceChildren(...list);
+        // the fastest core: the others rest at a low clock whenever they have nothing to do
+        const clock = Math.max(0, ...(pc.cpuCores || []).map((c) => c.clockMhz || 0));
+        chips.replaceChildren(...[
+          clock ? `${(clock / 1000).toFixed(2)} GHz` : null,
+          pc.cpuCoreVoltage != null ? `${pc.cpuCoreVoltage.toFixed(3)} V` : null,
+          pc.cpuCoresPower != null ? `${tp('CPU cores power')} ${pc.cpuCoresPower.toFixed(1)} ${tp('W')}` : null,
+        ].filter(Boolean).map((x) => h('span', 'chip', x)));
+      },
+    };
+  },
+};
+
 W.gpu = {
   needs: ['state'],
   create(box, { o }) {
@@ -2678,13 +3309,7 @@ W.gpu = {
     const label = h('span', 's-label', 'GPU'), name = h('span', 's-name');
     const big = h('div', 'gd-big'), rows = h('div', 'meters gd-rows'), chips = h('div', 'chips gd-chips');
     box.append(h('div', 's-head', label, name), big, rows, chips);
-    const meter = (title, txt, pct, c) => {
-      const e = h('div', 'meter', h('div', 'm-row', h('span', null, title), h('span', null, txt)), h('div', 'track', h('i')));
-      e.querySelector('i').style.width = Math.max(0, Math.min(100, pct || 0)) + '%';
-      if (c) e.style.setProperty('--c', c);
-      return e;
-    };
-    const heat = (t, max) => (t >= max - 5 ? '#ef4444' : t >= max - 15 ? '#f59e0b' : '#f97316');
+    const meter = hwMeter, heat = hwHeat;
     return {
       theme() { box.style.setProperty('--c', cssVar('--gpu')); },
       update() {
@@ -2703,8 +3328,8 @@ W.gpu = {
 
         const mem = gpuMem(g);
         const shared = !g.integrated && g.sharedTotal && g.sharedUsed != null;
-        const temps = [g.temp != null ? `${Math.round(g.temp)}°C` : null, g.hotSpot != null ? tpv('hot spot {n}°', { n: Math.round(g.hotSpot) }) : null,
-          g.memTemp != null ? tpv('memory {n}°', { n: Math.round(g.memTemp) }) : null].filter(Boolean);
+        const temps = [g.temp != null ? degText(g.temp) : null, g.hotSpot != null ? tpv('hot spot {n}°', { n: pcDeg(g.hotSpot) }) : null,
+          g.memTemp != null ? tpv('memory {n}°', { n: pcDeg(g.memTemp) }) : null].filter(Boolean);
         // A short card only shows the first meter. Keep watts next to the temperature when memory takes that slot.
         const watts = (mem || shared) && g.power != null ? `${Math.round(g.power)} ${tp('W')}` : null;
         const summary = [temps[0], watts].filter(Boolean);
@@ -2724,7 +3349,7 @@ W.gpu = {
         const hottest = Math.max(g.temp ?? -1, g.hotSpot ?? -1);
         if (hottest >= 0) {
           const max = g.tempMax || (g.hotSpot != null ? 110 : 100);
-          list.push(meter(tp('Temperature'), `${Math.round(hottest)} / ${Math.round(max)}°C`, (hottest / max) * 100, heat(hottest, max)));
+          list.push(meter(tp('Temperature'), `${pcDeg(hottest)} / ${degText(max)}`, (hottest / max) * 100, heat(hottest, max)));
         }
         rows.replaceChildren(...list);
 

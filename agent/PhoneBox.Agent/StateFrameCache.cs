@@ -12,7 +12,8 @@ namespace PhoneBox.Agent;
 /// serialized, so a reused frame understates it by how long it has waited. Streams woken together are served within a few
 /// milliseconds; 100 ms keeps the error well under the 0.3 s the phone ignores.
 /// </summary>
-internal sealed class StateFrameCache(Func<object> build, JsonSerializerOptions options, long maxAgeMs = 100, Func<long>? clock = null)
+internal sealed class StateFrameCache(Func<object> build, JsonSerializerOptions options, long maxAgeMs = 100, Func<long>? clock = null,
+    long stuckMs = 5000)
 {
     private readonly Func<long> _now = clock ?? (() => Environment.TickCount64);
     private readonly object _gate = new();
@@ -20,7 +21,13 @@ internal sealed class StateFrameCache(Func<object> build, JsonSerializerOptions 
     private long _builtAt;
     private long _builtSeq = -1;
     private long _builtSignal = -1;
-    public int Builds { get; private set; }
+    private long _published;      // the number of the build whose frame is the one above
+    private long _started;        // the number of the last build started
+    private long _buildingSince;  // when the build in progress began; 0 when none is
+    private int _builds;
+    public int Builds => Volatile.Read(ref _builds);
+    /// <summary>For tests: called each time a caller is about to wait for another build.</summary>
+    internal Action? Waiting { get; set; }
 
     private string _content = "";
 
@@ -29,24 +36,55 @@ internal sealed class StateFrameCache(Func<object> build, JsonSerializerOptions 
 
     /// <summary>
     /// The frame as of now, with what it says apart from its send time (the top-level <c>ts</c>), so a stream can tell a
-    /// frame that only repeats the last one (see <see cref="StateFrameGate"/>).
+    /// frame that only repeats the last one (see <see cref="StateFrameGate"/>). The frame is built outside the lock (#2139):
+    /// while a build is under way the others get the last frame instead of waiting on it, and a build that has not
+    /// finished after <paramref name="stuckMs"/> no longer holds them back: the next caller builds again (a part that
+    /// does not return is left out of that one, see <see cref="StateParts"/>). Only the first frame ever is waited for.
     /// </summary>
     public (string Text, string Content) GetFrame(long eventSeq, long signal = 0)
     {
+        long mine;
         lock (_gate)
         {
-            var now = _now();
-            if (_frame is null || eventSeq != _builtSeq || signal != _builtSignal || now - _builtAt >= maxAgeMs)
+            while (true)
             {
-                _frame = $"event: state\ndata: {JsonSerializer.Serialize(build(), options)}\n\n";
-                _content = WithoutSendTime(_frame);
-                _builtAt = now;
+                var now = _now();
+                if (_frame is not null && eventSeq == _builtSeq && signal == _builtSignal && now - _builtAt < maxAgeMs) return (_frame, _content);
+                var building = _buildingSince != 0 && now - _buildingSince < stuckMs;
+                if (!building) { mine = ++_started; _buildingSince = now; break; }
+                // another build is under way: the last frame will do while it carries the same event counter (an older one
+                // would look like an agent restart to a phone that already got the event); otherwise wait for that build,
+                // but never longer than until it counts as stuck
+                if (_frame is not null && eventSeq == _builtSeq) return (_frame, _content);
+                Waiting?.Invoke();
+                Monitor.Wait(_gate, (int)Math.Clamp(stuckMs - (now - _buildingSince), 1, int.MaxValue));
+            }
+        }
+        string frame;
+        try { frame = $"event: state\ndata: {JsonSerializer.Serialize(build(), options)}\n\n"; }
+        catch
+        {
+            lock (_gate) { if (_started == mine) _buildingSince = 0; Monitor.PulseAll(_gate); }
+            throw;
+        }
+        var content = WithoutSendTime(frame);
+        Interlocked.Increment(ref _builds);
+        lock (_gate)
+        {
+            if (_started == mine) _buildingSince = 0;
+            // a build that was overtaken by a newer one that already published (it was stuck) keeps its own frame only
+            if (mine > _published)
+            {
+                _frame = frame;
+                _content = content;
+                _builtAt = _now();
                 _builtSeq = eventSeq;
                 _builtSignal = signal;
-                Builds++;
+                _published = mine;
             }
-            return (_frame, _content);
+            Monitor.PulseAll(_gate);
         }
+        return (frame, content);
     }
 
     /// <summary>The frame without its first <c>"ts":&lt;number&gt;</c> and its comma (State() writes the send time near the top).</summary>

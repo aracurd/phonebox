@@ -13,6 +13,7 @@ public sealed class HomeAssistantTests : IDisposable
     private readonly string _configPath = Path.Combine(Path.GetTempPath(), $"phonebox-test-{Guid.NewGuid():N}.json");
     private readonly List<string> _calls = [];
     private string _doorState = "locked";
+    private volatile string? _statesEncoding;
     private readonly Task _loop;
 
     public HomeAssistantTests()
@@ -40,6 +41,13 @@ public sealed class HomeAssistantTests : IDisposable
                   {"entity_id":"switch.secret","state":"off","attributes":{"friendly_name":"Not in any widget"}}
                 ]
                 """;
+            else if (path == "/api/states/lock.door" && ctx.Request.HttpMethod == "GET")
+                body = $$$"""{"entity_id":"lock.door","state":"{{{_doorState}}}","attributes":{"friendly_name":"Door"}}""";
+            else if (path.StartsWith("/api/states/", StringComparison.Ordinal) && ctx.Request.HttpMethod == "GET")
+            {
+                ctx.Response.StatusCode = 404;
+                body = "{}";
+            }
             else
             {
                 using var r = new StreamReader(ctx.Request.InputStream);
@@ -50,6 +58,19 @@ public sealed class HomeAssistantTests : IDisposable
                 body = "[]";
             }
             var bytes = Encoding.UTF8.GetBytes(body);
+            // like Home Assistant: /api/states comes compressed to a client that accepts it
+            if (path == "/api/states")
+            {
+                _statesEncoding = ctx.Request.Headers["Accept-Encoding"] ?? "";
+                if (_statesEncoding.Contains("gzip", StringComparison.OrdinalIgnoreCase))
+                {
+                    using var packed = new MemoryStream();
+                    using (var gz = new System.IO.Compression.GZipStream(packed, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+                        gz.Write(bytes);
+                    bytes = packed.ToArray();
+                    ctx.Response.AddHeader("Content-Encoding", "gzip");
+                }
+            }
             ctx.Response.ContentType = "application/json";
             await ctx.Response.OutputStream.WriteAsync(bytes);
             ctx.Response.Close();
@@ -75,6 +96,15 @@ public sealed class HomeAssistantTests : IDisposable
     }
 
     private static JsonElement Json(object o) => JsonSerializer.SerializeToElement(o, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+
+    [Fact]
+    public async Task StatesAreAskedForCompressedAndReadFromTheCompressedAnswer()
+    {
+        var ha = Client(control: false);
+        var states = Json(await ha.StatesAsync(["light.desk"]));
+        Assert.Contains("gzip", _statesEncoding, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Desk lamp", states.GetRawText());
+    }
 
     [Fact]
     public async Task StatesAreFilteredToWidgetEntities()
@@ -136,6 +166,18 @@ public sealed class HomeAssistantTests : IDisposable
         var ha = Client(control: true, items: junk.Append(new { id = "light.desk" }).ToArray());
         var r = Json(await ha.StatesAsync(["light.desk"]));
         Assert.Equal(["light.desk"], r.GetProperty("entities").EnumerateArray().Select(e => e.GetProperty("id").GetString()).ToList());
+    }
+
+    [Fact]
+    public void AnItemsControlThatIsNotTrueOrFalseCountsAsOffNotAsTheWidgets()
+    {
+        var items = new object[]
+        {
+            new { id = "light.a", control = true }, new { id = "light.b", control = false }, new { id = "light.c" },
+            new { id = "light.d", control = "false" }, new { id = "light.e", control = 1 }, new { id = "light.f", control = (object?)null },
+        };
+        var w = new WidgetConfig { Type = "ha", Options = new() { ["control"] = JsonSerializer.SerializeToElement(true), ["items"] = JsonSerializer.SerializeToElement(items) } };
+        Assert.Equal(["light.a", "light.c"], HomeAssistant.ItemsOf(w).Where(i => i.Control).Select(i => i.Id));
     }
 
     [Fact]

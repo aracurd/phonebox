@@ -1,0 +1,33 @@
+/* Safe graphics (SafeGraphics.kt): html.safe-gfx is set by the Android app when the phone's GPU driver has crashed the
+   WebView (a null dereference in the vendor's libGLES, called from glCopyTexSubImage2D, in the WebView's in-process GPU
+   thread, which takes the whole app down), or when the owner picks Graphics: Safe in the page overview. The WebView keeps
+   drawing on the GPU, and only goes to software if the app still crashes with this on. Nothing here may need the GPU to
+   copy a framebuffer into a texture, so every filter, backdrop filter, blend mode and will-change layer hint goes, and so
+   do the fades of large layers.
+   Loaded last, and !important so that theme and appearance rules (and inline styles) cannot bring an effect back.
+   Unchanged elsewhere: opacity, transform and colour. The page fade keeps its opacity transition (no blur). */
+html.safe-gfx,
+html.safe-gfx *,
+html.safe-gfx *::before,
+html.safe-gfx *::after {
+  filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  mix-blend-mode: normal !important;
+  will-change: auto !important;
+}
+html.safe-gfx #pager { transition: opacity .32s ease !important; }
+html.safe-gfx .page,
+html.safe-gfx .stack-item,
+html.safe-gfx .page-bg-img { transition: none !important; }
+/* On a realme RMX2151 (Helio G95 / Mali-G76, Android 12, WebView 158 and 159), Chrome_InProcGp died with SIGSEGV
+   (SEGV_MAPERR at 0x8) in libGLES_mali.so (glCopyTexSubImage2D+192) when drawing .key's angled linear-gradient(160deg, ...);
+   solid fills avoid it. Scoped so .toggle, .k-cover and .k-tile keep their backgrounds. */
+html.safe-gfx .key:not(.toggle):not(.k-cover):not(.k-tile) {
+  background: color-mix(in srgb, var(--k) 22%, transparent) !important;
+}
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  html.safe-gfx .key:not(.toggle):not(.k-cover):not(.k-tile)::before {
+    background: var(--k) !important;
+  }
+}

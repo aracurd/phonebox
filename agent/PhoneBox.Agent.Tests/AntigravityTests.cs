@@ -162,6 +162,50 @@ public sealed class AntigravityTests
     }
 
     [Theory]
+    [InlineData("1.5.22")]
+    [InlineData("1.5.30")]
+    public async Task CliWithTheUsageSubcommandRunsItInsteadOfPrintMode(string version)
+    {
+        // agy 1.5.30 gave no readable quota through print mode while `agy usage --json` did (#1683)
+        var calls = 0;
+        var provider = await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, timeout, ct) =>
+        {
+            calls++;
+            Assert.Equal("true", start.Environment["AGY_CLI_DISABLE_AUTO_UPDATE"]);
+            Assert.Equal("false", start.Environment["BROWSER"]);
+            Assert.InRange(timeout.TotalSeconds, 1, 20);
+            if (calls == 1) return Task.FromResult(new ToolProcess.Result(0, version + "\n", ""));
+            Assert.Equal(new[] { "usage", "--json" }, start.ArgumentList);
+            return Task.FromResult(new ToolProcess.Result(0, """
+                {"status":"SUCCESS","num_turns":0,"command":{"name":"usage","data":{"groups":[
+                {"name":"Gemini Models","buckets":[
+                  {"id":"gemini-weekly","window":"weekly","remaining_fraction":0.9994,"reset_time":"2026-12-20T14:38:34Z"},
+                  {"id":"gemini-5h","window":"5h","remaining_fraction":0.9978,"reset_time":"2026-12-14T03:53:06Z"}]},
+                {"name":"Claude and GPT models","buckets":[
+                  {"id":"3p-weekly","window":"weekly","remaining_fraction":1},
+                  {"id":"3p-5h","window":"5h","remaining_fraction":1}]}]}}}
+                """, ""));
+        });
+        Assert.NotNull(provider);
+        Assert.Equal(2, calls);
+        Assert.Equal(new[] { "5-hour (Gemini)", "Weekly (Gemini)", "5-hour (Claude/GPT)", "Weekly (Claude/GPT)" },
+            provider.Limits.Select(l => l.Label));
+    }
+
+    [Fact]
+    public async Task CliBeforeTheUsageSubcommandKeepsThePrintModeCommand()
+    {
+        var args = new List<string[]>();
+        await QuotaMonitor.ReadAntigravityCliAsync("agy", CancellationToken.None, (start, _, _) =>
+        {
+            args.Add(start.ArgumentList.ToArray());
+            return Task.FromResult(start.ArgumentList[0] == "--version" ? new ToolProcess.Result(0, "1.5.21", "")
+                : new ToolProcess.Result(0, "{}", ""));
+        });
+        Assert.Equal(new[] { "-p", "/usage", "--output-format", "json", "--print-timeout", "15s" }, args[^1]);
+    }
+
+    [Theory]
     [InlineData("ERROR", "usage")]
     [InlineData("SUCCESS", "other")]
     public void FailedOrUnrelatedCliCommandsAreNotQuotaData(string status, string command)
@@ -868,12 +912,63 @@ public sealed class AntigravityTests
     public void OnlyAnUnlockedSecretServiceItemCountsAsASignIn(string output, bool? signedIn) =>
         Assert.Equal(signedIn, QuotaMonitor.UnlockedSecretServiceItem(output));
 
+    [Theory]
+    // GNOME Keyring can name its unlocked default collection Default_5fkeyring instead of login (#1823)
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/14'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", true)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/other/2'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    [InlineData("(@ao [], [objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring/14'])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    [InlineData("([objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring2/14'], @ao [])", "/org/freedesktop/secrets/collection/Default_5fkeyring", null)]
+    public void TheDefaultCollectionCountsAsWellAsLogin(string output, string defaultCollection, bool? signedIn) =>
+        Assert.Equal(signedIn, QuotaMonitor.UnlockedSecretServiceItem(output, defaultCollection));
+
+    [Theory]
+    [InlineData("(objectpath '/org/freedesktop/secrets/collection/Default_5fkeyring',)\n", "/org/freedesktop/secrets/collection/Default_5fkeyring")]
+    [InlineData("(objectpath '/org/freedesktop/secrets/collection/login',)", "/org/freedesktop/secrets/collection/login")]
+    [InlineData("(objectpath '/',)", null)]                                                     // alias unset
+    [InlineData("Error: GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown", null)]
+    [InlineData("", null)]
+    public void TheDefaultAliasAnswerGivesTheCollectionPath(string output, string? path) =>
+        Assert.Equal(path, QuotaMonitor.SecretServiceCollectionPath(output));
+
     [Fact]
     public void TheSecretServiceQueryMatchesTheWindowsTarget()
     {
         // go-keyring writes service "gemini", user "antigravity" as "gemini:antigravity" on Windows
         Assert.Equal("gemini:antigravity", QuotaMonitor.AntigravityCredentialTarget);
         Assert.Equal("{'service': 'gemini', 'username': 'antigravity'}", QuotaMonitor.AntigravitySecretServiceQuery);
+    }
+
+    [Fact]
+    public void TheNewerSignInNameIsCheckedToo()
+    {
+        // agy 1.5.31 keeps its sign-in as "gemini:antigravity-unified" (#1799): the same service:user form
+        Assert.Equal("gemini:antigravity-unified", QuotaMonitor.AntigravityUnifiedCredentialTarget);
+        Assert.Equal("{'service': 'gemini', 'username': 'antigravity-unified'}", QuotaMonitor.AntigravityUnifiedSecretServiceQuery);
+    }
+
+    [Fact]
+    public async Task AnUnavailableReadSaysWhyWithoutQuotingOutput()
+    {
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (start, _, _) =>
+            Task.FromResult(start.ArgumentList.Contains("--version")
+                ? new ToolProcess.Result(0, "1.5.31", "")
+                : new ToolProcess.Result(3, "secret-looking text", "")), signedIn: true);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.Unavailable, read.Outcome);
+        Assert.Equal("usage exited with 3", read.Why);
+    }
+
+    [Theory]
+    [InlineData("{\"status\":\"ERROR\",\"command\":{\"name\":\"private-marker\"}}", "usage reply status was not SUCCESS")]
+    [InlineData("{\"status\":\"SUCCESS\",\"command\":{\"name\":\"private-marker\"}}", "usage reply command was not usage")]
+    public async Task AnInvalidReplyEnvelopeGivesAFixedReasonNeverItsText(string reply, string why)
+    {
+        var read = await QuotaMonitor.ReadAntigravityCliOutcomeAsync("agy", CancellationToken.None, (start, _, _) =>
+            Task.FromResult(start.ArgumentList.Contains("--version")
+                ? new ToolProcess.Result(0, "1.5.31", "")
+                : new ToolProcess.Result(0, reply, "")), signedIn: true);
+        Assert.Equal(QuotaMonitor.AntigravityCliOutcome.Unavailable, read.Outcome);
+        Assert.Equal(why, read.Why);
+        Assert.DoesNotContain("private-marker", read.Why);
     }
 
     [Fact]
@@ -1453,5 +1548,89 @@ public sealed class AntigravityCliProcessTests
 
         Assert.Equal("codexbar", selectedFromError!.Source);
         Assert.Equal("codexbar", selectedFromEmpty!.Source);
+    }
+
+    [Fact]
+    public void DaemonDiscoveryFilesProvideHttpsAndHttpEndpointsInRecencyOrder()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-ag-daemon-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var baseTime = new DateTime(2026, 12, 1, 10, 0, 0, DateTimeKind.Utc);
+            var oldFile = Path.Combine(dir, "hub_41001.json");
+            var newFile = Path.Combine(dir, "hub_42001.json");
+            var deadFile = Path.Combine(dir, "hub_43001.json");
+            var badFile = Path.Combine(dir, "hub_44001.json");
+
+            File.WriteAllText(oldFile, """{"pid":101,"httpsPort":41002,"httpPort":41001,"csrfToken":"tok-old"}""");
+            File.WriteAllText(newFile, """{"pid":102,"httpsPort":42002,"httpPort":42001,"csrfToken":"tok-live"}""");
+            File.WriteAllText(deadFile, """{"pid":103,"httpsPort":43002,"httpPort":43001,"csrfToken":"tok-dead"}""");
+            File.WriteAllText(badFile, "{not-json");
+
+            File.SetLastWriteTimeUtc(oldFile, baseTime.AddMinutes(1));
+            File.SetLastWriteTimeUtc(newFile, baseTime.AddMinutes(3));
+            File.SetLastWriteTimeUtc(deadFile, baseTime.AddMinutes(4));
+            File.SetLastWriteTimeUtc(badFile, baseTime.AddMinutes(5));
+
+            var endpoints = QuotaMonitor.ReadAntigravityDaemonFiles(dir, pid => pid is 101 or 102).ToArray();
+
+            Assert.Equal(new QuotaMonitor.AntigravityEndpoint[]
+            {
+                new(42002, "tok-live", "https"),
+                new(42001, "tok-live", "http"),
+                new(41002, "tok-old", "https"),
+                new(41001, "tok-old", "http"),
+            }, endpoints);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DaemonDiscoveryFilesIgnoreMissingTokenTokenWithLineBreakAndInvalidPorts()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "phonebox-ag-daemon-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "hub_50001.json"), """{"pid":201,"httpsPort":50002,"httpPort":50001}""");
+            File.WriteAllText(Path.Combine(dir, "hub_50003.json"), """{"pid":202,"httpsPort":0,"httpPort":70000,"csrfToken":"tok-bad-ports"}""");
+            File.WriteAllText(Path.Combine(dir, "hub_50005.json"), """{"pid":203,"httpsPort":50006,"httpPort":50005,"csrfToken":"tok\r\nX-Injected: 1"}""");
+            File.WriteAllText(Path.Combine(dir, "hub_50007.json"), """{"pid":204,"httpsPort":50008,"csrfToken":"tok-line\nbreak"}""");
+            File.WriteAllText(Path.Combine(dir, "hub_50009.json"), """{"pid":205,"httpsPort":50010,"csrfToken":"tok\u0000nul"}""");
+            File.WriteAllText(Path.Combine(dir, "hub_50011.json"), """{"pid":206,"httpsPort":50012,"csrfToken":"tok\ud800"}""");
+
+            var endpoints = QuotaMonitor.ReadAntigravityDaemonFiles(dir, _ => true).ToArray();
+
+            Assert.Empty(endpoints);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void FindAntigravityEndpointsPrefersDaemonFilesAndDeduplicatesDynamicPorts()
+    {
+        var endpoints = QuotaMonitor.FindAntigravityEndpoints(
+            name => name == "language_server"
+                ? [(51, "/opt/antigravity/language_server --csrf_token=dyn --https_server_port 0")]
+                : [],
+            pid => pid == 51
+                ? [new ListeningPorts.Listener(IPAddress.Loopback, 62001), new ListeningPorts.Listener(IPAddress.Loopback, 62002)]
+                : [],
+            () => [new QuotaMonitor.AntigravityEndpoint(62001, "tok-daemon", "https"), new QuotaMonitor.AntigravityEndpoint(62002, "dyn", "https")]).ToArray();
+
+        // 62002 with the same token is tried once; 62001 from a file with another token (maybe stale) keeps the process's own
+        Assert.Equal(new QuotaMonitor.AntigravityEndpoint[]
+        {
+            new(62001, "tok-daemon", "https"),
+            new(62002, "dyn", "https"),
+            new(62001, "dyn", "https"),
+        }, endpoints);
     }
 }

@@ -437,7 +437,7 @@ public sealed class HookPortsTests : IDisposable
     public void EveryKindOfHookIsCovered()
     {
         var kinds = HookPorts.Kinds(new AgentConfig());
-        Assert.Equal(new[] { "Claude Code", "Codex", "Cursor", "WorkBuddy", "Pi" }, kinds.Select(k => k.Name));
+        Assert.Equal(new[] { "Claude Code", "Codex", "Cursor", "WorkBuddy", "Pi", "Antigravity" }, kinds.Select(k => k.Name));
         Assert.Contains(ClaudeHook.StopEndpoint, kinds[0].Endpoints);
         // added by hand: reported, never installed again (Install does not write it)
         Assert.DoesNotContain(WorkBuddyHook.ElicitationEndpoint, kinds[3].Endpoints);

@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox を起動できません: ポート {0} は Windows に予約されています。通常はコンピューターを再起動すると解放されます。予約済みのポートを確認するには、次を実行してください: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} が USB で接続され、あなたの信頼を待っています。クリックすると設定が開きます。</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox はスマートフォンでパネルを開けませんでした。スマートフォンがまだ接続されているか確認して、もう一度お試しください。</value>
+    </data>
 </root>

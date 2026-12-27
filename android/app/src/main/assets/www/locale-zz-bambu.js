@@ -1,19 +1,7 @@
 // PhoneBox interface translations for the Bambu Lab printer widget and its settings (docs/BAMBU.md). See
 // docs/DEVELOPMENT.md for the locale checks. Merged deeply into the other packs like locale-zz-night.js: a plain top-level
 // assign would replace whole language entries (check-release.py parses the literal below).
-function pbBambuMerge(prev, extra) {
-  const next = { ...prev };
-  for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-    };
-  }
-  return next;
-}
-window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData || {}, {
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
       "w.bambu.cameraAuth": "The printer refused the access code for the camera. Check it on the printer's screen.",
@@ -921,7 +909,7 @@ window.PhoneBoxLocaleData = Object.assign(pbBambuMerge(window.PhoneBoxLocaleData
       "w.bambu.cameraLiveview": "프린터 카메라가 꺼져 있습니다. 프린터에서 LAN 모드 Liveview를 켜세요(설정 › 네트워크).",
       "s.bambu.title": "Bambu Lab 프린터",
       "s.bambu.enable": "Bambu Lab 프린터에 연결 (Bambu Lab 프린터 위젯용)",
-      "s.bambu.hint": "에이전트는 로컬 네트워크를 통해 각 프린터의 보고를 읽습니다. 인쇄를 시작하거나 멈추거나 바꾸지 않으며, Bambu 클라우드로는 아무것도 보내지 않습니다. 프린터 화면의 IP 주소, 일련번호, LAN 액세스 코드를 입력한 다음 테스트를 눌러 프린터의 인증서를 고정하세요. 액세스 코드는 휴대폰으로 절대 전송되지 않습니다. docs/BAMBU.md를 참고하세요.",
+      "s.bambu.hint": "에이전트는 로컬 네트워크를 통해 각 프린터의 보고를 읽습니다. 인쇄를 시작하거나 멈추거나 바꾸지 않으며, Bambu 클라우드로는 아무것도 보내지 않습니다. 프린터 화면의 IP 주소, 일련번호, LAN 액세스 코드를 입력한 다음 테스트를 눌러 프린터의 인증서를 고정하세요. 액세스 코드는 핸드폰으로 절대 전송되지 않습니다. docs/BAMBU.md를 참고하세요.",
       "s.bambu.add": "＋ 프린터 추가",
       "s.bambu.name": "이름",
       "s.bambu.host": "IP 주소",

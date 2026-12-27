@@ -1,19 +1,6 @@
 // PhoneBox interface translations for this computer's screen in the Camera widget (#1131). See docs/DEVELOPMENT.md for
 // the locale checks. Merged deeply into the other packs: a plain top-level assign would replace whole language entries.
-function pbScreenCameraMerge(prev, extra) {
-  const next = { ...prev };
-  for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-      ...(pack.panel && { panel: { ...old.panel, ...pack.panel } }),
-    };
-  }
-  return next;
-}
-window.PhoneBoxLocaleData = Object.assign(pbScreenCameraMerge(window.PhoneBoxLocaleData || {}, {
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
       "w.camera.screenOff": "Turn on “Show this computer’s screen” in Settings › General › Cameras",
@@ -209,11 +196,11 @@ window.PhoneBoxLocaleData = Object.assign(pbScreenCameraMerge(window.PhoneBoxLoc
   "ko": {
     "strings": {
       "w.camera.screenOff": "설정 › 일반 › 카메라에서 '이 컴퓨터의 화면 표시'를 켜세요",
-      "w.camera.screenWifi": "화면은 USB로만 휴대폰에 전송됩니다. 설정 › 일반 › 카메라에서 Wi-Fi를 허용하세요",
+      "w.camera.screenWifi": "화면은 USB로만 핸드폰에 전송됩니다. 설정 › 일반 › 카메라에서 Wi-Fi를 허용하세요",
       "w.camera.screenLive": "화면",
       "s.camera.desktop": "이 컴퓨터의 화면을 카메라 위젯에 표시",
-      "s.camera.desktopHint": "카메라 위젯이 화면을 보여 주는 동안 화면의 모든 내용(메시지, 비밀번호, 알림)이 휴대폰으로 전송됩니다. 패널에는 깜박이는 '화면' 표시가 나타납니다. 소리는 이 컴퓨터에서 계속 나옵니다.",
-      "s.camera.desktopWifi": "Wi-Fi로 연결된 휴대폰에도 전송(아니면 USB로만)",
+      "s.camera.desktopHint": "카메라 위젯이 화면을 보여 주는 동안 화면의 모든 내용(메시지, 비밀번호, 알림)이 핸드폰으로 전송됩니다. 패널에는 깜박이는 '화면' 표시가 나타납니다. 소리는 이 컴퓨터에서 계속 나옵니다.",
+      "s.camera.desktopWifi": "Wi-Fi로 연결된 핸드폰에도 전송(아니면 USB로만)",
       "s.camera.addScreen": "＋ 이 컴퓨터의 화면 추가",
       "s.camera.screenName": "이 컴퓨터의 화면"
     }

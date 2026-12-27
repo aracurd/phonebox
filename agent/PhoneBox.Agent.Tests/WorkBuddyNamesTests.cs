@@ -82,6 +82,7 @@ public sealed class WorkBuddyNamesTests : IDisposable
 
         File.WriteAllText(file, JsonSerializer.Serialize(new
         {
+            version = 1,
             workspaces = new Dictionary<string, object> { [project] = new { displayName = "Second name" } },
         }));
         Assert.Equal("Second name", WorkBuddyNames.For(project, other));

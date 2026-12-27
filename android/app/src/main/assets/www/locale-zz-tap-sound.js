@@ -1,0 +1,28 @@
+// Settings label for the click on every tap.
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "strings": { "s.display.tapSound": "Click when you tap a button or a widget" } },
+  "tr": { "strings": { "s.display.tapSound": "Bir düğmeye veya widget'a dokunduğunda tıklama sesi çal" } },
+  "de": { "strings": { "s.display.tapSound": "Klickton beim Tippen auf eine Taste oder ein Widget" } },
+  "fr": { "strings": { "s.display.tapSound": "Clic quand vous touchez un bouton ou un widget" } },
+  "es": { "strings": { "s.display.tapSound": "Clic al tocar un botón o un widget" } },
+  "it": { "strings": { "s.display.tapSound": "Clic quando tocchi un pulsante o un widget" } },
+  "pt": { "strings": { "s.display.tapSound": "Clique ao tocar num botão ou widget" } },
+  "pt-BR": { "strings": { "s.display.tapSound": "Clique ao tocar em um botão ou widget" } },
+  "ro": { "strings": { "s.display.tapSound": "Clic când atingi un buton sau un widget" } },
+  "nl": { "strings": { "s.display.tapSound": "Klikgeluid als je op een knop of widget tikt" } },
+  "pl": { "strings": { "s.display.tapSound": "Kliknięcie przy dotknięciu przycisku lub widżetu" } },
+  "ru": { "strings": { "s.display.tapSound": "Щелчок при нажатии на кнопку или виджет" } },
+  "el": { "strings": { "s.display.tapSound": "Ήχος κλικ όταν πατάτε ένα κουμπί ή ένα widget" } },
+  "vi": { "strings": { "s.display.tapSound": "Phát tiếng click khi chạm vào nút hoặc widget" } },
+  "zh": { "strings": { "s.display.tapSound": "点按按钮或小组件时播放点击声" } },
+  "ja": { "strings": { "s.display.tapSound": "ボタンやウィジェットをタップしたときにクリック音を鳴らす" } },
+  "ko": { "strings": { "s.display.tapSound": "버튼이나 위젯을 탭할 때 클릭음 재생" } },
+  "id": { "strings": { "s.display.tapSound": "Bunyi klik saat mengetuk tombol atau widget" } },
+  "th": { "strings": { "s.display.tapSound": "เสียงคลิกเมื่อแตะปุ่มหรือวิดเจ็ต" } },
+  "uk": { "strings": { "s.display.tapSound": "Клацання під час натискання кнопки або віджета" } },
+  "hi": { "strings": { "s.display.tapSound": "बटन या विजेट पर टैप करने पर क्लिक की आवाज़" } },
+  "cs": { "strings": { "s.display.tapSound": "Cvaknutí při klepnutí na tlačítko nebo widget" } },
+  "ar": { "strings": { "s.display.tapSound": "صوت نقرة عند لمس زر أو أداة" } },
+  "zh-Hant": { "strings": { "s.display.tapSound": "點按按鈕或小工具時播放點擊聲" } },
+  "fa": { "strings": { "s.display.tapSound": "صدای کلیک هنگام لمس یک دکمه یا ابزارک" } }
+}));

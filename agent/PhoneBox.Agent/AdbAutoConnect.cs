@@ -427,10 +427,12 @@ public sealed partial class AdbAutoConnect
         // whoever answers at an address is not trusted for it: the serial number must be the remembered one
         var serial = (await Run(adb, ["-s", endpoint, "shell", "getprop", "ro.serialno"], ct)).Trim();
         if (serial == phone.HwSerial) return null;
-        _log.LogWarning("Wi-Fi ADB: another device answered at {Address}; disconnected", endpoint);
         try { await Run(adb, ["disconnect", endpoint], ct); }
         catch (Exception ex) when (ex is IOException or TimeoutException) { }
-        lock (_lock) if (endpoint == phone.Endpoint) LiveOf(phone.HwSerial).BadEndpoint = endpoint;
+        // an empty or unreadable getprop (e.g. device offline right after connect) is transient, not another device
+        if (!IsHwSerial(serial)) return "unreachable";
+        _log.LogWarning("Wi-Fi ADB: another device answered at {Address}; disconnected", endpoint);
+        lock (_lock) if (Current(phone, out var live) && endpoint == phone.Endpoint) live.BadEndpoint = endpoint;
         return "identityMismatch";
     }
 

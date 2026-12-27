@@ -535,6 +535,19 @@ public static class UnixProc
         return all().OrderBy(f => f.Length).ThenBy(f => f, StringComparer.Ordinal).FirstOrDefault();
     }
 
+    /// <summary>
+    /// What to look an icon up by: the Icon= of the app's desktop entry, which may be an absolute file, or else the
+    /// process name itself, but only as a plain icon name. The name comes from the request (/api/procs/icon?name=), so
+    /// it is never taken as a path: an absolute name would hand out any .png or .svg file on the computer.
+    /// </summary>
+    internal static string? IconLookup(string name, string? desktopIcon)
+    {
+        if (!string.IsNullOrWhiteSpace(desktopIcon)) return desktopIcon;
+        if (string.IsNullOrWhiteSpace(name) || name.Contains('/') || name.Contains('\\') || name.Contains("..")
+            || Path.IsPathRooted(name)) return null;
+        return name;
+    }
+
     /// <summary>A PNG icon for the process, if one can be found (Linux icon themes, macOS app bundles).</summary>
     public static byte[]? Icon(string name, string? path)
     {
@@ -542,8 +555,9 @@ public static class UnixProc
         {
             if (OperatingSystem.IsLinux())
             {
-                var icon = Desktop.Value.TryGetValue(name, out var d) ? d.Icon : null;
-                foreach (var file in FindIcons(icon ?? name, IconBases(), IconThemes()))
+                var icon = IconLookup(name, Desktop.Value.TryGetValue(name, out var d) ? d.Icon : null);
+                if (icon is null) return null;
+                foreach (var file in FindIcons(icon, IconBases(), IconThemes()))
                     if (ReadIconFile(file) is { } png) return png;
                 return null;
             }

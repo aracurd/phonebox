@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s kodu kabul etmedi. Kod tek kullanımlıktır ve 5 dakika geçerlidir. Bilgisayarda eşleştirmeyi yeniden başlatın.</string>
     <string name="pair_failed_answer">%1$s, %2$d yanıt kodunu döndürdü.</string>
     <string name="pair_failed_certificate">Bilgisayarın sertifikası QR kodundaki sertifikayla eşleşmiyor. Eşleştirmeyi yeniden başlatın.</string>
+    <string name="pair_paste">Eşleştirme bağlantısını yapıştır</string>
+    <string name="pair_paste_empty">Panoda eşleştirme bağlantısı yok. Bilgisayarda “Eşleştirme bağlantısını kopyala” seçeneğini seçin, bağlantıyı bu telefona gönderin, burada kopyalayın ve yeniden deneyin.</string>
+    <string name="pair_paste_invalid">Pano, eksiksiz bir PhoneBox eşleştirme bağlantısı içermiyor. Bağlantının tamamını yeniden kopyalayın ve yeniden deneyin.</string>
     <string name="ok">Tamam</string>
     <string name="webview_failed">Panel bu telefonda çalışamıyor: Android, WebView\'i başlatamadı. Bazı Android 5 telefonlar PhoneBox\'ın ihtiyaç duyduğu WebView sürümlerini çalıştıramıyor.</string>
     <string name="bridge_title">Telefon köprüsü</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Aramalar, mesajlar ve uygulama bildirimleri metinleriyle birlikte Mac’te görünür. Uygulamaları tek tek seçin veya Tüm uygulamalar’ı açın. Mac’teki Telefon köprüsü ayarlarından telefon bildirimlerini de açın.</string>
     <string name="bridge_media_switch">Telefonun müziğini Şimdi çalıyor’da göster</string>
     <string name="bridge_media_help">Bu telefonda çalan şarkı, bilgisayar hiçbir şey çalmıyorken Şimdi çalıyor widget\'ında görünür ve widget\'ın düğmeleri onu denetler. Telefondan asla çıkmaz. Bildirim erişimi gerekir.</string>
+    <string name="bridge_badges_switch">Uygulamalar widget’ında bildirim rozetleri göster</string>
+    <string name="bridge_badges_help">Uygulamalar widget’ındaki her uygulama, bekleyen bildirimlerini nokta veya sayı olarak gösterir; okuduğunuzda veya temizlediğinizde kaybolur. Yalnızca sayılır: metinleri saklanmaz ve sayılar telefondan çıkmaz. Bildirim erişimi gerekir. Ardından widget’ın Bildirim rozetleri seçeneğinde Nokta veya Sayı’yı seçin.</string>
     <string name="bridge_access_missing">Bildirim erişimine henüz izin verilmedi. PhoneBox\'ın bildirimlerinizi görmesi için buna ihtiyacı var.</string>
     <string name="bridge_access_granted">Bildirim erişimine izin verildi.</string>
     <string name="bridge_access_button">Bildirim erişimine izin ver</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">Son bildirim Mac\'e ulaşamadı; iki dakika saklanır</string>
     <string name="bridge_access_idle">Bildirim erişimine izin verildi, ancak Android dinleyiciyi henüz başlatmadı. Bu ekranı tekrar açın veya PhoneBox\'ın pil ayarını kontrol edin.</string>
     <string name="no_clock_app">Saat uygulaması bulunamadı</string>
+    <string name="safe_graphics_on">PhoneBox 15 dakika içinde iki kez çöktü; bunun nedeni büyük olasılıkla bu telefonun grafik sürücüsü. Artık güvenli grafikler kullanılıyor (bulanıklık ve cam efekti yok). Bunu sayfa genel görünümündeki Grafikler bölümünden değiştirebilirsiniz.</string>
+    <string name="safe_graphics_software">PhoneBox artık paneli yazılımla çiziyor, bu daha yavaş olabilir: efektler kapalıyken yeniden çöktü; bunun nedeni büyük olasılıkla bu telefonun grafik sürücüsü. Bunu sayfa genel görünümündeki Grafikler bölümünden değiştirebilirsiniz.</string>
+    <string name="conn_direct_wifi_standby">Wi-Fi ajanı yanıt vermeyi bıraktığında ekranın uyumasına izin ver</string>
+    <string name="bridge_players_title">Oynatıcı sırası</string>
+    <string name="bridge_players_help">Şimdi çalıyor’da görünen oynatıcı simgelerinin sırasını seçin. Simgeyi panel üzerinde basılı tutup sürükleyebilirsiniz.</string>
+    <string name="bridge_players_empty">Bu telefonda medya oynatıcı bulunamadı.</string>
+    <string name="bridge_players_reset">Sırayı sıfırla</string>
+    <string name="bridge_players_up">%1$s öğesini yukarı taşı</string>
+    <string name="bridge_players_down">%1$s öğesini aşağı taşı</string>
+    <string name="conn_local_weather">Telefonun konumuna göre hava durumu</string>
+    <string name="conn_local_weather_hint">Panel açıkken yaklaşık konum Open-Meteo hizmetine gönderilir. Konum alınamazsa kayıtlı şehir kullanılır.</string>
+    <string name="weather_here">Geçerli konum</string>
 </resources>

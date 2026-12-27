@@ -78,7 +78,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "w.spl.more": "Charger plus",
       "w.spl.empty": "Rien ici",
       "w.spl.noWidget": "Ajoutez un widget Bibliothèque Spotify à une page activée",
-      "w.spl.reconnect": "Reconnectez Spotify dans les paramètres du bureau pour autoriser les playlists",
+      "w.spl.reconnect": "Reconnectez Spotify dans les paramètres sur l'ordinateur pour autoriser les playlists",
       "w.spl.notOwn": "Spotify ne liste les titres que des playlists qui vous appartiennent ou auxquelles vous collaborez. Vous pouvez quand même la lire.",
       "w.spl.gone": "Cet élément n'est plus disponible ; actualisez la liste",
       "s.cd.spotifyLibraryReconnect": "Le widget Bibliothèque Spotify doit lire vos playlists et vos titres likés. Appuyez encore une fois sur Connecter Spotify pour l'autoriser.",

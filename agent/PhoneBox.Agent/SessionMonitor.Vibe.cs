@@ -35,7 +35,13 @@ public sealed partial class SessionMonitor
         var unifiedRoot = Path.Combine(root, "unified");
         var activeRoot = Path.Combine(root, "active");
 
-        if (!Directory.Exists(unifiedRoot)) yield break;
+        if (!Directory.Exists(unifiedRoot))
+        {
+            // nothing to read, so nothing is kept either: a title must not outlive its switch
+            foreach (var dir in _vibeParsed.Keys)
+                if (dir.StartsWith(unifiedRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal)) _vibeParsed.TryRemove(dir, out _);
+            yield break;
+        }
 
         var alive = isAlive ?? Alive;
         var now = nowMs ?? DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -444,7 +450,7 @@ public sealed partial class SessionMonitor
     /// <summary>Forget what was read from Vibe when its switch is turned off.</summary>
     internal void TrimVibeCache(IEnumerable<string> keepRoots)
     {
-        var keep = new HashSet<string>(keepRoots, StringComparer.Ordinal);
+        var keep = new HashSet<string>(keepRoots.Select(r => Path.Combine(r, "unified")), StringComparer.Ordinal);
         foreach (var root in _vibeDiscovery.Keys.Where(root => !keep.Contains(root)).ToArray())
         {
             if (_vibeDiscovery.TryRemove(root, out _))

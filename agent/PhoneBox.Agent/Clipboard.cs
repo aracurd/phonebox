@@ -28,6 +28,19 @@ public static class Clipboard
     /// <summary>The text on the clipboard; empty when it holds something else (a picture, files) or nothing.</summary>
     public static string GetText() => (TestBackend is { } t ? t.Get() : Read()) ?? "";
 
+    /// <summary>The clipboard's text for sending off this computer: Private when the app that copied it (a password
+    /// manager) marked it to be kept out of clipboard history, as <see cref="ClipboardHistory"/> leaves it out.</summary>
+    public static (string Text, bool Private) GetShareableText()
+    {
+        if (TestBackend is { } t) return (t.Get() ?? "", false);
+#if WINDOWS
+        var (text, marked) = OnStaThread(ClipboardHistory.ReadUnmarked);
+        return (marked ? "" : text ?? "", marked);
+#else
+        return (GetText(), false);
+#endif
+    }
+
     /// <summary>
     /// Replaces what is on the clipboard with the text. Throws when no clipboard tool is available. With
     /// <paramref name="sensitive"/> (a token, an address typed by a paste: step) Windows is told to keep it out of its
@@ -47,7 +60,17 @@ public static class Clipboard
     private static string? Read() => OnStaThread(() =>
         System.Windows.Forms.Clipboard.ContainsText(TextDataFormat.UnicodeText) ? System.Windows.Forms.Clipboard.GetText(TextDataFormat.UnicodeText) : "");
 
-    private static void Write(string text, bool sensitive) => OnStaThread<object?>(() =>
+    private static readonly Lock Writing = new();
+
+    // one write at a time, and none after its caller gave up: a late one would replace a newer text
+    private static void Write(string text, bool sensitive)
+    {
+        var late = false;
+        try { OnStaThread<object?>(() => { lock (Writing) return Volatile.Read(ref late) ? null : Put(text, sensitive); }); }
+        catch (TimeoutException) { Volatile.Write(ref late, true); throw; }
+    }
+
+    private static object? Put(string text, bool sensitive)
     {
         // empty text empties the clipboard: DataObject.SetText refuses an empty string. This is how a paste: step whose
         // clipboard held a picture or files (no text to put back) removes its own text afterwards.
@@ -66,7 +89,7 @@ public static class Clipboard
         // copy: true keeps the text after this process exits; another program may hold the clipboard for a moment
         System.Windows.Forms.Clipboard.SetDataObject(data, copy: true, retryTimes: 10, retryDelay: 50);
         return null;
-    });
+    }
 
     /// <summary>The Windows Forms clipboard needs a single-threaded apartment, which the agent's own threads are not.</summary>
     private static T OnStaThread<T>(Func<T> work)

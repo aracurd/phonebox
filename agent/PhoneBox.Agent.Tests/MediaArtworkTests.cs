@@ -97,7 +97,7 @@ public sealed class MediaArtworkTests
             await release.Task.WaitAsync(ct);
             return Image(2);
         }, midCancel.Token);
-        await entered.Task;
+        await entered.Task.WaitAsync(TimeSpan.FromSeconds(15)); // an update that never starts fails, not stands still
         midCancel.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inflight);
 

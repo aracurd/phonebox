@@ -11,6 +11,9 @@
     <string name="pair_failed_code">لم يقبل ⁨%1$s⁩ الرمز. يمكن استخدام الرمز مرة واحدة فقط، وتستمر صلاحيته 5 دقائق. ابدأ الاقتران مجددًا على الكمبيوتر.</string>
     <string name="pair_failed_answer">ردّ ⁨%1$s⁩ برمز الاستجابة ⁨%2$d⁩.</string>
     <string name="pair_failed_certificate">شهادة الكمبيوتر تختلف عن الشهادة في رمز QR. ابدأ الاقتران من جديد.</string>
+    <string name="pair_paste">لصق رابط الإتصال</string>
+    <string name="pair_paste_empty">لا يوجد رابط اتصال في الحافظة. على الكمبيوتر اختر «نسخ رابط الإتصال»، وأرسل الرابط إلى هذا الهاتف، ثم انسخه هنا وحاول مرة أخرى.</string>
+    <string name="pair_paste_invalid">لا تحتوي الحافظة على رابط اتصال كامل لـ PhoneBox. انسخ الرابط كاملاً مرة أخرى وحاول من جديد.</string>
     <string name="ok">موافق</string>
     <string name="webview_failed">لا يمكن تشغيل اللوحة على هذا الهاتف: تعذّر على Android تشغيل WebView. بعض هواتف Android 5 لا تستطيع تشغيل إصدارات WebView التي يحتاجها PhoneBox.</string>
     <string name="bridge_title">جسر الهاتف</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">تظهر المكالمات والرسائل وإشعارات التطبيقات على Mac مع نصها. اختر التطبيقات واحدًا واحدًا أو فعّل «كل التطبيقات». فعّل أيضًا إشعارات الهاتف في إعدادات جسر الهاتف على Mac.</string>
     <string name="bridge_media_switch">عرض موسيقى الهاتف في «قيد التشغيل»</string>
     <string name="bridge_media_help">تظهر الأغنية التي تُشغَّل على هذا الهاتف في أداة «قيد التشغيل» عندما لا يشغّل الكمبيوتر شيئًا، وتتحكم بها أزرار الأداة. لا تغادر الهاتف أبدًا. تحتاج إلى إذن الوصول إلى الإشعارات.</string>
+    <string name="bridge_badges_switch">إظهار شارات الإشعارات في أداة التطبيقات</string>
+    <string name="bridge_badges_help">يعرض كل تطبيق في أداة التطبيقات إشعاراته المعلّقة كنقطة أو عدد، ويختفي ذلك عند قراءتها أو مسحها. يتم عدّها فقط: لا يُحفظ نصها ولا تغادر الأعداد الهاتف أبدًا. يتطلب الوصول إلى الإشعارات. ثم اختر نقطة أو العدد في خيار شارات الإشعارات في الأداة.</string>
     <string name="bridge_access_missing">لم يُسمح بالوصول إلى الإشعارات بعد. يحتاج PhoneBox إليه لرؤية إشعاراتك.</string>
     <string name="bridge_access_granted">الوصول إلى الإشعارات مسموح.</string>
     <string name="bridge_access_button">السماح بالوصول إلى الإشعارات</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">لم يصل آخر إشعار إلى Mac؛ يُحتفظ به لمدة دقيقتين</string>
     <string name="bridge_access_idle">الوصول إلى الإشعارات مسموح، لكن Android لم يبدأ المستمع بعد. افتح هذه الشاشة مرة أخرى أو تحقق من إعداد بطارية PhoneBox.</string>
     <string name="no_clock_app">لم يُعثر على تطبيق ساعة</string>
+    <string name="safe_graphics_on">تعطّل PhoneBox مرتين خلال 15 دقيقة، ويُحتمل أن السبب هو مشغّل الرسومات في هذا الهاتف. يستخدم الآن الرسومات الآمنة (دون تمويه أو تأثيرات زجاجية). يمكنك تغيير ذلك من «الرسومات» في نظرة عامة على الصفحات.</string>
+    <string name="safe_graphics_software">يرسم PhoneBox الآن اللوحة برمجيًا، وقد يكون ذلك أبطأ: فقد تعطّل مجددًا مع إيقاف التأثيرات، ويُحتمل أن السبب هو مشغّل الرسومات في هذا الهاتف. يمكنك تغيير ذلك من «الرسومات» في نظرة عامة على الصفحات.</string>
+    <string name="conn_direct_wifi_standby">السماح للشاشة بالسكون عند توقف الوكيل عن الاستجابة عبر Wi-Fi</string>
+    <string name="bridge_players_title">ترتيب المشغّلات</string>
+    <string name="bridge_players_help">اختر ترتيب أيقونات المشغّلات التي تظهر في «قيد التشغيل». يمكنك أيضًا الضغط مطوّلًا وسحب أي أيقونة في اللوحة.</string>
+    <string name="bridge_players_empty">لم يتم العثور على مشغّلات وسائط على هذا الهاتف.</string>
+    <string name="bridge_players_reset">إعادة الترتيب الافتراضي</string>
+    <string name="bridge_players_up">نقل %1$s لأعلى</string>
+    <string name="bridge_players_down">نقل %1$s لأسفل</string>
+    <string name="conn_local_weather">طقس موقع الهاتف</string>
+    <string name="conn_local_weather_hint">عند فتح اللوحة يُرسل الموقع التقريبي إلى Open-Meteo. تُستخدم المدينة المحفوظة عند تعذر تحديد الموقع.</string>
+    <string name="weather_here">الموقع الحالي</string>
 </resources>

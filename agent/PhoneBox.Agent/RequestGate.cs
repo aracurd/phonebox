@@ -4,7 +4,8 @@ namespace PhoneBox.Agent;
 /// Who may reach what, decided by the port a request came in on. It lives here rather than inline in Program.cs so tests
 /// can put it in front of real endpoints on real (free) ports, and so a long-lived phone stream can ask it again later.
 /// <list type="bullet">
-/// <item>Local port (127.0.0.1 only): the Host check blocks DNS rebinding; from browsers only the settings page itself (same
+/// <item>Local port (127.0.0.1 only): on Windows and Linux a connection from another account's program never gets here
+/// (<see cref="LocalPeer"/> closes it before HTTP); the Host check blocks DNS rebinding; from browsers only the settings page itself (same
 /// origin) is accepted (no CSRF). The phone bridge's paths are refused here: nothing on this computer needs them, and any
 /// local process (another user's, a sandboxed app with network access) could otherwise read every copy.</item>
 /// <item>The phone's USB tunnel ends on a port of its own (UsbLink): every app on the phone can reach the tunnel, so it is
@@ -106,9 +107,28 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
         return true;
     }
 
+    /// <summary>
+    /// True for a request on the USB or the Wi-Fi port over TLS, which this gate let through only with the phone's key or
+    /// a paired browser panel's: never the local port, which any program on this computer can reach.
+    /// </summary>
+    public bool OnPhonePort(HttpContext ctx) => ctx.Request.IsHttps
+        && (ctx.Connection.LocalPort == usb.Port || (lanPort is { } wifi && ctx.Connection.LocalPort == wifi));
+
+    /// <summary>The <see cref="HttpContext.Items"/> key set on a request the phone made with its key (see <see cref="FromPhone"/>).</summary>
+    private const string PhoneItem = "PhoneBox.FromPhone";
+
+    /// <summary>
+    /// True for a request that came in on a phone port with the phone's key: the USB tunnel with an allowed key, or the
+    /// Wi-Fi port with the phone's (not a browser's, a webhook's or another machine's hook). Only such a request may say
+    /// the phone is there or which app version it runs: any process on this computer can reach the local port and send
+    /// the app's headers, and a phone that looks connected gets the AI permission prompts.
+    /// </summary>
+    public static bool FromPhone(HttpContext ctx) => ctx.Items.TryGetValue(PhoneItem, out var v) && v is true;
+
     public async Task InvokeAsync(HttpContext ctx, Func<Task> next)
     {
         var origin = ctx.Request.Headers.Origin.ToString();
+        var fromPhone = false;
         if (ctx.Connection.LocalPort == usb.Port && ctx.Request.IsHttps)
         {
             // the phone over USB: only with its app's key, and only the paths the phone uses
@@ -118,6 +138,7 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                 ctx.Response.StatusCode = access == UsbLink.Access.Unauthorized ? StatusCodes.Status401Unauthorized : StatusCodes.Status403Forbidden;
                 return;
             }
+            fromPhone = true;
         }
         else if (lanPort is { } wifi && ctx.Connection.LocalPort == wifi && ctx.Request.IsHttps)
         {
@@ -127,7 +148,7 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
             if (browsers is not null && ownHosts is not null)
             {
                 // the browser panel: its files, its pairing claim and its cookie (never with an Authorization header)
-                var (verdict, status, _) = BrowserPanel.Decide(lan, browsers, ownHosts(), BrowserPanel.Request.From(ctx.Request),
+                var (verdict, status, _, viewOnly) = BrowserPanel.Decide(lan, browsers, ownHosts(), BrowserPanel.Request.From(ctx.Request),
                     DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 if (verdict != BrowserPanel.Verdict.NotBrowser)
                 {
@@ -139,28 +160,40 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
                     }
                     if (verdict == BrowserPanel.Verdict.Claim)
                         ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 1024;
+                    if (viewOnly) ctx.Items[BrowserPanel.ViewOnlyItem] = true;
                     // a browser is not the phone: whatever it sends, it registers no device, sets no app version and does
                     // not mark the phone as there (approval prompts still need the phone app)
                     await next();
                     return;
                 }
             }
+            var claude = config.Get().Claude;
             var access = Lan.AuthorizeRequest(lan, ctx.Request.Method, ctx.Request.Path, origin,
-                ctx.Request.Headers.Authorization, ctx.Request.Query["token"]);
+                ctx.Request.Headers.Authorization, ctx.Request.Query["token"], claude);
             if (access == Lan.LanAccess.Denied)
             {
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return;
             }
-            if (access is Lan.LanAccess.PairingClaim or Lan.LanAccess.Webhook)
+            if (access is Lan.LanAccess.PairingClaim or Lan.LanAccess.Webhook or Lan.LanAccess.RemoteHook)
             {
-                // pairing claims and webhooks must not touch phone registry, app version or "phone connected" updates
+                // pairing claims, webhooks and remote hooks must not touch phone registry, app version or "phone connected" updates
                 if (access == Lan.LanAccess.PairingClaim)
                     ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 1024;
+                // a Claude Code hook from another machine: its cards name the machine whose key matched (never a name the
+                // request gives) and say they are remote
+                if (access == Lan.LanAccess.RemoteHook)
+                {
+                    // a Write's whole file content comes with the request; a bigger one fails and is asked on that machine
+                    ctx.Features.Get<Microsoft.AspNetCore.Http.Features.IHttpMaxRequestBodySizeFeature>()!.MaxRequestBodySize = 8 * 1024 * 1024;
+                    ctx.Items[ClaudeHook.RemoteMachineItem] = Lan.RemoteHookMachine(lan, claude, ctx.Request.Method, ctx.Request.Path,
+                        origin, ctx.Request.Headers.Authorization);
+                }
                 ctx.Response.Headers.CacheControl = "no-store";
                 await next();
                 return;
             }
+            fromPhone = access == Lan.LanAccess.Phone;
         }
         else
         {
@@ -207,20 +240,26 @@ internal sealed class RequestGate(int localPort, string[] sameOrigins, UsbLink u
             else if (ctx.Connection.LocalPort == usb.Port)
                 usb.RememberDevice(ctx.Request.Headers.Authorization, deviceId!);
         }
+        if (fromPhone) ctx.Items[PhoneItem] = true;
         // any request from the app shows the phone is there, not only a state poll: an app on the live stream polls
-        // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497)
-        if (ctx.Request.Headers.ContainsKey("X-PhoneBox-App"))
+        // nothing, and a stream that is not yet (or no longer) open must not hide the phone from a permission prompt (#497).
+        // Only from a phone port with the phone's key: the local port takes the app's headers from anyone on this computer.
+        // Not the waiting-card count either: a phone switched to another computer asks for it while it shows that
+        // computer's cards, so it is not here to answer this one's (#2169).
+        if (fromPhone && ctx.Request.Headers.ContainsKey("X-PhoneBox-App") && !ApprovalApi.IsWaiting(ctx.Request.Path))
             Interlocked.Exchange(ref ApprovalStore.PhoneLastSeen, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
         if (deviceId is not null)
         {
+            // a browser panel on this computer (/panel/?device=monitor) still shows up under its device, but without an
+            // app version: only the phone itself reports one
             var problem = PhoneRegistry.Touch(deviceId, ctx.Request.Headers["X-PhoneBox-Model"].ToString(),
                 ctx.Connection.LocalPort == usb.Port ? "USB" : ctx.Connection.LocalPort == localPort ? "local" : "Wi-Fi", ctx.Request.Headers["X-PhoneBox-WebView"].ToString(),
-                ctx.Request.Headers["X-PhoneBox-WebView-Engine"].ToString());
+                ctx.Request.Headers["X-PhoneBox-WebView-Engine"].ToString(), fromPhone ? ctx.Request.Headers["X-PhoneBox-App"].ToString() : null);
             if (problem is not null) log.LogWarning("WebView: {Problem}", problem);
         }
         // Only Android app versions are compared against the APK release in UpdateService.Status(): the iOS app has its
         // own version (e.g. 0.1.0), and storing it here would show false update prompts and reinstall the Android APK (#604).
-        if (!IsIosApp(ctx.Request.Headers) && ctx.Request.Headers.TryGetValue("X-PhoneBox-App", out var appVersion) && appVersion.ToString().Length is > 0 and < 32)
+        if (fromPhone && !IsIosApp(ctx.Request.Headers) && ctx.Request.Headers.TryGetValue("X-PhoneBox-App", out var appVersion) && appVersion.ToString().Length is > 0 and < 32)
             UpdateService.AppVersion = appVersion.ToString();
         ctx.Response.Headers.CacheControl = "no-store";
         // only the panel may be framed, and only by the settings page itself (the live preview)

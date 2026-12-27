@@ -68,8 +68,8 @@ test('dragging away from a swap target still lets the widget move to empty space
   expect((await draft(page)).widgets).toMatchObject([{ ...notes[0], x: 3, y: 3 }, notes[1]]);
 });
 
-test('an unequal-size or clipped widget cannot be a swap target', async ({ page }) => {
-  for (const target of [{ ...notes[1], w: 4 }, { ...notes[1], y: 5 }]) {
+test('a widget that shares neither the row nor the column, or a clipped one, cannot be a swap target', async ({ page }) => {
+  for (const target of [{ ...notes[1], w: 4, h: 3 }, { ...notes[1], w: 4, y: 1 }, { ...notes[1], y: 5 }]) {
     await openLayout(page, [notes[0], target]);
     await grab(page);
     await page.mouse.move(...await point(widgets(page).nth(1)));
@@ -77,6 +77,44 @@ test('an unequal-size or clipped widget cannot be a swap target', async ({ page 
     await page.mouse.up();
     expect((await draft(page)).widgets).toMatchObject([notes[0], target]);
   }
+});
+
+// #1485: two of different sizes in one row (same height) or one column (same width) change their order there
+for (const [name, held, target, after] of [
+  ['a row, the left one held', { x: 0, y: 0, w: 3, h: 2 }, { x: 3, y: 0, w: 5, h: 2 }, [{ x: 5, y: 0, w: 3 }, { x: 0, y: 0, w: 5 }]],
+  ['a row, the right one held', { x: 4, y: 0, w: 2, h: 2 }, { x: 0, y: 0, w: 4, h: 2 }, [{ x: 0, y: 0, w: 2 }, { x: 2, y: 0, w: 4 }]],
+  ['a row with a gap between them', { x: 0, y: 0, w: 2, h: 2 }, { x: 5, y: 0, w: 4, h: 2 }, [{ x: 7, y: 0, w: 2 }, { x: 0, y: 0, w: 4 }]],
+  ['a column', { x: 0, y: 0, w: 3, h: 2 }, { x: 0, y: 2, w: 3, h: 3 }, [{ x: 0, y: 3, h: 2 }, { x: 0, y: 0, h: 3 }]],
+]) test('widgets of different sizes change places in ' + name, async ({ page }) => {
+  const items = [{ ...notes[0], ...held }, { ...notes[1], ...target }];
+  await openLayout(page, items);
+  await grab(page);
+  await page.mouse.move(...await point(widgets(page).nth(1)), { steps: 8 });
+  await expect(widgets(page).nth(1)).toHaveClass(/swap-target/);
+  expect((await draft(page)).widgets).toMatchObject(items);
+  await page.mouse.up();
+  expect((await draft(page)).widgets).toMatchObject(after);
+});
+
+test('two that lie on each other in an imported page do not swap', async ({ page }) => {
+  const items = [{ ...notes[0], x: 0, w: 4 }, { ...notes[1], x: 2, w: 3 }];
+  await openLayout(page, items);
+  await page.mouse.move(...await point(widgets(page).first(), 0.2));
+  await page.mouse.down();
+  await page.mouse.move(...await point(widgets(page).nth(1), 0.8), { steps: 8 });
+  await expect(page.locator('#canvas .swap-target')).toHaveCount(0);
+  await page.mouse.up();
+  expect((await draft(page)).widgets[1]).toMatchObject(items[1]);
+});
+
+test('no swap when a third widget between the two would be in the way', async ({ page }) => {
+  const items = [{ ...notes[0], w: 2 }, { ...notes[1], x: 5, w: 4 }, { ...notes[0], id: 'mid', x: 2, w: 3 }];
+  await openLayout(page, items);
+  await grab(page);
+  await page.mouse.move(...await point(widgets(page).nth(1)), { steps: 8 });
+  await expect(page.locator('#canvas .swap-target')).toHaveCount(0);
+  await page.mouse.up();
+  expect((await draft(page)).widgets).toMatchObject(items);
 });
 
 test('cancelling a swap clears the highlight and leaves both widgets in place', async ({ page }) => {

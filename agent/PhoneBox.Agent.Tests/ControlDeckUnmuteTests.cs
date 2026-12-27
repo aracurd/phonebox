@@ -152,6 +152,47 @@ public sealed class ControlDeckUnmuteTests : IDisposable
     }
 
     [Fact]
+    public async Task AMicrophoneMissingFromAnIncompleteListingIsKept()
+    {
+        // Core Audio could not read one device: the listing leaves it out and says it is incomplete
+        var native = new MicsNative(("desk", false));
+        using var deck = Deck(native);
+        await Act(deck, "panic");
+        native.Unplug("desk");
+        native.Complete = false;
+        Assert.Equal(0, await ToUnmute(deck));
+        var unread = await Act(deck, "mics-on");
+        Assert.False(unread.Ok);
+        Assert.Equal("failed", unread.Mics); // not "none": there is one to open, it just cannot be read now
+
+        // read again: it was there all along, and is still this button's to open
+        native.Plug("desk", muted: true);
+        native.Complete = true;
+        var result = await Act(deck, "mics-on");
+        Assert.True(result.Ok);
+        Assert.Equal("unmuted", result.Mics);
+        Assert.False(native.Muted("desk"));
+    }
+
+    [Fact]
+    public async Task TheLogCountsTheMicrophonesOpenedNotTheRecordsKept()
+    {
+        var native = new MicsNative(("desk", false), ("headset", false));
+        var log = new ListLogger<ControlDeck>();
+        using var deck = new ControlDeck(new ConfigStore(_cfg), native, log, camera: new StoppedCamera());
+        await Act(deck, "panic");
+        // the headset is left out of an incomplete listing: its record stays, and only the desk microphone opens
+        native.Unplug("headset");
+        native.Complete = false;
+        var partly = await Act(deck, "mics-on");
+        Assert.False(native.Muted("desk"));
+        Assert.Contains("Unmute microphones: 1 opened again, some failed", log.Lines);
+        // the headset is still closed: the answer says so, not "unmuted"
+        Assert.False(partly.Ok);
+        Assert.Equal("failed", partly.Mics);
+    }
+
+    [Fact]
     public async Task AHoldThatEndsJustBeforeTheMuteDoesNotCountAsOpen()
     {
         // the first reading still shows the microphone open, but by the time the mute runs a hold that just expired has
@@ -215,6 +256,7 @@ public sealed class ControlDeckUnmuteTests : IDisposable
         private bool _speakerMuted;
         public volatile bool FailMute, FailUnmute;
         public volatile bool Available = true;
+        public volatile bool Complete = true;
         public Action? OnAudio;
         public System.Collections.Concurrent.ConcurrentQueue<(string Id, bool? Muted)> Calls { get; } = new();
 
@@ -233,7 +275,8 @@ public sealed class ControlDeckUnmuteTests : IDisposable
             lock (_gate)
                 return new(Available, null,
                     [new("spk", "Speakers", "output", true, 60, _speakerMuted, 0, 2, CanControl: true),
-                     .. _mics.Select(m => new DeckDevice(m.Key, m.Key, "input", false, 80, m.Value, 0, 1, CanControl: true))], []);
+                     .. _mics.Select(m => new DeckDevice(m.Key, m.Key, "input", false, 80, m.Value, 0, 1,
+                         CanControl: true))], []) { Complete = Complete };
         }
 
         public bool Device(string id, int? volume, bool? muted, int? channel = null)

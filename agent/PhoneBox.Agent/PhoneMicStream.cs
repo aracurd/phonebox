@@ -37,6 +37,18 @@ public static class ScrcpyAudio
     public static readonly string[] MicSources =
         ["mic-camcorder", "mic", "mic-unprocessed", "mic-voice-recognition", "mic-voice-communication", "voice-performance"];
 
+    /// <summary>
+    /// The source a session records from. A Bluetooth headset's microphone is reached only by the voice sources while the
+    /// phone holds the headset's call link: Android routes "mic-camcorder" (the default) and "voice-performance" to the
+    /// phone's own microphones whatever is connected, so with <see cref="PhoneMicConfig.Bluetooth"/> they become
+    /// "mic-voice-communication", which also cancels echo and noise as a call would.
+    /// </summary>
+    public static string EffectiveSource(PhoneMicConfig c)
+    {
+        var source = MicSources.Contains(c.Source) ? c.Source : "mic-camcorder";
+        return c.Bluetooth && source is "mic-camcorder" or "voice-performance" ? "mic-voice-communication" : source;
+    }
+
     public static string SocketName(int scid) => $"scrcpy_{scid:x8}";
 
     /// <summary>

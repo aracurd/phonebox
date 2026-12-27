@@ -267,7 +267,6 @@
       's.feeds.importedToast': 'Feeds imported: {added} · {categories} categories',
       's.feeds.importedUpdatedToast': 'Feeds imported: {added} ({updated} updated) · {categories} categories',
       's.feeds.skippedLimitToast': ' · {count} skipped (max {max})',
-      's.feeds.limitReached': 'Feed list is full (maximum {max} feeds)',
       's.camera.title': 'Cameras',
       's.camera.hint': 'IP cameras for the Camera widget: a name and the camera’s RTSP address (rtsp://user:password@address:554/…, from its manual or app). This computer pulls a camera with ffmpeg only while a Camera widget shows it, and sends the phone a few pictures a second (set next to each camera). The addresses stay on this computer, but while a camera runs they are visible in its process list.',
       's.camera.add': '＋ Add a camera',
@@ -446,6 +445,7 @@
       'w.checklist.save': 'Save',
       'w.checklist.cancel': 'Cancel',
       'w.checklist.done': 'Done',
+      'w.checklist.streak': 'Days in a row: {n}',
       'w.checklist.changed': 'The list was changed elsewhere',
       'w.checklist.failed': 'Could not save the change',
       'w.measuring': 'Measuring…',
@@ -460,7 +460,6 @@
       'w.noSessionsToday': 'No sessions yet today',
       'w.setDateFormat': 'Set a date as YYYY-MM-DD HH:MM',
       'w.notifyEmpty': 'Nothing yet.\nSend one with POST /api/notify',
-      'w.noMedia': 'No media playing',
       'w.noEvents': 'No upcoming events',
 
       // Settings UI
@@ -629,6 +628,7 @@
       's.display.theme.graphite': 'Graphite',
       's.display.theme.white': 'White',
       's.display.eInk': 'E-ink screen',
+      's.display.eInkContrast': 'High contrast (White theme)',
       's.ap.widgetSettingsTab': 'Settings',
       's.ap.widgetAppearanceTab': 'Appearance',
       's.ap.useGlobalFill': 'Use global widget fill',
@@ -777,6 +777,7 @@
       's.opencode.hint': 'OpenCode permission prompts and agent questions reach the phone while its background service is running. Off until you turn it on here. Allow always saves the requested pattern for the project, so it arms only after a short countdown.',
       's.opencode.askOnPhone': 'Ask on the phone',
       's.opencode.sessions': 'Show OpenCode sessions',
+      's.opencode.chat': 'Let the phone send a prompt to an OpenCode session (off by default; the prompt rides a JSON body, about 16 KB)',
       's.opencode.countdown': 'Seconds before Allow always can be pressed (0 = at once)',
       's.opencode.watchWsl': 'Also watch OpenCode in WSL (stopped distros are never started for this)',
       's.approvals.cursor': 'Cursor',
@@ -800,6 +801,7 @@
       's.display.wallpaperSaved': 'Wallpaper saved.',
       's.display.wallpaperRemoved': 'Wallpaper removed.',
       's.opencode.shareSessionTitles': 'Show OpenCode session titles on the phone (OpenCode draws them from the conversation)',
+      's.opencode.shareConversation': 'Show the OpenCode conversation on the phone (recent prompts and replies from the local service)',
       's.approvals.title': 'AI coding agent permission prompts',
       's.approvals.hint': 'When Codex or Claude Code asks for permission, the phone shows the request with <b>Allow</b> and <b>Deny</b>. Install the hook for each agent you use; existing hook files are preserved and backed up.',
       's.approvals.confirmHighRiskSecondTap': 'Confirm high-risk Allow with a second tap',
@@ -810,21 +812,41 @@
       's.approvals.hookRemoved': '{agent} hook removed',
       's.approvals.hookError': 'Could not change the hook',
       's.approvals.codexTrust': 'Required once: start a new Codex session, then trust the PhoneBox hook in <b>Settings › Hooks</b> (desktop) or <code>/hooks</code> (CLI).',
-      's.claude.title': 'Claude Code permission prompts',
+      's.codex.questions': 'Allow local apps to ask questions via ask_on_phone. Enable phone prompts and save first.',
+      's.codex.typed': 'Allow typed replies. The caller receives the text. Never enter passwords or codes.',
+      's.codex.copy': 'Copy private MCP address',
+      's.codex.private': 'The address contains a secret. Paste it only into a trusted MCP client.',
+      's.codex.setup': 'Manage Codex MCP',
+      's.codex.install': 'Install MCP',
+      's.codex.remove': 'Remove MCP',
+      's.codex.installed': 'Registered',
+      's.codex.conflict': 'The phonebox entry differs or is disabled. Check it in Codex.',
+      's.codex.failed': 'Cannot manage MCP. Check the Codex CLI.',
+      's.codex.cli': 'Install adds phonebox to your Codex CLI profile. Codex reads the key from PHONEBOX_MCP_KEY.',
+      's.codex.launch': 'With the default PhoneBox config, start Codex in a new PowerShell window.',
+      's.codex.missing': 'Requires Codex CLI 0.174.0 or later.',
+      's.codex.removeConfirm': 'Remove the entire phonebox entry from this Codex CLI profile, including settings the CLI does not show?',
       's.claude.installHook': 'Install hook',
       's.claude.removeHook': 'Remove hook',
       's.claude.askOnPhone': 'Ask on the phone',
+      's.approvals.dshHint': 'DSH has no hook file: install the DSH phone-bridge plugin in DSH and turn this on. The computer\'s own approval and the phone are asked at the same time and the first answer wins; without a phone, or with no answer, DSH asks in its own approval UI. DSH\'s approval request carries no command or file, so the phone shows the tool and DSH\'s reason only: an Allow there approves without showing what will run.',
+      's.approvals.dshTimeout': 'Seconds to answer before DSH\'s own approval takes over (the computer and the phone are asked at the same time; the first answer wins)',
+      's.approvals.dshTimeoutHint': 'The plugin has its own limit (timeoutMs, 80 seconds by default): a longer value here does not keep the phone able to answer past it.',
+'s.approvals.dshSessions': 'Show DSH sessions on the AI sessions widget',
+'s.approvals.dshTitles': 'Show DSH session titles on the phone (DSH draws them from your first prompt)',
+      's.approvals.dshHome': 'DSH home folder (empty = DSH_HOME, else ~/.dsh)',
+      's.approvals.dshConversation': 'Show the conversation on the phone (the session log holds your prompts and replies)',
       's.claude.timeout': 'Seconds to answer before the terminal takes over',
       's.quotas.title': 'AI quotas & CodexBar',
       's.quotas.codexLive': 'Read live Codex quotas with the Codex CLI',
-      's.quotas.codexLiveHint': 'Runs codex in the background every few minutes while a page shows Codex quotas (off by default). The Codex CLI manages its own sign-in and may refresh it.',
+      's.quotas.grokCli': 'Read Grok Build quotas with the Grok CLI',
       's.quotas.lead': 'Choose which AI coding services to track and show on the panel, and configure rotation.',
       's.quotas.tracked': 'Tracked AI services',
       's.quotas.sharedHint': 'Clock, AI quotas and CodexBar widgets follow this list unless a widget has its own Providers list. The Quota ring picker offers only these (plus Cursor), and a ring keeps the provider it already shows.',
       's.w.followProviders': 'Follow my AI providers',
       's.w.followProvidersHint': 'Shows the services ticked under “Tracked AI services” in Settings. Untick to choose this widget\'s own.',
       's.quotas.rotate': 'Rotate providers automatically',
-      's.quotas.grokHint': 'Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox reads that token without refreshing it, and asks Grok only while an enabled page shows Grok quotas.',
+      's.quotas.grokHint': 'Grok uses the Grok CLI sign-in on this computer (grok login). PhoneBox sends a live xAI token to Grok without refreshing it. A Grok Build sign-in uses grok usage only after that is turned on here, and only while an enabled page shows Grok quotas.',
       's.quotas.vibeHint': 'Mistral Vibe uses the Vibe CLI sign-in on this computer (vibe --setup or MISTRAL_API_KEY). PhoneBox reads that key without refreshing it, and asks api.mistral.ai only while an enabled page shows Vibe quotas.',
       's.quotas.pageSize': 'Cards at a time',
       's.quotas.pageSizeHint': '0 = show all',
@@ -1212,6 +1234,7 @@
       's.adv.log': 'Log',
       's.kiosk.pin': 'Pin the panel: Home and Recents stay on it (Android asks once; hold Back and Overview together to unpin)',
       's.kiosk.homeScreen': 'Use the panel as the phone\'s home screen: it starts after a reboot and Home returns to it (turn off to get your launcher back)',
+      's.kiosk.callScreen': 'Open the call screen when an app on the phone rings: an internet call (Telegram, WhatsApp and other calling apps) opens over the panel instead of staying a notification (needs Notification access on the phone)',
       's.kiosk.keepAwake': 'Keep the phone awake: turn off Android\'s screen saver (it starts on the charger) and keep the screen on while plugged in (set over USB)',
       's.kiosk.openOnConnect': 'Open PhoneBox when the phone is plugged in: wake the phone and bring the panel to the front whenever it connects over USB (turn off to open it yourself, for a phone you also use for app testing)',
       's.kiosk.followLock': 'Follow the computer lock: turn the phone screen off when macOS locks; wake it and open PhoneBox when macOS unlocks (ADB required; unlock phones secured by a PIN or password manually)',
@@ -1277,20 +1300,11 @@
       's.obs.enable': 'Connect to OBS (for the <b>OBS</b> widget, the On air widget and rules)',
       's.obs.hint': 'In OBS: Tools › WebSocket Server Settings › <i>Enable WebSocket server</i>; copy the password from <i>Show Connect Info</i>.',
       's.battery.leadTail': 'where it comes from: a <b>smart plug in Home Assistant</b> (the phone on its own charger), or two <b>shortcuts</b>, for example <code>uhubctl</code> for a USB hub with switchable ports. Without USB power the panel keeps running over Wi-Fi.',
-      's.claude.hint': 'When Claude Code asks for permission (run a command, edit a file…), the phone shows the request with <b>Allow</b> and <b>Deny</b>. If the phone is not connected or nobody answers in time, Claude Code asks in the terminal as usual. This needs a small hook in <code>~/.claude/settings.json</code>; PhoneBox adds it for you (a backup is kept next to the file).',
       's.wifi.lead': 'Pair a phone by plugging it in once over USB after turning this on (and restarting), or without a cable: <b>Pair a phone over Wi-Fi</b> shows a QR code to scan with the phone\'s camera. The phone then talks HTTPS to this PC, trusts only this PC\'s certificate and has to present a secret key. The phone and this PC must be on the same network &mdash; or both on <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, which also works from another place or across separate Wi-Fi networks. Windows Firewall asks once &mdash; allow it (tick the network type Tailscale uses, too).',
       's.upd.checksBefore': 'Checks',
       's.upd.checksAfter': 'on GitHub every 6 hours. The phone app is installed over USB without a prompt on the phone; the agent replaces its own files and restarts.',
-      's.wh.payloadHint': 'JSON payloads may carry',
       's.k.argsPlaceholderWindows': 'e.g. -d D:\\Projects claude',
       's.k.argsPlaceholderUnix': 'e.g. --new-window ~/Projects',
-      's.ap.fontOriginal': 'Original font',
-      's.ap.fontSans': 'Sans-serif',
-      's.ap.fontRounded': 'Rounded',
-      's.ap.fontCondensed': 'Condensed',
-      's.ap.fontSerif': 'Serif',
-      's.ap.fontMono': 'Monospace',
-      's.r.matchTime': '22:00-07:00',
       's.restartApplyTitle': 'Wi-Fi settings change after a restart',
       's.ap.inheritFont': 'Inherit ({font})',
       's.battery.leadHead': 'A phone that is plugged in all the time wears its battery out. PhoneBox can keep it between two',
@@ -1312,7 +1326,7 @@
       "s.display.widgetFill": "Widget arka plan dolgusu",
       's.phoneMic.title': 'Telefon mikrofonu',
       's.phoneMic.enable': 'Telefonun mikrofonunu bilgisayar mikrofonu olarak kullan',
-      's.phoneMic.hint': 'Telefonun mikrofonu VB-CABLE gibi sanal bir kabloya çalınır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
+      's.phoneMic.hint': 'Telefonun mikrofon sesi VB-CABLE gibi sanal bir kabloya aktarılır; uygulamalar kablonun diğer ucunu (CABLE Output) mikrofon olarak seçer. Kur, kabloyu denetler, eksikse scrcpy-server 5.0.1\'i GitHub\'dan indirir ve mikrofonu açar. Telefon USB ile bağlı olmalı. Diğer seçenekler: Gelişmiş › JSON (phoneMic).',
       's.phoneMic.setup': 'Kur',
       's.phoneMic.settingUp': 'Kuruluyor…',
       's.phoneMic.saveFirst': 'Önce diğer değişikliklerinizi kaydedin ya da geri alın, sonra Kur\'a basın.',
@@ -1332,11 +1346,11 @@
       'panel.stay': 'Kal',
       'panel.goNow': 'Şimdi git',
       'panel.nobodyAround': 'Kimse yok',
-      'panel.done': 'Tamamlandı',
+      'panel.done': 'Bitti',
       'panel.pageSwitch': 'Sayfa geçişi',
       'panel.switchingTo': '{target} sayfasına geçiliyor',
       'panel.backTo': '{target} sayfasına dönülüyor',
-      'panel.moreWaiting': '{n} kişi daha bekliyor',
+      'panel.moreWaiting': '{n} istek daha bekliyor',
       'panel.pagePause': 'Sayfa geçişini duraklat',
       'panel.pagePaused': 'Sayfa geçişi duraklatıldı (devam için dokunun)',
       'panel.pagePausedWait': 'sayfa duraklatıldı',
@@ -1505,7 +1519,7 @@
       's.feeds.add': '＋ Akış ekle',
       's.feeds.hint': 'Haber akışları widget\'ı için RSS veya Atom akışları. Bu bilgisayar her birini en fazla 15 dakikada bir, yalnızca bir sayfada Haber akışları widget\'ı varken çeker; adresler burada kalır.',
       's.camera.title': 'Kameralar',
-      's.camera.hint': 'Kamera widget\'ı için IP kameralar: bir ad ve kameranın RTSP adresi (rtsp://kullanıcı:parola@adres:554/…, kılavuzunda ya da uygulamasında yazar). Bu bilgisayar bir kamerayı yalnızca bir Kamera widget\'ı onu gösterirken ffmpeg ile çeker ve telefona saniyede birkaç görüntü gönderir. Adresler bu bilgisayarda kalır, ancak bir kamera çalışırken işlem listesinde görünür.',
+      's.camera.hint': 'Kamera widget\'ı için IP kameralar: bir ad ve kameranın RTSP adresi (rtsp://kullanıcı:parola@adres:554/…, kılavuzunda ya da uygulamasında yazar). Bu bilgisayar bir kamerayı yalnızca bir Kamera widget\'ı onu gösterirken ffmpeg ile çeker ve telefona saniyede birkaç görüntü gönderir (her kameranın yanında ayarlanır). Adresler bu bilgisayarda kalır, ancak bir kamera çalışırken işlem listesinde görünür.',
       's.camera.add': '＋ Kamera ekle',
       's.camera.ffmpeg': 'ffmpeg (tam yol; boş = PATH içinde ara)',
       's.camera.name': 'Ad, örn. Ön kapı',
@@ -1558,12 +1572,12 @@
       'w.discord.soundsJoin': 'Ses çalmak için bir ses kanalına katılın',
       'w.discord.soundsNone': 'Burada çalınacak ses yok',
       'w.discord.soundsUnavailable': 'Discord\'un ses panosu kullanılamıyor',
-      'w.discord.soundsControl': 'Ses çalmak için bileşenin Kontrol seçeneğini açın',
+      'w.discord.soundsControl': 'Ses çalmak için widget\'ın Kontrol seçeneğini açın',
       'w.discord.addWidget': 'Bir sayfaya Discord widget\'ı ekle',
       'w.discord.openInDiscord': 'Discord\'da aç',
       'w.discord.noMessages': 'Henüz mesaj yok',
       'w.discord.turnOn': 'Discord\'u Ayarlar › Genel bölümünden açın',
-      'w.discord.failed': 'Discord bunu yapmadı',
+      'w.discord.failed': 'Discord isteği yerine getirmedi',
       'w.discord.otherServer': 'Diğer',
       'w.discord.channel': '{n} kanal',
       'w.discord.channels': '{n} kanal',
@@ -1575,9 +1589,9 @@
       's.discord.allowControl': 'Kısayolların ve özel widget\'ların Discord\'u Discord widget\'ı olmadan kontrol etmesine izin ver',
       's.discord.allowControlHint': 'Ajanın /api/discord eylemleri için: sessize alma, sağırlaştırma, giriş modu, ayrılma ve katılma. Kapalı: yalnızca etkin bir sayfada Kontrol\'ü açık bir Discord widget\'ı varken çalışırlar. Açık: widget olmadan da çalışırlar. Her iki durumda da yalnızca widget değil, ajanı çağırabilen her şey bunları kullanabilir: eşleştirilmiş telefon (USB veya Wi-Fi) ve bu bilgisayardaki programlar.',
       's.discord.screenShare': 'Discord ekran paylaşımını telefondan başlat ve durdur',
-      's.discord.screenShareHint': 'Discord\'dan ekran paylaşımı başlatma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Paylaşım görünümü telefonda açıkken PhoneBox bu bilgisayarda penceresi olan uygulamaları listeler (yalnızca adları). Neyi doğrudan paylaşabileceğine Discord karar verir; diğerleri için bilgisayardaki seçicisini kullanın. Kontrol\'ü açık bir Discord widget\'ı de gerekir.',
+      's.discord.screenShareHint': 'Discord\'dan ekran paylaşımı başlatma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Paylaşım görünümü telefonda açıkken PhoneBox bu bilgisayarda penceresi olan uygulamaları listeler (yalnızca adları). Neyi doğrudan paylaşabileceğine Discord karar verir; diğerleri için bilgisayardaki seçicisini kullanın. Kontrol\'ü açık bir Discord widget\'ı da gerekir.',
       's.discord.chat': 'Discord sohbetini ve yeni mesaj noktalarını telefonda göster (salt okunur)',
-      's.discord.chatHint': 'Discord widget\'ında açtığınız kanalların — ve ekranda Discord hızlı görünüm widget\'ı varken seçili sohbetin ya da aktif ses kanalı veya aramanızın — metnini telefona gönderir. Discord\'dan mesajları okuma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Metin yalnızca bellekte kalır (asla dosyada ya da günlükte değil) ve Discord bağlantısı kesildiğinde ya da bu kapatıldığında silinir. Reddederseniz yalnızca sohbet kapalı kalır.',
+      's.discord.chatHint': 'Discord widget\'ında açtığınız kanalların — ve ekranda Discord hızlı bakış widget\'ı varken seçili sohbetin ya da aktif ses kanalı veya aramanızın — metnini telefona gönderir. Discord\'dan mesajları okuma izni ister, bu yüzden Discord PhoneBox\'ı bir kez daha onaylamanızı ister. Metin yalnızca bellekte kalır (asla dosyada ya da günlükte değil) ve Discord bağlantısı kesildiğinde ya da bu kapatıldığında silinir. Reddederseniz yalnızca sohbet kapalı kalır.',
       'w.steam.turnOn': 'Steam\'i Ayarlar › Genel bölümünden bağlayın',
       'w.steam.stale': 'Steam yenilenemedi; eski veriler gösteriliyor',
       'w.steam.onlineCount': '{online} çevrimiçi · {total} arkadaş',
@@ -1696,7 +1710,6 @@
       'w.noSessionsToday': 'Bugün henüz oturum yok',
       'w.setDateFormat': 'Tarihi YYYY-AA-GG SS:DD olarak ayarlayın',
       'w.notifyEmpty': 'Henüz bir şey yok.\nPOST /api/notify ile gönderin',
-      'w.noMedia': 'Medya oynatılmıyor',
       'w.noEvents': 'Yaklaşan etkinlik yok',
 
       's.phoneStatus': 'Telefon…',
@@ -1825,7 +1838,7 @@
       's.display.finishToastSec': 'Bitti mesajı ne kadar kalsın (saniye)',
       's.display.finishToastSec.tap': 'Dokunulana kadar',
       's.r.sound': 'Ses',
-      's.r.soundHint': 'Görünüm ayarlarında bildirim sesi kapalı olsa bile ses çalar',
+      's.r.soundHint': 'Ekran ayarlarında bildirim sesi kapalı olsa bile ses çalar',
       's.display.finishSoundVolume': 'Ses seviyesi (telefonun medya ses seviyesinin %\'si)',
       's.display.volumeKeys': 'Telefonun ses tuşları sayfa değiştirsin',
       's.display.autoBrightness': 'Parlaklık ortamı izlesin (ışık sensörü)',
@@ -1859,6 +1872,7 @@
       's.opencode.askOnPhone': 'Telefonda sor',
       's.opencode.sessions': 'OpenCode oturumlarını göster',
       's.opencode.shareSessionTitles': 'OpenCode oturum başlıklarını telefonda göster (OpenCode başlıkları sohbetten türetir)',
+      's.opencode.shareConversation': 'OpenCode sohbetini telefonda göster (yerel hizmetteki son istemler ve yanıtlar)',
       's.opencode.watchWsl': 'OpenCode\'u WSL içinde de izle (kapalı dağıtımlar bunun için asla başlatılmaz)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Cursor için telefonda sor',
@@ -1890,13 +1904,33 @@
       's.approvals.hookRemoved': '{agent} kancası kaldırıldı',
       's.approvals.hookError': 'Kanca değiştirilemedi',
       's.approvals.codexTrust': 'Bir kez gerekli: yeni bir Codex oturumu başlatın, ardından PhoneBox kancasına <b>Settings › Hooks</b> (masaüstü) veya <code>/hooks</code> (CLI) içinden güvenin.',
-      's.claude.title': 'Claude Code izin istemleri',
+      's.codex.questions': 'Yerel uygulamalar ask_on_phone ile soru sorabilsin. Önce telefonda istekleri etkinleştirip kaydedin.',
+      's.codex.typed': 'Yazılı yanıtlara izin verin. Metni soruyu soran uygulama alır. Parola veya kod girmeyin.',
+      's.codex.copy': 'Gizli MCP adresini kopyala',
+      's.codex.private': 'Adres gizli bir anahtar içerir. Yalnızca güvendiğiniz bir MCP istemcisine yapıştırın.',
+      's.codex.setup': 'Codex MCP ayarları',
+      's.codex.install': 'MCP kur',
+      's.codex.remove': 'MCP kaldır',
+      's.codex.installed': 'Kayıtlı',
+      's.codex.conflict': 'phonebox kaydı farklı veya devre dışı. Codex içinde kontrol edin.',
+      's.codex.failed': 'MCP yönetilemiyor. Codex CLI aracını kontrol edin.',
+      's.codex.cli': 'Kurulum, Codex CLI profilinize phonebox kaydını ekler. Codex anahtarı PHONEBOX_MCP_KEY değişkeninden okur.',
+      's.codex.launch': 'Varsayılan PhoneBox yapılandırmasıyla Codex’i yeni bir PowerShell penceresinde başlatın.',
+      's.codex.missing': 'Codex CLI 0.174.0 veya üzeri gerekir.',
+      's.codex.removeConfirm': 'Bu Codex CLI profilinden phonebox kaydı, CLI’ın göstermediği ayarlar da dahil olmak üzere tümüyle kaldırılsın mı?',
       's.claude.installHook': 'Kancayı yükle',
       's.claude.removeHook': 'Kancayı kaldır',
       's.claude.askOnPhone': 'Telefonda sor',
+      's.approvals.dshHint': 'DSH\'de kanca dosyası yoktur: DSH\'ye phone-bridge eklentisini kurun ve bunu açın. Bilgisayarın kendi onayı ile telefon aynı anda sorulur ve ilk yanıt kazanır; telefon yoksa ya da yanıt gelmezse DSH kendi onay penceresinde sorar. DSH\'nin isteği komut veya dosya taşımaz, bu yüzden telefonda yalnızca araç ve DSH\'nin nedeni görünür: oradaki İzin ver, neyin çalışacağını göstermeden onaylar.',
+      's.approvals.dshTimeout': 'DSH onayı devralmadan önce yanıt için saniye (bilgisayar ve telefon aynı anda sorulur; ilk yanıt kazanır)',
+      's.approvals.dshTimeoutHint': 'Eklentinin kendi sınırı vardır (timeoutMs, varsayılan 80 saniye): buradaki daha büyük bir değer telefonu onun ötesinde yanıt verebilir tutmaz.',
+      's.approvals.dshSessions': 'DSH oturumlarını yapay zekâ oturumları bileşeninde göster',
+      's.approvals.dshTitles': 'DSH oturum başlıklarını telefonda göster (DSH bunları ilk isteminizden üretir)',
+      's.approvals.dshHome': 'DSH ana klasörü (boş = DSH_HOME, değilse ~/.dsh)',
+      's.approvals.dshConversation': 'Konuşmayı telefonda göster (oturum günlüğü istemlerinizi ve yanıtları saklar)',
       's.quotas.title': 'AI kotaları & CodexBar',
       's.quotas.codexLive': 'Codex CLI ile canlı Codex kotalarını oku',
-      's.quotas.codexLiveHint': 'Bir sayfa Codex kotalarını gösterirken birkaç dakikada bir arka planda codex çalıştırır (varsayılan olarak kapalı). Codex CLI kendi oturumunu yönetir ve yenileyebilir.',
+      's.quotas.grokCli': 'Grok Build kotalarını Grok CLI ile oku',
       's.conn.title': 'Telefon bağlantısı',
       's.conn.phoneToUse': 'Kullanılacak telefon',
       's.conn.installApp': 'Telefon uygulamasını yükle',
@@ -2375,7 +2409,6 @@
       'w.noSessionsToday': 'Heute noch keine Sitzungen',
       'w.setDateFormat': 'Datum als JJJJ-MM-TT SS:MM angeben',
       'w.notifyEmpty': 'Noch nichts.\nMit POST /api/notify senden',
-      'w.noMedia': 'Keine Medienwiedergabe',
       'w.noEvents': 'Keine anstehenden Termine',
 
       's.phoneStatus': 'Telefon…',
@@ -2537,7 +2570,9 @@
       's.opencode.hint': 'OpenCode-Berechtigungsanfragen und Agent-Fragen erreichen das Telefon, während der Hintergrunddienst läuft. Aus, bis Sie es hier einschalten. „Immer erlauben“ speichert das angefragte Muster für das Projekt, darum wird der Knopf erst nach kurzem Countdown freigeschaltet.',
       's.opencode.askOnPhone': 'Auf dem Telefon fragen',
       's.opencode.sessions': 'OpenCode-Sitzungen zeigen',
+      's.opencode.chat': 'Dem Telefon erlauben, eine Eingabe an eine OpenCode-Sitzung zu senden (standardmäßig aus; die Eingabe läuft als JSON-Body, etwa 16 KB)',
       's.opencode.shareSessionTitles': 'OpenCode-Sitzungstitel auf dem Telefon zeigen (OpenCode leitet sie aus dem Gespräch ab)',
+      's.opencode.shareConversation': 'OpenCode-Gespräch auf dem Telefon zeigen (letzte Eingaben und Antworten des lokalen Dienstes)',
       's.opencode.watchWsl': 'OpenCode auch in WSL beobachten (gestoppte Distributionen werden dafür nie gestartet)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Bei Cursor auf dem Telefon fragen',
@@ -2560,13 +2595,19 @@
       's.display.wallpaperSaved': 'Hintergrundbild gespeichert.',
       's.display.wallpaperRemoved': 'Hintergrundbild entfernt.',
       's.opencode.countdown': 'Sekunden, bis „Immer erlauben“ gedrückt werden kann (0 = sofort)',
-      's.claude.title': 'Claude Code Berechtigungen',
       's.claude.installHook': 'Hook installieren',
       's.claude.removeHook': 'Hook entfernen',
       's.claude.askOnPhone': 'Auf dem Telefon fragen',
+      's.approvals.dshHint': 'DSH hat keine Hook-Datei: das phone-bridge-Plugin in DSH installieren und dies einschalten. Die eigene Freigabe des Computers und das Telefon werden gleichzeitig gefragt, und die erste Antwort gewinnt; ohne Telefon oder ohne Antwort fragt DSH in seiner eigenen Freigabe. DSHs Anfrage enthält weder Befehl noch Datei, daher zeigt das Telefon nur das Werkzeug und DSHs Begründung: Erlauben dort genehmigt, ohne zu zeigen, was ausgeführt wird.',
+      's.approvals.dshTimeout': 'Sekunden bis zur Antwort, bevor DSHs eigene Freigabe übernimmt (Computer und Telefon werden gleichzeitig gefragt; die erste Antwort gewinnt)',
+      's.approvals.dshTimeoutHint': 'Das Plugin hat sein eigenes Limit (timeoutMs, standardmäßig 80 Sekunden): ein größerer Wert hier hält das Telefon nicht länger antwortfähig.',
+      's.approvals.dshSessions': 'DSH-Sitzungen im KI-Sitzungen-Widget zeigen',
+      's.approvals.dshTitles': 'DSH-Sitzungstitel auf dem Telefon zeigen (DSH leitet sie aus Ihrer ersten Eingabe ab)',
+      's.approvals.dshHome': 'DSH-Hauptordner (leer = DSH_HOME, sonst ~/.dsh)',
+      's.approvals.dshConversation': 'Die Unterhaltung auf dem Telefon zeigen (das Sitzungsprotokoll enthält Ihre Eingaben und Antworten)',
       's.quotas.title': 'KI-Kontingente & CodexBar',
       's.quotas.codexLive': 'Live-Codex-Kontingente mit der Codex-CLI lesen',
-      's.quotas.codexLiveHint': 'Führt codex alle paar Minuten im Hintergrund aus, solange eine Seite Codex-Kontingente anzeigt (standardmäßig aus). Die Codex-CLI verwaltet ihre Anmeldung selbst und kann sie erneuern.',
+      's.quotas.grokCli': 'Grok-Build-Kontingente mit der Grok-CLI lesen',
       's.conn.title': 'Telefonverbindung',
       's.conn.phoneToUse': 'Verwendetes Telefon',
       's.conn.installApp': 'Telefon-App installieren',
@@ -2661,20 +2702,20 @@
       's.idx.nav': 'Paramètres',
       's.phoneMic.title': 'Micro du téléphone',
       's.phoneMic.enable': 'Utiliser le micro du téléphone comme micro de l\'ordinateur',
-      's.phoneMic.hint': 'Le micro du téléphone est joué dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
+      's.phoneMic.hint': 'Le son du micro du téléphone est envoyé dans un câble virtuel comme VB-CABLE ; les applications choisissent l\'autre extrémité du câble (CABLE Output) comme micro. Configurer vérifie le câble, télécharge scrcpy-server 5.0.1 depuis GitHub s\'il manque et active le micro. Le téléphone doit être branché en USB. Autres options : Avancé › JSON (phoneMic).',
       's.phoneMic.setup': 'Configurer',
       's.phoneMic.settingUp': 'Configuration…',
       's.phoneMic.saveFirst': 'Enregistrez ou annulez d\'abord vos autres modifications, puis appuyez sur Configurer.',
       's.phoneMic.setupFailed': 'Impossible de joindre l\'agent.',
       's.phoneMic.startMuted': 'Démarrer en sourdine',
-      's.phoneMic.toggle': 'Couper / rétablir le son',
+      's.phoneMic.toggle': 'Couper / réactiver le micro',
       's.phoneMic.muteNote': 'La sourdine coupe le micro seulement sur cet ordinateur ; tant que le micro du téléphone est activé, le téléphone continue d\'enregistrer. Désactivez-le pour arrêter l\'enregistrement.',
-      's.phoneMic.reconnects': 'reconnecté {n}×, la dernière en {ms} ms',
-      'lang.auto': 'Langue du système',
+      's.phoneMic.reconnects': 'reconnecté {n}×, dernière reconnexion en {ms} ms',
+      'lang.auto': 'Comme le système',
       'lang.label': 'Langue',
 
       'panel.allPages': 'Toutes les pages',
-      'panel.overviewHint': 'touchez pour ouvrir · touches de volume pour naviguer · appui long pour revenir ici',
+      'panel.overviewHint': 'touchez pour ouvrir · touches de volume pour naviguer · appui long sur une page pour revenir ici',
       'panel.close': 'Fermer',
       'panel.dismiss': 'Ignorer',
       'panel.dismissWebview': 'Fermer l\'avis WebView',
@@ -2687,7 +2728,7 @@
       'panel.backTo': 'Retour à {target}',
       'panel.moreWaiting': '{n} de plus en attente',
       'panel.pagePause': 'Mettre en pause le changement de page',
-      'panel.pagePaused': 'Changement de page en pause (toucher pour reprendre)',
+      'panel.pagePaused': 'Changement de page en pause (touchez pour reprendre)',
       'panel.pagePausedWait': 'page en pause',
 
       'panel.pcNotConnected': 'PC non connecté',
@@ -2696,8 +2737,8 @@
       'panel.wake': 'Réveiller le PC',
       'panel.waking': 'Réveil en cours…',
       'panel.wakeFailed': 'Pas de réveil. Ne fonctionne que sur le réseau du PC lui-même ; vérifiez le BIOS et les réglages de la carte réseau (guide PhoneBox : Wake-on-LAN).',
-      'panel.offlineHelp': 'L\'agent PhoneBox est-il lancé ? Branchez le câble USB ou jumelez en Wi-Fi : dans les paramètres PhoneBox sur l\'ordinateur, choisissez Wi-Fi & Tailscale › Jumeler un téléphone en Wi-Fi et scannez le QR code.',
-      'panel.webviewWarn': 'WebView obsolète — mettez à jour Android System WebView ou Google Chrome.',
+      'panel.offlineHelp': 'L\'agent PhoneBox est-il lancé ? Branchez le câble USB ou jumelez en Wi-Fi : dans les paramètres PhoneBox sur l\'ordinateur, choisissez Wi-Fi & Tailscale › Jumeler un téléphone en Wi-Fi et scannez le QR code avec l\'appareil photo de ce téléphone.',
+      'panel.webviewWarn': 'WebView obsolète — mettez à jour Android System WebView ou Google Chrome pour que les widgets s\'affichent à la bonne taille.',
       'panel.switchingPc': 'Passage à {name}…',
       'panel.otherComputer': 'l\'autre ordinateur',
       'panel.computer': 'Ordinateur',
@@ -2706,7 +2747,7 @@
       'panel.endAll': 'Tout terminer',
       'panel.endAllN': 'Tout terminer ({n})',
       'panel.confirm': 'Confirmer',
-      'panel.tapToConfirm': 'Appuyez encore pour confirmer',
+      'panel.tapToConfirm': 'Touchez à nouveau pour confirmer',
       'panel.instanceOne': '{n} instance',
       'panel.instanceMany': '{n} instances',
       'panel.systemProcess': 'processus système',
@@ -2748,7 +2789,7 @@
       'panel.pcNoAnswer': 'Le PC n\'a pas répondu',
       'panel.valueRefused': 'Le PC a refusé ce nombre',
       'panel.rulesPausedUntil': 'Règles en pause jusqu\'à {time} · reprendre',
-      'panel.pauseRules1h': 'Pause règles 1 h',
+      'panel.pauseRules1h': 'Suspendre les règles 1 h',
       'panel.aod': 'AOD',
       'panel.aodExit': 'Quitter l\'AOD',
       'panel.aodHint': 'Écran toujours allumé : l\'heure et la météo, jusqu\'à ce que vous l\'éteigniez',
@@ -2767,7 +2808,7 @@
       'time.yesterday': 'Hier',
       'pace.limitReached': 'Limite atteinte',
       'pace.plentyLeft': 'Large marge',
-      'pace.fullIn': 'À ce rythme : plein dans {dur}',
+      'pace.fullIn': 'À ce rythme : épuisé dans {dur}',
       'pace.ahead': 'En avance',
       'pace.onPace': 'Dans les temps',
 
@@ -2776,7 +2817,7 @@
       'w.lyrics.title': 'Paroles synchronisées',
       'w.lyrics.idle': 'Rien en cours de lecture',
       'w.lyrics.loading': 'Recherche des paroles…',
-      'w.lyrics.off': 'Active « Chercher les paroles sur LRCLIB » dans les options de ce widget',
+      'w.lyrics.off': 'Activez « Chercher les paroles sur LRCLIB » dans les options de ce widget',
       'w.lyrics.error': 'Paroles indisponibles pour le moment',
       'w.lyrics.notFound': 'Aucune parole trouvée pour ce morceau',
       'w.lyrics.instrumental': 'Instrumental',
@@ -2819,7 +2860,7 @@
       'w.camera.busy': 'Trop de caméras en même temps',
       'w.camera.save': 'Enregistrez cette page pour voir la caméra',
       'w.spectrum.waiting': 'En attente du son du PC…',
-      'w.spectrum.unavailable': 'Impossible de capter le son du PC (Windows, ou Linux avec les niveaux sonores activés)',
+      'w.spectrum.unavailable': 'Impossible de capter le son du PC (Windows, ou Linux avec « Afficher les niveaux sonores sous Linux » activé)',
       'w.spectrum.save': 'Enregistrez cette page pour voir le son du PC',
       's.photos.title': 'Cadre photo',
       's.photos.hint': 'Pour le widget Cadre photo : un dossier de photos sur cet ordinateur. Un dossier OneDrive, Dropbox ou iCloud synchronisé convient aussi ; les photos qui ne sont que dans le cloud sont ignorées. Sous Windows et macOS, les grandes photos sont réduites ici avant d\'aller au téléphone, et le chemin reste sur cet ordinateur.',
@@ -2842,7 +2883,7 @@
       's.js.immichNone': 'Aucun album sur ce serveur',
       's.js.immichFailed': 'Vérification impossible',
       'w.upNext': 'À suivre',
-      'w.nowPlaying': 'En cours de lecture',
+      'w.nowPlaying': 'Lecture en cours',
       'w.mediaSwitch': 'Basculer entre l’ordinateur et le téléphone',
       'w.nothingPlaying': 'Aucune lecture en cours',
       'w.feeds.addInSettings': 'Ajoutez un flux dans Paramètres › Général',
@@ -2854,7 +2895,7 @@
       's.feeds.add': '＋ Ajouter un flux',
       's.feeds.hint': 'Flux RSS ou Atom pour le widget Flux d\'actualités. Cet ordinateur récupère chacun au plus toutes les 15 minutes, seulement quand une page affiche un widget Flux d\'actualités ; les adresses restent ici.',
       's.camera.title': 'Caméras',
-      's.camera.hint': 'Caméras IP pour le widget Caméra : un nom et l’adresse RTSP de la caméra (rtsp://utilisateur:motdepasse@adresse:554/…, dans sa notice ou son appli). Cet ordinateur ne récupère une caméra avec ffmpeg que pendant qu’un widget Caméra l’affiche, et envoie au téléphone quelques images par seconde. Les adresses restent sur cet ordinateur, mais pendant qu’une caméra tourne elles sont visibles dans sa liste de processus.',
+      's.camera.hint': 'Caméras IP pour le widget Caméra : un nom et l’adresse RTSP de la caméra (rtsp://utilisateur:motdepasse@adresse:554/…, dans sa notice ou son appli). Cet ordinateur ne récupère une caméra avec ffmpeg que pendant qu’un widget Caméra l’affiche, et envoie au téléphone quelques images par seconde (à régler à côté de chaque caméra). Les adresses restent sur cet ordinateur, mais pendant qu’une caméra tourne elles sont visibles dans sa liste de processus.',
       's.camera.add': '＋ Ajouter une caméra',
       's.camera.ffmpeg': 'ffmpeg (chemin complet ; vide = le chercher dans le PATH)',
       's.camera.name': 'Nom, par ex. Porte d’entrée',
@@ -2870,7 +2911,7 @@
       'w.discord.favMissing': 'N\'est plus dans la liste de Discord',
       'w.discord.share': 'Partage d\'écran',
       'w.discord.closeShare': 'Retour',
-      'w.discord.shareOff': 'Activez le partage d\'écran dans Réglages › Général › Discord',
+      'w.discord.shareOff': 'Activez le partage d\'écran dans Paramètres › Général › Discord',
       'w.discord.shareApprove': 'Autorisez PhoneBox dans Discord pour partager votre écran',
       'w.discord.sharePick': 'Choisir sur le PC',
       'w.discord.shareStop': 'Arrêter le partage',
@@ -2885,7 +2926,7 @@
       'w.discord.shareRefused': 'Ce Discord ne permet pas à PhoneBox de suivre les partages d\'écran',
       'w.discord.chat': 'Discussion',
       'w.discord.closeChat': 'Retour aux salons',
-      'w.discord.chatOff': 'Activez la discussion dans Réglages › Général › Discord',
+      'w.discord.chatOff': 'Activez la discussion dans Paramètres › Général › Discord',
       'w.discord.chatApprove': 'Autorisez PhoneBox dans Discord pour voir la discussion',
       'w.discord.pickChannel': 'Choisir un salon',
       'w.discord.voiceChat': 'Discussion du salon vocal',
@@ -2922,11 +2963,11 @@
       's.discord.clientId': 'ID client',
       's.discord.clientSecret': 'Secret client',
       's.discord.allowControl': 'Permettre aux raccourcis et aux widgets personnalisés de contrôler Discord, sans widget Discord',
-      's.discord.allowControlHint': 'Pour les actions /api/discord de l\'agent : couper le micro, couper le son, mode d\'entrée, quitter et rejoindre. Désactivé : elles ne marchent que si un widget Discord dont le contrôle est activé se trouve sur une page activée. Activé : elles marchent sans widget. Dans les deux cas, tout ce qui peut appeler l\'agent peut les utiliser, pas seulement le widget : le téléphone appairé (USB ou Wi-Fi) et les programmes de cet ordinateur.',
+      's.discord.allowControlHint': 'Pour les actions /api/discord de l\'agent : couper le micro, couper le son, mode d\'entrée, quitter et rejoindre. Désactivé : elles ne marchent que si un widget Discord dont le contrôle est activé se trouve sur une page activée. Activé : elles marchent sans widget. Dans les deux cas, tout ce qui peut appeler l\'agent peut les utiliser, pas seulement le widget : le téléphone jumelé (USB ou Wi-Fi) et les programmes de cet ordinateur.',
       's.discord.screenShare': 'Démarrer et arrêter les partages d\'écran Discord depuis le téléphone',
       's.discord.screenShareHint': 'Demande à Discord l\'autorisation de démarrer des partages d\'écran : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Tant que la vue de partage est ouverte sur le téléphone, PhoneBox liste les applis qui ont une fenêtre sur cet ordinateur (noms seulement). Discord décide de ce qu\'il peut partager directement ; pour le reste, utilisez son sélecteur sur l\'ordinateur. Nécessite aussi un widget Discord dont le contrôle est activé.',
       's.discord.chat': 'Afficher la discussion Discord et les points de nouveaux messages sur le téléphone (lecture seule)',
-      's.discord.chatHint': 'Envoie au téléphone le texte des salons ouverts dans le widget Discord — ainsi que, lorsqu\'un widget Vue rapide Discord est affiché, le salon choisi ou votre salon vocal ou appel actif. Demande à Discord l\'autorisation de lire les messages : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Le texte reste en mémoire uniquement (jamais dans un fichier ni le journal) et disparaît quand Discord se déconnecte ou quand ceci est désactivé. Si vous refusez, seule la discussion reste désactivée.',
+      's.discord.chatHint': 'Envoie au téléphone le texte des salons ouverts dans le widget Discord — ainsi que, lorsqu\'un widget Aperçu rapide Discord est affiché, le salon choisi ou votre salon vocal ou appel actif. Demande à Discord l\'autorisation de lire les messages : Discord vous demande donc d\'autoriser PhoneBox une fois de plus. Le texte reste en mémoire uniquement (jamais dans un fichier ni le journal) et disparaît quand Discord se déconnecte ou quand ceci est désactivé. Si vous refusez, seule la discussion reste désactivée.',
       'w.steam.turnOn': 'Connectez Steam dans Paramètres › Général',
       'w.steam.stale': 'Échec de l’actualisation Steam ; anciennes données affichées',
       'w.steam.onlineCount': '{online} en ligne · {total} amis',
@@ -2944,7 +2985,7 @@
       'w.steam.activity.title': 'Activité des amis',
       'w.steam.activity.empty': 'Aucune activité récente des amis',
       'w.steamlib.title': 'Bibliothèque de jeux',
-      'w.steamlib.off': 'Place ce widget sur une page activée pour lire la bibliothèque',
+      'w.steamlib.off': 'Placez ce widget sur une page activée pour lire la bibliothèque',
       'w.steamlib.notFound': 'Steam est introuvable sur cet ordinateur',
       'w.steamlib.unreadable': 'Impossible de lire la bibliothèque Steam',
       'w.steamlib.empty': 'Aucun jeu installé trouvé',
@@ -2955,42 +2996,42 @@
       'w.steamlib.paused': 'Mise à jour en pause',
       'w.steamlib.pausedPct': 'En pause à {n} %',
       'w.steamlib.queued': 'Mise à jour en attente',
-      'w.steamlib.tapAgain': 'Touche à nouveau pour jouer',
+      'w.steamlib.tapAgain': 'Touchez à nouveau pour jouer',
       'w.steamlib.starting': 'Lancement de {game}',
       'w.steamlib.startFailed': 'Impossible de lancer {game}',
       'w.steamlib.alreadyRunning': '{game} est déjà lancé',
       'w.steamlib.notInstalled': '{game} n’est plus installé',
-      'w.steamlib.launchOff': 'Active « Le téléphone peut lancer des jeux » dans les options de ce widget',
-      'w.steamlib.launchOthersOff': 'Active « Le téléphone peut lancer les jeux trouvés hors de Steam » dans les options de ce widget',
+      'w.steamlib.launchOff': 'Activez « Le téléphone peut lancer des jeux » dans les options de ce widget',
+      'w.steamlib.launchOthersOff': 'Activez « Le téléphone peut lancer les jeux trouvés hors de Steam » dans les options de ce widget',
       'w.steam.activity.online': 'Est passé en ligne',
       'w.steam.activity.playing': 'A commencé à jouer à {game}',
       'w.steam.activity.offline': 'Est passé hors ligne',
       'w.steam.title': 'Steam',
-      'w.steam.user': 'utilisateur Steam',
+      'w.steam.user': 'Utilisateur Steam',
       's.steam.title': 'Steam',
-      's.steam.enable': 'Connecter Steam (pour le widget des amis Steam)',
-      's.steam.hint': 'Créez une clé Web API sur steamcommunity.com/dev/apikey et saisissez votre SteamID64 ou l’URL de votre profil. Les noms de profil personnalisés sont résolus à l’enregistrement ; seule la SteamID64 est conservée. Pour GetFriendList, votre liste d’amis doit être visible avec cette clé API ; rendez les détails des jeux publics pour afficher les jeux. La clé reste sur cet ordinateur. Pas à pas : docs/STEAM.md.',
+      's.steam.enable': 'Connecter Steam (pour le widget Amis Steam)',
+      's.steam.hint': 'Créez une clé Web API utilisateur sur steamcommunity.com/dev/apikey et saisissez votre SteamID64 ou l’URL de votre profil. Les noms de profil personnalisés sont résolus à l’enregistrement ; seul le SteamID64 est conservé. Pour GetFriendList, votre liste d’amis doit être visible avec cette clé API ; rendez les détails des jeux publics pour afficher les jeux. La clé reste sur cet ordinateur. Pas à pas : docs/STEAM.md.',
       's.steam.id': 'SteamID64 ou URL du profil',
-      's.steam.key': 'Clé utilisateur Web API',
+      's.steam.key': 'Clé Web API utilisateur',
       'w.offline': 'Hors ligne',
       'w.unavailable': 'Indisponible',
       'w.ha.empty': 'Ajoutez des entités dans les réglages du widget, par ex. light.desk',
-      'w.hadash.setup': 'Indiquez l\'adresse de Home Assistant dans Réglages › Général ou dans ce widget',
+      'w.hadash.setup': 'Indiquez l\'adresse de Home Assistant dans Paramètres › Général ou dans ce widget',
       'w.hadash.offline': 'Home Assistant ne répond pas. Nouvel essai…',
       'w.running': 'En cours…',
       'w.noOutput': '(aucune sortie)',
-      'w.noDataYet': 'Aucune donnée',
+      'w.noDataYet': 'Pas encore de données',
       'w.weatherUnavailable': 'Météo indisponible',
       'w.risesIn': 'se lève dans {dur}',
       'w.afterSunset': 'après le coucher du soleil',
-      'w.lightLeft': '{dur} de jour restant',
+      'w.lightLeft': 'encore {dur} de jour',
       'w.day': 'Jour',
       'w.euroAqi': 'IQA européen',
       'w.ratesUnavailable': 'Taux indisponibles',
       "w.chartUnknownMetrics": "Mesures inconnues : {metrics}. Vérifiez si une mise à jour de l’application est disponible.",
       'w.pricesUnavailable': 'Prix indisponibles',
-      'w.setImageUrl': 'Définir une adresse d\'image (https://…) dans les paramètres',
-      'w.tapToStart': 'Toucher pour démarrer',
+      'w.setImageUrl': 'Indiquez une adresse d\'image (https://…) dans les réglages',
+      'w.tapToStart': 'Touchez pour démarrer',
       'w.a.start': 'Démarrer',
       'w.a.pause': 'Pause',
       'w.a.restart': 'Redémarrer',
@@ -3000,17 +3041,17 @@
       'w.a.mute': 'Couper le son',
       'w.a.muteMic': 'Couper le micro',
       'w.a.unmuteMic': 'Réactiver le micro',
-      'w.a.deafen': 'Couper le casque',
-      'w.a.undeafen': 'Réactiver le casque',
-      'w.a.usePushToTalk': 'Passer en Appuyer pour parler',
-      'w.a.useVoiceActivity': 'Passer en Détection de la voix',
+      'w.a.deafen': 'Couper le son',
+      'w.a.undeafen': 'Réactiver le son',
+      'w.a.usePushToTalk': 'Passer en mode Appuyer pour parler',
+      'w.a.useVoiceActivity': 'Passer en mode Détection de la voix',
       'w.discord.pttNoKey': 'Appuyer pour parler est activé mais aucune touche n\'est définie dans Discord : personne ne vous entend',
       'w.a.leave': 'Quitter l’appel',
       'w.a.sessionsToday': 'Sessions terminées aujourd’hui : {n}',
       'w.focusHistTitle': 'Concentration · 7 derniers jours',
       'w.focusMin': '{n} min',
       'w.a.focusWeek': 'Minutes de concentration sur les 7 derniers jours : {list}',
-      'w.nowLeft': 'maintenant · {dur} restant',
+      'w.nowLeft': 'maintenant · encore {dur}',
       'w.noReviews': 'Aucune revue en attente',
       'w.noPrs': 'Aucune pull request ouverte',
       'w.procsWait': 'Les processus apparaîtront une fois l\'ordinateur connecté.',
@@ -3018,7 +3059,7 @@
       'w.processes': 'Processus',
       'w.memory': 'Mémoire',
       'w.noOpenSessions': 'Aucune session ouverte',
-      'w.noAiSessions': 'Aucune session Claude Code / Codex ouverte',
+      'w.noAiSessions': 'Aucune session Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity ouverte',
       'w.note.cancel': 'Annuler',
       'w.note.save': 'Enregistrer',
       'w.note.failed': 'Impossible d’enregistrer',
@@ -3034,18 +3075,17 @@
       'w.checklist.changed': 'La liste a été modifiée ailleurs',
       'w.checklist.failed': 'Impossible d’enregistrer la modification',
       'w.measuring': 'Mesure…',
-      'w.procsSummary': '{n} processus · {apps} apps · toucher pour détails',
+      'w.procsSummary': '{n} processus · {apps} apps · touchez-en une pour les détails',
       'w.procsSummaryShort': '{n} processus',
-      'w.shortcutsMissing': 'Aucun des raccourcis choisis n\'existe encore.',
-      'w.shortcutsWait': 'Les raccourcis se chargent une fois connecté.\nModifiez-les via l\'icône › Paramètres.',
-      'w.pickShortcut': 'Choisir un raccourci dans les paramètres',
-      'w.focus': 'Focus',
+      'w.shortcutsMissing': 'Aucun des raccourcis choisis n\'existe plus.',
+      'w.shortcutsWait': 'Les raccourcis se chargent une fois l\'ordinateur connecté.\nModifiez-les via l\'icône de la zone de notification › Paramètres.',
+      'w.pickShortcut': 'Choisissez un raccourci dans les réglages',
+      'w.focus': 'Concentration',
       'w.break': 'Pause',
       'w.longBreak': 'Longue pause',
       'w.noSessionsToday': 'Aucune session aujourd\'hui',
-      'w.setDateFormat': 'Format de date : AAAA-MM-JJ HH:MM',
-      'w.notifyEmpty': 'Rien pour l\'instant.\nEnvoyez via POST /api/notify',
-      'w.noMedia': 'Aucune lecture en cours',
+      'w.setDateFormat': 'Indiquez une date au format AAAA-MM-JJ HH:MM',
+      'w.notifyEmpty': 'Rien pour l\'instant.\nEnvoyez-en une via POST /api/notify',
       'w.noEvents': 'Aucun événement à venir',
 
       's.phoneStatus': 'Téléphone…',
@@ -3060,7 +3100,7 @@
       's.nav.webhooks': 'Webhooks',
       's.nav.general': 'Général',
       's.nav.advanced': 'Avancé',
-      's.pages.lead': 'Chaque page est une grille 12 × 6 de widgets. Choisissez une page à gauche, disposez ses widgets sur le téléphone ci-dessous et réglez leurs options. Faites glisser les pages pour les réordonner ; la première est la page d\'accueil vers laquelle le panneau revient au repos. Sur le téléphone, balayez, utilisez les touches de volume ou touchez un point pour aller à sa page (ou glissez le long des points pour en choisir une) ; touchez le point actuel ou le bouton grille à côté des points, ou maintenez un endroit vide d\'une page, pour avoir une vue de toutes les pages.',
+      's.pages.lead': 'Chaque page est une grille 12 × 6 de widgets. Choisissez une page à gauche, disposez ses widgets sur le téléphone ci-dessous et réglez leurs options. Faites glisser les pages pour les réordonner ; la première est la page d\'accueil vers laquelle le panneau revient au repos. Sur le téléphone, balayez, utilisez les touches de volume ou touchez un point pour aller à sa page (ou glissez le long des points pour en choisir une) ; touchez le point actuel ou le bouton grille à côté des points, ou faites un appui long sur un endroit vide d\'une page, pour avoir une vue de toutes les pages.',
       's.pages.layout': 'Disposition',
       's.pages.livePreview': 'Aperçu en direct',
       's.pages.screen.phone': 'Téléphone',
@@ -3080,19 +3120,19 @@
       's.lhm.checking': "Vérification de la source des capteurs…",
       's.lhm.connected': "Source des capteurs connectée",
       's.lhm.unavailable': "Source des capteurs indisponible",
-      's.lhm.setup': "Pour la température et la puissance du processeur et les mesures GPU supplémentaires sous Windows, activez Options › Remote Web Server › Run sur le port {port}.",
+      's.lhm.setup': "Pour la température CPU, la puissance CPU et des mesures GPU supplémentaires sous Windows, activez Options › Remote Web Server › Run sur le port {port}.",
       's.gpu.nvidiaSmi': "Lire les cartes NVIDIA avec nvidia-smi",
       's.gpu.nvidiaSmiHint': "Désactivez cette option si vos écrans deviennent noirs un instant pendant que PhoneBox fonctionne. nvidia-smi n’est alors jamais lancé, et LibreHardwareMonitor (ou Windows) fournit les mesures du GPU.",
-      's.devBatteries.title': "Batteries pour appareils",
+      's.devBatteries.title': "Batteries des appareils",
       's.devBatteries.corsair': "Lire les batteries des appareils Corsair",
-      's.devBatteries.corsairHint': "Affiche les casques, souris et claviers sans fil Corsair dans le widget « Batteries pour appareils » (désactivé par défaut). PhoneBox demande alors le niveau de batterie et l’état de charge à leur récepteur USB, ou à l’appareil branché par son câble. Rien n’est modifié sur l’appareil et iCUE continue de fonctionner.",
+      's.devBatteries.corsairHint': "Affiche les casques, souris et claviers sans fil Corsair dans le widget « Batteries des appareils » (désactivé par défaut). PhoneBox demande alors le niveau de batterie et l’état de charge à leur récepteur USB, ou à l’appareil branché par son câble. Rien n’est modifié sur l’appareil et iCUE continue de fonctionner.",
       's.lhm.port': 'Port',
       's.pages.screenHidden': '{n} widgets sont sur des lignes que cet écran n\'affiche pas.',
       's.display.tabletRows': 'Plus de lignes sur une tablette',
-      's.display.tabletRowsHint': 'Une tablette en paysage garde les 12 colonnes et reçoit plus de lignes (environ 8 à 10, selon son écran), donc une page contient plus de widgets ; à la verticale, elle en aligne 12. Les widgets sous les 6 premières lignes ne s\'affichent que sur une tablette : un téléphone les omet sans le signaler. Mettez d\'abord à jour l\'application PhoneBox sur la tablette : une ancienne version entasse ces widgets sur des lignes en plus.',
+      's.display.tabletRowsHint': 'Une tablette en paysage garde les 12 colonnes et reçoit plus de lignes (environ 8 à 10, selon son écran), donc une page contient plus de widgets ; à la verticale, elle les dispose sur 12 colonnes. Les widgets sous les 6 premières lignes ne s\'affichent que sur une tablette : un téléphone les omet sans le signaler. Mettez d\'abord à jour l\'application PhoneBox sur la tablette : une ancienne version entasse ces widgets sur des lignes en plus.',
       's.pages.screenRowsVary': 'Le nombre réel de lignes dépend de l\'écran de la tablette, par exemple 7 en 1280 × 720 ou 9 en 1200 × 800.',
-      's.shortcuts.lead': 'Les touches affichées par les widgets « Shortcut grid » et « Big button ». Cliquez sur une touche pour la modifier, faites-la glisser pour la réordonner. Le téléphone n\'envoie que l\'identifiant de la touche ; les commandes ne quittent jamais cet ordinateur.',
-      's.rules.lead': 'Laissez le panneau réagir à ce qui se passe sur cet ordinateur : affichez la page AI quand Claude a besoin de vous, la page musique quand quelque chose joue, un panneau « à l\'antenne » pendant les appels. Une règle se déclenche quand sa condition commence ; avec « seulement tant qu\'elle dure », le téléphone revient là où il était (et une valeur poussée est retirée) quand la condition se termine.',
+      's.shortcuts.lead': 'Les touches affichées par les widgets « Grille de raccourcis » et « Grand bouton ». Cliquez sur une touche pour la modifier, faites-la glisser pour la réordonner. Le téléphone n\'envoie que l\'identifiant de la touche ; les commandes ne quittent jamais cet ordinateur.',
+      's.rules.lead': 'Laissez le panneau réagir à ce qui se passe sur cet ordinateur : affichez la page IA quand Claude a besoin de vous, la page musique quand quelque chose joue, un panneau « à l\'antenne » pendant les appels. Une règle se déclenche quand sa condition commence ; avec « seulement tant que cela dure », le téléphone revient là où il était (et une valeur poussée est retirée) quand la condition se termine.',
       's.rules.add': 'Ajouter une règle',
       's.rules.pause1h': 'Mettre toutes les règles en pause (1 h)',
       's.general.lead': 'Météo, mode nuit, affichage et connexion du téléphone.',
@@ -3134,7 +3174,7 @@
       's.ha.allowSwitch': 'Autoriser la commande depuis le téléphone',
       's.ha.none': 'Aucune entité pour l\'instant.',
       's.ha.add': 'Ajouter une entité',
-      's.ha.hint': 'Choisissez dans la liste ou saisissez un identifiant d\'entité. Le sélecteur nécessite Home Assistant configuré dans Réglages › Général.',
+      's.ha.hint': 'Choisissez dans la liste ou saisissez un identifiant d\'entité. Le sélecteur nécessite Home Assistant configuré dans Paramètres › Général.',
       's.test': 'Tester',
       's.obs.title': 'OBS Studio',
       's.obs.password': 'Mot de passe',
@@ -3174,9 +3214,9 @@
       's.display.finishToastSec': 'Durée d\'affichage du message de fin (secondes)',
       's.display.finishToastSec.tap': 'Jusqu\'à un appui',
       's.r.sound': 'Son',
-      's.r.soundHint': 'Joue le son même si le son des notifications est désactivé dans les réglages d\'affichage',
+      's.r.soundHint': 'Joue le son même si le son des notifications est désactivé dans les paramètres d\'affichage',
       's.display.finishSoundVolume': 'Volume sonore (% du volume média du téléphone)',
-      's.display.volumeKeys': 'Les touches de volume changent de page',
+      's.display.volumeKeys': 'Les touches de volume du téléphone changent de page',
       's.display.autoBrightness': 'Luminosité automatique (capteur de lumière)',
       's.display.nightWhenDark': 'Afficher l\'écran de nuit dans le noir',
       's.display.nightWhenUnreachable': 'Afficher l’écran de nuit lorsque l’ordinateur est inaccessible',
@@ -3196,7 +3236,7 @@
       's.display.pageBarSide.left': 'À gauche',
       's.display.pageBarSide.right': 'À droite',
       's.display.pageBarHint': 'La barre de pages montre l\'icône et le nom de chaque page ; touchez-en une pour y aller. Toujours affichée, elle occupe une bande de l\'écran et les pages rapetissent un peu.',
-      's.oled.title': 'Protection OLED',
+      's.oled.title': 'Protection contre le marquage OLED',
       's.oled.pixelShift': 'Décaler le panneau de quelques pixels toutes les 2 minutes, et l\'horloge de nuit sur l\'écran',
       's.oled.idleDim': 'Assombrir le panneau après (minutes sans contact, 0 = jamais)',
       's.pageSwitch.title': 'Changement de page',
@@ -3204,23 +3244,25 @@
       's.phones.homeDefault': 'Comme pour tous les appareils',
       's.kiosk.title': 'Kiosque',
       's.battery.title': 'Soin de la batterie',
-      's.opencode.hint': 'Les demandes de permission d\'OpenCode et les questions des agents arrivent sur le téléphone pendant que son service d\'arrière-plan tourne. Éteint jusqu\'à ce que vous l\'activiez ici. « Toujours autoriser » enregistre le motif demandé pour le projet, aussi le bouton ne s\'arme qu\'après un court compte à rebours.',
+      's.opencode.hint': 'Les demandes d\'autorisation d\'OpenCode et les questions des agents arrivent sur le téléphone pendant que son service d\'arrière-plan tourne. Désactivé jusqu\'à ce que vous l\'activiez ici. « Toujours autoriser » enregistre le motif demandé pour le projet, aussi le bouton ne s\'arme qu\'après un court compte à rebours.',
       's.opencode.askOnPhone': 'Demander sur le téléphone',
       's.opencode.sessions': 'Afficher les sessions OpenCode',
+      's.opencode.chat': 'Permettre au téléphone d\'envoyer une invite à une session OpenCode (désactivé par défaut ; l\'invite voyage dans un corps JSON, environ 16 Ko)',
       's.opencode.shareSessionTitles': 'Afficher les titres de sessions OpenCode sur le téléphone (OpenCode les tire de la conversation)',
+      's.opencode.shareConversation': 'Afficher la conversation OpenCode sur le téléphone (dernières demandes et réponses du service local)',
       's.opencode.watchWsl': 'Surveiller aussi OpenCode dans WSL (les distributions arrêtées ne sont jamais démarrées pour cela)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Demander sur le téléphone pour Cursor',
       's.claude.timeoutReinstall': 'Chaque hook garde le nombre de secondes de son installation : après une modification, supprimez le hook et réinstallez-le.',
       's.cursor.approvalsHint': 'Le hook de Cursor s\'exécute avant chaque commande shell et chaque appel d\'outil MCP de son agent, y compris ceux qu\'il lancerait de lui-même. Tant qu\'un téléphone est connecté, chacun y attend Autoriser ou Refuser ; sans téléphone, ou sans réponse, Cursor continue comme d\'habitude. Avec « Surveiller aussi Cursor dans WSL » activé, le hook est aussi installé dans les distributions en cours d\'exécution (les projets ouverts avec Remote - WSL y exécutent leurs hooks).',
       's.claude.watchWsl': 'Surveiller aussi Claude Code dans WSL : ses sessions, et sa connexion pour le quota quand Windows n\'en a pas (une distribution arrêtée n\'est jamais démarrée pour cela)',
-      's.claude.extraDirs': 'Autres comptes Claude Code pour le quota, les sessions et les demandes d’autorisation : un libellé et le dossier utilisé comme CLAUDE_CONFIG_DIR. Seul le libellé est envoyé au téléphone. Le libellé fait partie de l\'identifiant de la carte : le renommer change l\'identifiant, choisissez à nouveau le compte dans les widgets réglés dessus.',
+      's.claude.extraDirs': 'Autres comptes Claude Code pour le quota, les sessions et les demandes d’autorisation : un libellé et le dossier utilisé comme CLAUDE_CONFIG_DIR. Seul le libellé est envoyé au téléphone. Le libellé fait partie de l\'identifiant de la carte : le renommer change l\'identifiant ; choisissez donc à nouveau le compte dans les widgets réglés dessus.',
       's.claude.extraDirsAdd': '＋ Ajouter un compte',
-      's.claude.hookTargets': 'Installer le hook et Retirer le hook écrivent dans ces fichiers :',
+      's.claude.hookTargets': '« Installer le hook » et « Supprimer le hook » écrivent dans ces fichiers :',
       's.claude.hookTargetMissing': 'dossier introuvable, ignoré',
       's.claude.hookTargetStopped': 'distribution arrêtée',
       's.claude.wslHookHint': 'Dans WSL, les hooks n\'atteignent PhoneBox qu\'avec le réseau en miroir (networkingMode=mirrored dans .wslconfig) et curl installé dans la distribution.',
-      's.claude.hookRemoveFirst': 'Retirez le hook avant de supprimer un compte : Retirer n’atteint que les dossiers listés ici.',
+      's.claude.hookRemoveFirst': 'Supprimez le hook avant de supprimer un compte : « Supprimer le hook » n’atteint que les dossiers listés ici.',
       's.cursor.watchWsl': 'Surveiller aussi Cursor dans WSL (projets ouverts avec Remote - WSL ; une distribution arrêtée n\'est jamais démarrée pour cela)',
       's.display.wallpaper': 'Fond d\'écran',
       's.display.wallpaperUpload': 'Choisir une image…',
@@ -3230,13 +3272,19 @@
       's.display.wallpaperSaved': 'Fond d\'écran enregistré.',
       's.display.wallpaperRemoved': 'Fond d\'écran supprimé.',
       's.opencode.countdown': 'Secondes avant que « Toujours autoriser » puisse être pressé (0 = immédiatement)',
-      's.claude.title': 'Permissions Claude Code',
       's.claude.installHook': 'Installer le hook',
       's.claude.removeHook': 'Supprimer le hook',
       's.claude.askOnPhone': 'Demander sur le téléphone',
+      's.approvals.dshHint': 'DSH n\'a pas de fichier de hook : installez le plugin phone-bridge dans DSH et activez ceci. L\'approbation de l\'ordinateur et le téléphone sont interrogés en même temps, et la première réponse l\'emporte ; sans téléphone, ou sans réponse, DSH demande dans sa propre fenêtre d\'approbation. La demande de DSH ne contient ni commande ni fichier : le téléphone n\'affiche que l\'outil et la raison de DSH, donc Autoriser là approuve sans montrer ce qui va s\'exécuter.',
+      's.approvals.dshTimeout': 'Secondes pour répondre avant que l\'approbation de DSH ne reprenne (l\'ordinateur et le téléphone sont interrogés en même temps ; la première réponse l\'emporte)',
+      's.approvals.dshTimeoutHint': 'Le plugin a sa propre limite (timeoutMs, 80 secondes par défaut) : une valeur plus grande ici ne garde pas le téléphone capable de répondre au-delà.',
+      's.approvals.dshSessions': 'Afficher les sessions DSH dans le widget des sessions IA',
+      's.approvals.dshTitles': 'Afficher les titres des sessions DSH sur le téléphone (DSH les tire de votre première demande)',
+      's.approvals.dshHome': 'Dossier principal de DSH (vide = DSH_HOME, sinon ~/.dsh)',
+      's.approvals.dshConversation': 'Afficher la conversation sur le téléphone (le journal de session contient vos demandes et les réponses)',
       's.quotas.title': 'Quotas IA & CodexBar',
       's.quotas.codexLive': 'Lire les quotas Codex en direct avec la CLI Codex',
-      's.quotas.codexLiveHint': 'Exécute codex en arrière-plan toutes les quelques minutes lorsqu\'une page affiche les quotas Codex (désactivé par défaut). La CLI Codex gère sa propre connexion et peut la renouveler.',
+      's.quotas.grokCli': 'Lire les quotas Grok Build avec la CLI Grok',
       's.conn.title': 'Connexion du téléphone',
       's.conn.phoneToUse': 'Téléphone à utiliser',
       's.conn.installApp': 'Installer l\'application',
@@ -3246,7 +3294,7 @@
       's.wifi.enable': 'Autoriser la connexion sans câble USB',
       's.wifi.port': 'Port',
       's.wifi.pair': 'Jumeler un téléphone en Wi-Fi',
-      's.wifi.newKey': 'Nouvelle clé (dissocier)',
+      's.wifi.newKey': 'Nouvelle clé (dissocier les téléphones)',
       's.localPort.title': 'Port local',
       's.localPort.lead': 'L\'adresse de cette page et de l\'API locale : 127.0.0.1 sur ce port, 8765 par défaut. Ne le changez que si un autre programme a besoin du 8765. Un nouveau port s\'applique après un redémarrage : cette page s\'ouvre alors à la nouvelle adresse et les hooks des agents IA installés le suivent. Le pont GitHub Copilot CLI ne le suit pas : réglez vous-même son PHONEBOX_URL sur la nouvelle adresse. L\'adresse de redirection de Spotify contient le port : modifiez-la aussi dans votre application Spotify. Les téléphones ne sont pas concernés. Une distribution WSL arrêtée garde ses hooks sur l\'ancien port : démarrez-la, puis redémarrez l\'agent.',
       's.updates.title': 'Mises à jour',
@@ -3255,10 +3303,10 @@
       's.updates.apply': 'Mettre à jour',
       's.updTop': 'Mettre à jour vers {v}',
       's.updTop.busy': 'Mise à jour…',
-      's.webhooks.lead': 'Poussez des données vers le panneau depuis des scripts, des tâches CI, Home Assistant, cron … Les valeurs apparaissent dans les widgets « Pushed value » (clé = dernière partie de l\'URL), les notifications dans un toast sur le téléphone et dans le widget « Notifications ». Les valeurs survivent aux redémarrages.',
+      's.webhooks.lead': 'Poussez des données vers le panneau depuis des scripts, des tâches CI, Home Assistant, cron … Les valeurs apparaissent dans les widgets « Valeur poussée » (clé = dernière partie de l\'URL), les notifications dans un toast sur le téléphone et dans le widget « Notifications ». Les valeurs survivent aux redémarrages.',
       's.webhooks.tryIt': 'Essayer',
       's.webhooks.testNotify': 'Envoyer une notification test',
-      's.webhooks.testPush': 'Envoyer une valeur test ("demo")',
+      's.webhooks.testPush': 'Pousser une valeur test (clé « demo »)',
       's.webhooks.refresh': 'Rafraîchir le panneau',
       's.webhooks.reload': 'Recharger le panneau',
       's.webhooks.examples': 'Exemples',
@@ -3268,7 +3316,7 @@
       's.adv.lead': 'Les réglages bruts. « Appliquer JSON » charge vos modifications dans le formulaire ; Enregistrer les écrit sur le disque.',
       's.adv.applyJson': 'Appliquer JSON',
       's.adv.download': 'Télécharger les paramètres',
-      's.adv.upload': 'Charger un fichier…',
+      's.adv.upload': 'Charger un fichier de paramètres…',
       's.cancel': 'Annuler',
 
       'wx.clear': 'Dégagé',
@@ -3351,7 +3399,7 @@
       'panel.stay': 'Quedarse',
       'panel.goNow': 'Ir ahora',
       'panel.nobodyAround': 'Nadie cerca',
-      'panel.done': 'Hecho',
+      'panel.done': 'Listo',
       'panel.pageSwitch': 'Cambio de página',
       'panel.switchingTo': 'Cambiando a {target}',
       'panel.backTo': 'Volviendo a {target}',
@@ -3370,7 +3418,7 @@
       'panel.webviewWarn': 'WebView desactualizado — actualiza Android System WebView o Google Chrome.',
       'panel.switchingPc': 'Cambiando a {name}…',
       'panel.otherComputer': 'el otro ordenador',
-      'panel.computer': 'Ordenador',
+      'panel.computer': 'Computador',
 
       'panel.end': 'Finalizar',
       'panel.endAll': 'Finalizar todo',
@@ -3715,7 +3763,6 @@
       'w.noSessionsToday': 'Sin sesiones hoy',
       'w.setDateFormat': 'Fecha en formato AAAA-MM-DD HH:MM',
       'w.notifyEmpty': 'Nada aún.\nEnvía con POST /api/notify',
-      'w.noMedia': 'Sin reproducción',
       'w.noEvents': 'Sin próximos eventos',
 
       's.phoneStatus': 'Teléfono…',
@@ -3873,11 +3920,13 @@
       's.pageSwitch.homePage': 'Página de inicio',
       's.phones.homeDefault': 'Igual que en todos los dispositivos',
       's.kiosk.title': 'Kiosco',
-      's.battery.title': 'Cuidado de batería',
+      's.battery.title': 'Cuidado de la batería',
       's.opencode.hint': 'Las solicitudes de permiso de OpenCode y las preguntas de los agentes llegan al teléfono mientras su servicio en segundo plano esté en ejecución. Apagado hasta que lo actives aquí. Permitir siempre guarda el patrón solicitado para el proyecto, por eso el botón se activa tras una cuenta atrás corta.',
       's.opencode.askOnPhone': 'Preguntar en el teléfono',
       's.opencode.sessions': 'Mostrar las sesiones de OpenCode',
+      's.opencode.chat': 'Permitir que el teléfono envíe un prompt a una sesión de OpenCode (desactivado de serie; el prompt viaja en un cuerpo JSON, unos 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar los títulos de las sesiones de OpenCode en el teléfono (OpenCode los saca de la conversación)',
+      's.opencode.shareConversation': 'Mostrar la conversación de OpenCode en el teléfono (últimas consultas y respuestas del servicio local)',
       's.opencode.watchWsl': 'Vigilar también OpenCode en WSL (las distribuciones apagadas nunca se inician para esto)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Preguntar en el teléfono para Cursor',
@@ -3900,13 +3949,19 @@
       's.display.wallpaperSaved': 'Fondo de pantalla guardado.',
       's.display.wallpaperRemoved': 'Fondo de pantalla eliminado.',
       's.opencode.countdown': 'Segundos antes de que se pueda pulsar Permitir siempre (0 = de inmediato)',
-      's.claude.title': 'Permisos de Claude Code',
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Desinstalar hook',
       's.claude.askOnPhone': 'Preguntar en el teléfono',
+      's.approvals.dshHint': 'DSH no tiene archivo de hook: instala el plugin phone-bridge en DSH y activa esto. La aprobación del ordenador y el teléfono se preguntan a la vez, y gana la primera respuesta; sin teléfono, o sin respuesta, DSH pregunta en su propia ventana de aprobación. La petición de DSH no lleva comando ni archivo, así que el teléfono solo muestra la herramienta y el motivo de DSH: Permitir allí aprueba sin mostrar qué se ejecutará.',
+      's.approvals.dshTimeout': 'Segundos para responder antes de que la aprobación de DSH tome el relevo (el ordenador y el teléfono se preguntan a la vez; gana la primera respuesta)',
+      's.approvals.dshTimeoutHint': 'El plugin tiene su propio límite (timeoutMs, 80 segundos por defecto): un valor mayor aquí no mantiene al teléfono respondiendo más allá.',
+      's.approvals.dshSessions': 'Mostrar las sesiones de DSH en el widget de sesiones de IA',
+      's.approvals.dshTitles': 'Mostrar los títulos de las sesiones de DSH en el teléfono (DSH los crea a partir de tu primera petición)',
+      's.approvals.dshHome': 'Carpeta principal de DSH (vacío = DSH_HOME, si no ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar la conversación en el teléfono (el registro de la sesión guarda tus peticiones y las respuestas)',
       's.quotas.title': 'Cuotas IA & CodexBar',
       's.quotas.codexLive': 'Leer cuotas de Codex en vivo con la CLI de Codex',
-      's.quotas.codexLiveHint': 'Ejecuta codex en segundo plano cada pocos minutos mientras una página muestra cuotas de Codex (desactivado por defecto). La CLI de Codex gestiona su propia sesión y puede renovarla.',
+      's.quotas.grokCli': 'Leer cuotas de Grok Build con la CLI de Grok',
       's.conn.title': 'Conexión del teléfono',
       's.conn.phoneToUse': 'Teléfono a usar',
       's.conn.installApp': 'Instalar app del teléfono',
@@ -3927,7 +3982,7 @@
       's.updTop.busy': 'Actualizando…',
       's.webhooks.lead': 'Envía datos al panel desde scripts, trabajos de CI, Home Assistant, cron … Los valores aparecen en los widgets «Pushed value» (clave = última parte de la URL), las notificaciones en un aviso en el teléfono y en el widget «Notifications». Los valores sobreviven a los reinicios.',
       's.webhooks.tryIt': 'Probar',
-      's.webhooks.testNotify': 'Enviar notificación de prueba',
+      's.webhooks.testNotify': 'Enviar una notificación de prueba',
       's.webhooks.testPush': 'Enviar valor de prueba ("demo")',
       's.webhooks.refresh': 'Refrescar panel',
       's.webhooks.reload': 'Recargar panel',
@@ -4385,7 +4440,6 @@
       'w.noSessionsToday': 'Nessuna sessione oggi',
       'w.setDateFormat': 'Imposta data come AAAA-MM-GG OO:MM',
       'w.notifyEmpty': 'Ancora nulla.\nInvia con POST /api/notify',
-      'w.noMedia': 'Nessun contenuto in riproduzione',
       'w.noEvents': 'Nessun evento in programma',
 
       's.phoneStatus': 'Telefono…',
@@ -4547,7 +4601,9 @@
       's.opencode.hint': 'Le richieste di permesso di OpenCode e le domande degli agenti arrivano sul telefono mentre il servizio in background è in esecuzione. Spento finché non lo attivi qui. Consenti sempre salva il pattern richiesto per il progetto, per questo il pulsante si attiva solo dopo un breve countdown.',
       's.opencode.askOnPhone': 'Chiedi sul telefono',
       's.opencode.sessions': 'Mostra le sessioni OpenCode',
+      's.opencode.chat': 'Consenti al telefono di inviare un prompt a una sessione OpenCode (disattivata per difetto; il prompt viaggia in un corpo JSON, circa 16 KB)',
       's.opencode.shareSessionTitles': 'Mostra i titoli delle sessioni OpenCode sul telefono (OpenCode li ricava dalla conversazione)',
+      's.opencode.shareConversation': 'Mostra la conversazione di OpenCode sul telefono (ultime richieste e risposte del servizio locale)',
       's.opencode.watchWsl': 'Controlla anche OpenCode in WSL (le distribuzioni fermate non vengono mai avviate per farlo)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Chiedi sul telefono per Cursor',
@@ -4570,13 +4626,19 @@
       's.display.wallpaperSaved': 'Sfondo salvato.',
       's.display.wallpaperRemoved': 'Sfondo rimosso.',
       's.opencode.countdown': 'Secondi prima che si possa premere Consenti sempre (0 = subito)',
-      's.claude.title': 'Permessi Claude Code',
       's.claude.installHook': 'Installa hook',
       's.claude.removeHook': 'Disinstalla hook',
       's.claude.askOnPhone': 'Chiedi sul telefono',
+      's.approvals.dshHint': 'DSH non ha un file di hook: installa il plugin phone-bridge in DSH e attiva questa opzione. L\'approvazione del computer e il telefono vengono chiesti insieme, e vince la prima risposta; senza telefono, o senza risposta, DSH chiede nella propria finestra di approvazione. La richiesta di DSH non contiene comando né file, quindi il telefono mostra solo lo strumento e il motivo di DSH: Consenti lì approva senza mostrare cosa verrà eseguito.',
+      's.approvals.dshTimeout': 'Secondi per rispondere prima che subentri l\'approvazione di DSH (computer e telefono vengono chiesti insieme; vince la prima risposta)',
+      's.approvals.dshTimeoutHint': 'Il plugin ha il proprio limite (timeoutMs, 80 secondi per impostazione predefinita): un valore più alto qui non tiene il telefono in grado di rispondere oltre.',
+      's.approvals.dshSessions': 'Mostra le sessioni DSH nel widget delle sessioni IA',
+      's.approvals.dshTitles': 'Mostra i titoli delle sessioni DSH sul telefono (DSH li ricava dalla tua prima richiesta)',
+      's.approvals.dshHome': 'Cartella principale di DSH (vuoto = DSH_HOME, altrimenti ~/.dsh)',
+      's.approvals.dshConversation': 'Mostra la conversazione sul telefono (il registro della sessione contiene le tue richieste e le risposte)',
       's.quotas.title': 'Quote IA & CodexBar',
       's.quotas.codexLive': 'Leggi le quote Codex in tempo reale con la CLI Codex',
-      's.quotas.codexLiveHint': 'Esegue codex in background ogni pochi minuti mentre una pagina mostra le quote Codex (disattivato per impostazione predefinita). La CLI Codex gestisce il proprio accesso e può rinnovarlo.',
+      's.quotas.grokCli': 'Leggi le quote Grok Build con la CLI Grok',
       's.conn.title': 'Connessione telefono',
       's.conn.phoneToUse': 'Telefono da usare',
       's.conn.installApp': 'Installa app telefono',
@@ -5055,7 +5117,6 @@
       'w.noSessionsToday': 'Sem sessões hoje',
       'w.setDateFormat': 'Defina a data como AAAA-MM-DD HH:MM',
       'w.notifyEmpty': 'Nada ainda.\nEnvie com POST /api/notify',
-      'w.noMedia': 'Sem reprodução',
       'w.noEvents': 'Sem próximos eventos',
 
       's.phoneStatus': 'Telefone…',
@@ -5217,7 +5278,9 @@
       's.opencode.hint': 'Os pedidos de permissão do OpenCode e as perguntas dos agentes chegam ao telefone enquanto o serviço de fundo estiver a correr. Desligado até ser ativado aqui. Permitir sempre guarda o padrão pedido para o projeto, por isso o botão só fica ativo após uma contagem decrescente curta.',
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões OpenCode',
+      's.opencode.chat': 'Permitir que o telefone envie um prompt a uma sessão do OpenCode (desativada por predefinição; o prompt viaja num corpo JSON, cerca de 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões OpenCode no telefone (o OpenCode tira-os da conversa)',
+      's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no telemóvel (últimos pedidos e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Perguntar no telemóvel para o Cursor',
@@ -5240,13 +5303,19 @@
       's.display.wallpaperSaved': 'Imagem de fundo guardada.',
       's.display.wallpaperRemoved': 'Imagem de fundo removida.',
       's.opencode.countdown': 'Segundos antes de Permitir sempre poder ser premido (0 = logo)',
-      's.claude.title': 'Permissões Claude Code',
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Remover hook',
       's.claude.askOnPhone': 'Perguntar no telefone',
+      's.approvals.dshHint': 'O DSH não tem ficheiro de hook: instale o plugin phone-bridge no DSH e ative isto. A aprovação do computador e o telemóvel são perguntados ao mesmo tempo, e a primeira resposta ganha; sem telemóvel, ou sem resposta, o DSH pergunta na sua própria janela de aprovação. O pedido do DSH não leva comando nem ficheiro, por isso o telemóvel mostra apenas a ferramenta e o motivo do DSH: Permitir aí aprova sem mostrar o que vai correr.',
+      's.approvals.dshTimeout': 'Segundos para responder antes de a aprovação do DSH assumir (o computador e o telemóvel são perguntados ao mesmo tempo; a primeira resposta ganha)',
+      's.approvals.dshTimeoutHint': 'O plugin tem o seu próprio limite (timeoutMs, 80 segundos por predefinição): um valor maior aqui não mantém o telemóvel capaz de responder para lá dele.',
+      's.approvals.dshSessions': 'Mostrar sessões do DSH no widget de sessões de IA',
+      's.approvals.dshTitles': 'Mostrar no telemóvel os títulos das sessões do DSH (o DSH cria-os a partir do seu primeiro pedido)',
+      's.approvals.dshHome': 'Pasta inicial do DSH (vazio = DSH_HOME, senão ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar a conversa no telemóvel (o registo da sessão guarda os seus pedidos e as respostas)',
       's.quotas.title': 'Quotas IA & CodexBar',
       's.quotas.codexLive': 'Ler quotas Codex em tempo real com a CLI Codex',
-      's.quotas.codexLiveHint': 'Executa codex em segundo plano a cada poucos minutos enquanto uma página mostra quotas Codex (desativado por padrão). A CLI Codex gerencia o próprio login e pode renová-lo.',
+      's.quotas.grokCli': 'Ler quotas Grok Build com a CLI Grok',
       's.conn.title': 'Ligação do telefone',
       's.conn.phoneToUse': 'Telefone a usar',
       's.conn.installApp': 'Instalar app no telefone',
@@ -5354,8 +5423,22 @@
       's.approvals.hookRemoved': 'Hook do {agent} removido',
       's.approvals.hookError': 'Não foi possível alterar o hook',
       's.approvals.codexTrust': 'Necessário uma vez: inicie uma nova sessão do Codex e depois confie no hook do PhoneBox em <b>Configurações › Hooks</b> (desktop) ou <code>/hooks</code> (CLI).',
+      's.codex.questions': 'Permitir que aplicativos locais façam perguntas via ask_on_phone. Primeiro ative as solicitações no celular e salve.',
+      's.codex.typed': 'Permitir respostas digitadas. O aplicativo que pergunta recebe o texto. Não digite senhas nem códigos.',
+      's.codex.copy': 'Copiar endereço privado do MCP',
+      's.codex.private': 'O endereço contém uma chave secreta. Cole-o apenas em um cliente MCP confiável.',
+      's.codex.setup': 'Gerenciar MCP do Codex',
+      's.codex.install': 'Instalar MCP',
+      's.codex.remove': 'Remover MCP',
+      's.codex.installed': 'Registrado',
+      's.codex.conflict': 'A entrada phonebox é diferente ou está desativada. Confira no Codex.',
+      's.codex.failed': 'Não foi possível gerenciar o MCP. Verifique o Codex CLI.',
+      's.codex.cli': 'A instalação adiciona phonebox ao seu perfil do Codex CLI. O Codex lê a chave de PHONEBOX_MCP_KEY.',
+      's.codex.launch': 'Com a configuração padrão do PhoneBox, inicie o Codex em uma nova janela do PowerShell.',
+      's.codex.missing': 'Requer o Codex CLI 0.174.0 ou posterior.',
+      's.codex.removeConfirm': 'Remover toda a entrada phonebox deste perfil do Codex CLI, inclusive os ajustes que a CLI não mostra?',
       's.quotas.codexLive': 'Ler as cotas do Codex ao vivo com a CLI do Codex',
-      's.quotas.codexLiveHint': 'Executa o codex em segundo plano a cada poucos minutos enquanto uma página mostra as cotas do Codex (desativado por padrão). A CLI do Codex gerencia o próprio login e pode renová-lo.',
+      's.quotas.grokCli': 'Ler as cotas do Grok Build com a CLI do Grok',
       'panel.wake': 'Acordar o PC',
       'panel.waking': 'Acordando…',
       'panel.wakeFailed': 'Não acordou. Só funciona na própria rede do PC; confira as configurações da BIOS e da placa de rede (guia do PhoneBox: Wake-on-LAN).',
@@ -5546,7 +5629,6 @@
       's.feeds.importedToast': 'Importado(s) {added} feed(s) · {categories} categorias',
       's.feeds.importedUpdatedToast': 'Importado(s) {added} feed(s) ({updated} atualizado(s)) · {categories} categorias',
       's.feeds.skippedLimitToast': ' · {count} ignorado(s) (máx. {max})',
-      's.feeds.limitReached': 'A lista de feeds está cheia (máximo de {max} feeds)',
       's.camera.title': 'Câmeras',
       's.camera.hint': 'Câmeras IP para o widget Câmera: um nome e o endereço RTSP da câmera (rtsp://usuário:senha@endereço:554/…, no manual ou no app). Este computador só recebe uma câmera com o ffmpeg enquanto um widget Câmera a mostra, e envia ao telefone algumas imagens por segundo. Os endereços ficam neste computador, mas enquanto uma câmera está ativa ficam visíveis na lista de processos.',
       's.camera.add': '＋ Adicionar uma câmera',
@@ -5675,7 +5757,6 @@
       'w.noSessionsToday': 'Sem sessões hoje',
       'w.setDateFormat': 'Defina a data como AAAA-MM-DD HH:MM',
       'w.notifyEmpty': 'Nada ainda.\nEnvie com POST /api/notify',
-      'w.noMedia': 'Sem reprodução',
       'w.noEvents': 'Sem próximos eventos',
       's.phoneStatus': 'Telefone…',
       's.unsavedChanges': 'Alterações não salvas',
@@ -5835,7 +5916,9 @@
       's.opencode.hint': 'Os pedidos de permissão do OpenCode e as perguntas dos agentes chegam ao telefone enquanto o serviço de fundo estiver em execução. Fica desligado até ser ativado aqui. Permitir sempre guarda o padrão pedido para o projeto, por isso o botão só fica ativo após uma contagem decrescente curta.',
       's.opencode.askOnPhone': 'Perguntar no telefone',
       's.opencode.sessions': 'Mostrar as sessões do OpenCode',
+      's.opencode.chat': 'Permitir que o telefone envie um prompt para uma sessão do OpenCode (desativada por padrão; o prompt vai em um corpo JSON, cerca de 16 KB)',
       's.opencode.shareSessionTitles': 'Mostrar os títulos das sessões do OpenCode no telefone (o OpenCode tira-os da conversa)',
+      's.opencode.shareConversation': 'Mostrar a conversa do OpenCode no celular (últimas solicitações e respostas do serviço local)',
       's.opencode.watchWsl': 'Vigiar também o OpenCode em WSL (as distribuições paradas nunca são iniciadas para isso)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Perguntar no celular para o Cursor',
@@ -5860,10 +5943,16 @@
       's.opencode.countdown': 'Segundos antes de Permitir sempre poder ser premido (0 = logo)',
       'panel.alwaysSaves': '"Permitir sempre" guardará "{pattern}" para este projeto',
       'sess.failed': 'Falhou',
-      's.claude.title': 'Permissões Claude Code',
       's.claude.installHook': 'Instalar hook',
       's.claude.removeHook': 'Remover hook',
       's.claude.askOnPhone': 'Perguntar no telefone',
+      's.approvals.dshHint': 'O DSH não tem arquivo de hook: instale o plugin phone-bridge no DSH e ative esta opção. A aprovação do próprio computador e o telefone são perguntados ao mesmo tempo, e a primeira resposta vence; sem telefone ou sem resposta, o DSH pergunta na própria interface de aprovação. O pedido de aprovação do DSH não contém comando nem arquivo, por isso o telefone mostra apenas a ferramenta e o motivo do DSH: Permitir ali aprova sem mostrar o que será executado.',
+      's.approvals.dshTimeout': 'Segundos para responder antes que a aprovação do próprio DSH assuma (o computador e o telefone são perguntados ao mesmo tempo; a primeira resposta vence)',
+      's.approvals.dshTimeoutHint': 'O plugin tem o seu próprio limite (timeoutMs, 80 segundos por predefinição): um valor maior aqui não mantém o telefone capaz de responder além dele.',
+      's.approvals.dshSessions': 'Mostrar sessões do DSH no widget de sessões de IA',
+      's.approvals.dshTitles': 'Mostrar no telefone os títulos das sessões do DSH (o DSH os cria a partir do seu primeiro pedido)',
+      's.approvals.dshHome': 'Pasta inicial do DSH (vazio = DSH_HOME, senão ~/.dsh)',
+      's.approvals.dshConversation': 'Mostrar a conversa no telefone (o log da sessão guarda os seus pedidos e as respostas)',
       's.quotas.title': 'Cotas de IA & CodexBar',
       's.conn.title': 'Conexão do telefone',
       's.conn.phoneToUse': 'Telefone para usar',
@@ -5960,6 +6049,8 @@
       'w.notConnected': 'Não conectado',
       's.savedToast': 'Salvo — o telefone atualiza em poucos segundos',
       's.couldNotSave': 'Não foi possível salvar',
+      's.savedReloadFailed': 'Guardado, mas as definições não puderam ser relidas — reabra esta página',
+      's.savedReloadFailedEdits': 'Guardado, mas as definições não puderam ser relidas — copie as suas alterações mais recentes antes de reabrir esta página',
       's.noPhoneConnected': 'Nenhum telefone conectado',
       's.searching': 'Pesquisando…',
       's.noResults': 'Sem resultados',
@@ -5997,7 +6088,7 @@
       's.w.followProviders': 'Seguir meus provedores de IA',
       's.w.followProvidersHint': 'Mostra os serviços marcados em “Serviços de IA acompanhados” nas configurações. Desmarque para escolher os deste widget.',
       's.quotas.rotate': 'Alternar provedores automaticamente',
-      's.quotas.grokHint': 'O Grok usa o login da CLI do Grok neste computador (grok login). O PhoneBox lê esse token sem renová-lo e só consulta o Grok enquanto uma página ativa mostra cotas do Grok.',
+      's.quotas.grokHint': 'O Grok usa o login da CLI do Grok neste computador (grok login). O PhoneBox envia um token xAI válido ao Grok sem o renovar. Um login do Grok Build usa grok usage só depois de isso ser ativado aqui, e só enquanto uma página ativa mostra cotas do Grok.',
       's.quotas.vibeHint': 'Mistral Vibe usa o login da CLI do Vibe neste computador (vibe --setup ou MISTRAL_API_KEY). O PhoneBox lê essa chave sem renová-la e só consulta o api.mistral.ai enquanto uma página ativa mostra cotas do Vibe.',
       's.quotas.pageSize': 'Cartões por vez',
       's.quotas.pageSizeHint': '0 = mostrar todos',
@@ -6306,6 +6397,7 @@
       's.adv.log': 'Log',
       's.kiosk.pin': 'Fixar o painel: Início e Recentes ficam travados nele (o Android pergunta uma vez; segure Voltar e Visão geral juntos para desafixar)',
       's.kiosk.homeScreen': 'Usar o painel como tela inicial do telefone: ele inicia após reiniciar e o botão Início volta para ele (desative para recuperar seu launcher)',
+      's.kiosk.callScreen': 'Abrir a tela de chamada quando um app do telefone tocar: uma chamada pela internet (Telegram, WhatsApp e outros apps de chamada) abre sobre o painel em vez de ficar só como notificação (requer acesso a notificações no telefone)',
       's.kiosk.keepAwake': 'Manter o telefone acordado: desativa o protetor de tela do Android (ligado quando no carregador) e mantém a tela acesa enquanto conectado (definido via USB)',
       's.kiosk.followLock': 'Seguir o bloqueio do computador: desliga a tela do telefone quando o macOS é bloqueado; acorda e abre o PhoneBox quando o macOS é desbloqueado (requer ADB; desbloqueie manualmente telefones protegidos por PIN ou senha)',
       's.kiosk.wakeOnUnlock': 'Acordar e desbloquear: quando o PhoneBox abre via USB, passa por uma tela de bloqueio que só exige deslizar o dedo (um PIN, um padrão ou uma senha nunca são ultrapassados)',
@@ -6341,20 +6433,11 @@
       's.obs.enable': 'Conectar ao OBS (para o widget <b>OBS</b>, o widget No ar e regras)',
       's.obs.hint': 'No OBS: Tools › WebSocket Server Settings › <i>Enable WebSocket server</i>; copie a senha em <i>Show Connect Info</i>.',
       's.battery.leadTail': 'na fonte: uma <b>tomada inteligente no Home Assistant</b> (o telefone no próprio carregador), ou dois <b>atalhos</b>, por exemplo <code>uhubctl</code> para um hub USB com portas que podem ser ligadas e desligadas. Sem energia USB, o painel continua funcionando via Wi-Fi.',
-      's.claude.hint': 'Quando o Claude Code pede permissão (executar um comando, editar um arquivo…), o telefone mostra o pedido com <b>Permitir</b> e <b>Negar</b>. Se o telefone não estiver conectado ou ninguém responder a tempo, o Claude Code pergunta no terminal como de costume. Isso precisa de um pequeno hook em <code>~/.claude/settings.json</code>; o PhoneBox o adiciona para você (um backup é mantido ao lado do arquivo).',
       's.wifi.lead': 'Pareie um telefone conectando-o uma vez via USB depois de ativar isto (e reiniciar), ou sem cabo: <b>Parear um telefone via Wi-Fi</b> mostra um QR code para escanear com a câmera do telefone. O telefone então se comunica via HTTPS com este PC, confia apenas no certificado deste PC e precisa apresentar uma chave secreta. O telefone e este PC precisam estar na mesma rede &mdash; ou ambos no <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, que também funciona de outro lugar ou entre redes Wi-Fi separadas. O Firewall do Windows pergunta uma vez &mdash; permita (marque também o tipo de rede que o Tailscale usa).',
       's.upd.checksBefore': 'Verifica',
       's.upd.checksAfter': 'no GitHub a cada 6 horas. O aplicativo do telefone é instalado via USB sem pedir confirmação no telefone; o agente substitui seus próprios arquivos e reinicia.',
-      's.wh.payloadHint': 'Os payloads JSON podem conter',
       's.k.argsPlaceholderWindows': 'ex.: -d D:\\Projects claude',
       's.k.argsPlaceholderUnix': 'ex.: --new-window ~/Projects',
-      's.ap.fontOriginal': 'Fonte original',
-      's.ap.fontSans': 'Sem serifa',
-      's.ap.fontRounded': 'Arredondada',
-      's.ap.fontCondensed': 'Condensada',
-      's.ap.fontSerif': 'Serifada',
-      's.ap.fontMono': 'Monoespaçada',
-      's.r.matchTime': '22:00-07:00',
       's.restartApplyTitle': 'As configurações de Wi-Fi mudam após reiniciar',
       's.ap.inheritFont': 'Herdar ({font})',
       's.battery.leadHead': 'Um telefone que fica conectado o tempo todo desgasta a bateria. O PhoneBox pode mantê-la entre dois',
@@ -6933,7 +7016,6 @@
       'w.noSessionsToday': 'Nog geen sessies vandaag',
       'w.setDateFormat': 'Stel datum in als JJJJ-MM-DD UU:MM',
       'w.notifyEmpty': 'Nog niets.\nStuur via POST /api/notify',
-      'w.noMedia': 'Geen media actief',
       'w.noEvents': 'Geen komende afspraken',
 
       's.phoneStatus': 'Telefoon…',
@@ -7095,7 +7177,9 @@
       's.opencode.hint': 'OpenCode-machtigingsverzoeken en agentvragen bereiken de telefoon terwijl de achtergronddienst draait. Uit tot je het hier aanzet. Altijd toestaan slaat het gevraagde patroon voor het project op, daarom wordt de knop pas na een korte aftelling actief.',
       's.opencode.askOnPhone': 'Vraag op de telefoon',
       's.opencode.sessions': 'OpenCode-sessies tonen',
+      's.opencode.chat': 'Sta het telefoon toe om een prompt naar een OpenCode-sessie te sturen (standaard uit; de prompt gaat in een JSON-body, ongeveer 16 KB)',
       's.opencode.shareSessionTitles': 'OpenCode-sessietitels op de telefoon tonen (OpenCode haalt ze uit het gesprek)',
+      's.opencode.shareConversation': 'OpenCode-gesprek op de telefoon tonen (recente vragen en antwoorden van de lokale service)',
       's.opencode.watchWsl': 'Ook OpenCode in WSL volgen (gestopte distro\'s worden hiervoor nooit gestart)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Op de telefoon vragen voor Cursor',
@@ -7118,13 +7202,19 @@
       's.display.wallpaperSaved': 'Achtergrond opgeslagen.',
       's.display.wallpaperRemoved': 'Achtergrond verwijderd.',
       's.opencode.countdown': 'Seconden voordat Altijd toestaan ingedrukt kan worden (0 = meteen)',
-      's.claude.title': 'Claude Code-machtigingen',
       's.claude.installHook': 'Hook installeren',
       's.claude.removeHook': 'Hook verwijderen',
       's.claude.askOnPhone': 'Vragen op telefoon',
+      's.approvals.dshHint': 'DSH heeft geen hookbestand: installeer de phone-bridge-plugin in DSH en zet dit aan. De eigen goedkeuring van de computer en de telefoon worden tegelijk gevraagd, en het eerste antwoord wint; zonder telefoon, of zonder antwoord, vraagt DSH het in het eigen goedkeuringsvenster. Het verzoek van DSH bevat geen opdracht of bestand, dus de telefoon toont alleen het gereedschap en de reden van DSH: Toestaan daar keurt goed zonder te tonen wat er gaat draaien.',
+      's.approvals.dshTimeout': 'Seconden om te antwoorden voordat de eigen goedkeuring van DSH overneemt (de computer en de telefoon worden tegelijk gevraagd; het eerste antwoord wint)',
+      's.approvals.dshTimeoutHint': 'De plugin heeft zijn eigen limiet (timeoutMs, standaard 80 seconden): een hogere waarde hier houdt de telefoon niet langer antwoordbaar.',
+      's.approvals.dshSessions': 'DSH-sessies tonen in de widget voor AI-sessies',
+      's.approvals.dshTitles': 'DSH-sessietitels op de telefoon tonen (DSH maakt ze van je eerste opdracht)',
+      's.approvals.dshHome': 'DSH-hoofdmap (leeg = DSH_HOME, anders ~/.dsh)',
+      's.approvals.dshConversation': 'Het gesprek op de telefoon tonen (het sessielog bevat je opdrachten en de antwoorden)',
       's.quotas.title': 'AI-quota & CodexBar',
       's.quotas.codexLive': 'Live Codex-quota lezen met de Codex-CLI',
-      's.quotas.codexLiveHint': 'Voert codex elke paar minuten op de achtergrond uit zolang een pagina Codex-quota toont (standaard uit). De Codex-CLI beheert zijn eigen aanmelding en kan deze vernieuwen.',
+      's.quotas.grokCli': 'Grok Build-quota lezen met de Grok-CLI',
       's.quotas.vibeHint': 'Mistral Vibe gebruikt de Vibe CLI-aanmelding op deze computer (vibe --setup of MISTRAL_API_KEY). PhoneBox leest die sleutel zonder deze te vernieuwen en vraagt alleen aan api.mistral.ai zolang een actieve pagina Vibe-quota weergeeft.',
       's.conn.title': 'Telefoonverbinding',
       's.conn.phoneToUse': 'Te gebruiken telefoon',
@@ -7604,7 +7694,6 @@
       'w.noSessionsToday': 'Brak sesji dzisiaj',
       'w.setDateFormat': 'Ustaw datę jako RRRR-MM-DD GG:MM',
       'w.notifyEmpty': 'Jeszcze nic.\nWyślij przez POST /api/notify',
-      'w.noMedia': 'Brak odtwarzania',
       'w.noEvents': 'Brak nadchodzących wydarzeń',
 
       's.phoneStatus': 'Telefon…',
@@ -7766,7 +7855,9 @@
       's.opencode.hint': 'Prośby o uprawnienia OpenCode i pytania agentów docierają do telefonu, dopóki działa jego usługa w tle. Wyłączone, dopóki nie włączysz tego tutaj. Zawsze zezwalaj zapisuje żądany wzorzec dla projektu, dlatego przycisk odblokowuje się dopiero po krótkim odliczaniu.',
       's.opencode.askOnPhone': 'Pytaj na telefonie',
       's.opencode.sessions': 'Pokazuj sesje OpenCode',
+      's.opencode.chat': 'Pozwól telefonowi wysłać podpowiedź do sesji OpenCode (domyślnie wyłączone; podpowiedź jedzie ciałem JSON, około 16 KB)',
       's.opencode.shareSessionTitles': 'Pokazuj tytuły sesji OpenCode na telefonie (OpenCode tworzy je z rozmowy)',
+      's.opencode.shareConversation': 'Pokazuj rozmowę OpenCode na telefonie (ostatnie pytania i odpowiedzi z lokalnej usługi)',
       's.opencode.watchWsl': 'Obserwuj także OpenCode w WSL (zatrzymane dystrybucje nie są dla tego uruchamiane)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Pytaj na telefonie o Cursor',
@@ -7789,13 +7880,19 @@
       's.display.wallpaperSaved': 'Tapeta zapisana.',
       's.display.wallpaperRemoved': 'Tapeta usunięta.',
       's.opencode.countdown': 'Sekundy, po których można nacisnąć Zawsze zezwalaj (0 = od razu)',
-      's.claude.title': 'Uprawnienia Claude Code',
       's.claude.installHook': 'Zainstaluj hook',
       's.claude.removeHook': 'Odinstaluj hook',
       's.claude.askOnPhone': 'Pytaj na telefonie',
+      's.approvals.dshHint': 'DSH nie ma pliku hooka: zainstaluj w DSH wtyczkę phone-bridge i włącz tę opcję. Zatwierdzenie komputera i telefon są pytane jednocześnie, a pierwsza odpowiedź wygrywa; bez telefonu lub bez odpowiedzi DSH pyta we własnym oknie zatwierdzania. Żądanie DSH nie zawiera polecenia ani pliku, więc telefon pokazuje tylko narzędzie i powód DSH: Zezwól tam zatwierdza bez pokazania, co zostanie uruchomione.',
+      's.approvals.dshTimeout': 'Sekundy na odpowiedź, zanim zatwierdzenie DSH przejmie sprawę (komputer i telefon są pytane jednocześnie; pierwsza odpowiedź wygrywa)',
+      's.approvals.dshTimeoutHint': 'Wtyczka ma własny limit (timeoutMs, domyślnie 80 sekund): większa wartość tutaj nie utrzyma telefonu w gotowości do odpowiedzi dłużej.',
+      's.approvals.dshSessions': 'Pokazuj sesje DSH w widżecie sesji AI',
+      's.approvals.dshTitles': 'Pokazuj tytuły sesji DSH na telefonie (DSH tworzy je z twojego pierwszego polecenia)',
+      's.approvals.dshHome': 'Folder główny DSH (puste = DSH_HOME, inaczej ~/.dsh)',
+      's.approvals.dshConversation': 'Pokazuj rozmowę na telefonie (dziennik sesji zawiera twoje polecenia i odpowiedzi)',
       's.quotas.title': 'Limity AI & CodexBar',
       's.quotas.codexLive': 'Odczytuj bieżące limity Codex przez CLI Codex',
-      's.quotas.codexLiveHint': 'Uruchamia codex w tle co kilka minut, gdy strona pokazuje limity Codex (domyślnie wyłączone). CLI Codex samo zarządza logowaniem i może je odświeżyć.',
+      's.quotas.grokCli': 'Odczytuj limity Grok Build przez CLI Grok',
       's.quotas.vibeHint': 'Mistral Vibe używa logowania Vibe CLI na tym komputerze (vibe --setup lub MISTRAL_API_KEY). PhoneBox odczytuje ten klucz bez odświeżania i pyta api.mistral.ai jedynie, gdy aktywna strona pokazuje limity Vibe.',
       's.conn.title': 'Połączenie telefonu',
       's.conn.phoneToUse': 'Wybrany telefon',
@@ -8267,7 +8364,6 @@
       'w.noSessionsToday': 'Сегодня ещё не было интервалов',
       'w.setDateFormat': 'Укажите дату как ГГГГ-ММ-ДД ЧЧ:ММ',
       'w.notifyEmpty': 'Пока ничего нет.\nОтправьте уведомление через POST /api/notify',
-      'w.noMedia': 'Ничего не играет',
       'w.noEvents': 'Нет ближайших событий',
 
       's.phoneStatus': 'Телефон…',
@@ -8440,7 +8536,9 @@
       's.opencode.hint': 'Запросы разрешений и вопросы агента OpenCode приходят на телефон, пока работает его фоновая служба. Выключено, пока вы не включите здесь. «Разрешать всегда» сохраняет запрошенный шаблон для проекта, поэтому эта кнопка становится активной только после короткого отсчёта.',
       's.opencode.askOnPhone': 'Спрашивать на телефоне',
       's.opencode.sessions': 'Показывать сеансы OpenCode',
+      's.opencode.chat': 'Разрешить телефону отправлять запрос в сеанс OpenCode (по умолчанию выключено; запрос едет в JSON-теле, около 16 КБ)',
       's.opencode.shareSessionTitles': 'Показывать названия сеансов OpenCode на телефоне (OpenCode берёт их из переписки)',
+      's.opencode.shareConversation': 'Показывать переписку OpenCode на телефоне (последние запросы и ответы локальной службы)',
       's.opencode.watchWsl': 'Следить и за OpenCode в WSL (остановленные дистрибутивы для этого не запускаются)',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Спрашивать на телефоне для Cursor',
@@ -8463,13 +8561,19 @@
       's.display.wallpaperSaved': 'Обои сохранены.',
       's.display.wallpaperRemoved': 'Обои удалены.',
       's.opencode.countdown': 'Секунд до того, как можно нажать «Разрешать всегда» (0 = сразу)',
-      's.claude.title': 'Запросы разрешений Claude Code',
       's.claude.installHook': 'Установить хук',
       's.claude.removeHook': 'Удалить хук',
       's.claude.askOnPhone': 'Спрашивать на телефоне',
+      's.approvals.dshHint': 'У DSH нет файла хука: установите плагин phone-bridge в DSH и включите это. Подтверждение компьютера и телефон спрашиваются одновременно, и побеждает первый ответ; без телефона или без ответа DSH спрашивает в своём окне подтверждения. Запрос DSH не содержит команды или файла, поэтому телефон показывает только инструмент и причину DSH: «Разрешить» там подтверждает, не показывая, что будет выполнено.',
+      's.approvals.dshTimeout': 'Секунд на ответ, прежде чем подтверждение DSH возьмёт дело на себя (компьютер и телефон спрашиваются одновременно; побеждает первый ответ)',
+      's.approvals.dshTimeoutHint': 'У плагина свой предел (timeoutMs, по умолчанию 80 секунд): большее значение здесь не позволит телефону отвечать дольше.',
+      's.approvals.dshSessions': 'Показывать сеансы DSH в виджете сеансов ИИ',
+      's.approvals.dshTitles': 'Показывать заголовки сеансов DSH на телефоне (DSH создаёт их из вашего первого запроса)',
+      's.approvals.dshHome': 'Основная папка DSH (пусто = DSH_HOME, иначе ~/.dsh)',
+      's.approvals.dshConversation': 'Показывать разговор на телефоне (журнал сеанса хранит ваши запросы и ответы)',
       's.quotas.title': 'Квоты ИИ и CodexBar',
       's.quotas.codexLive': 'Получать актуальные квоты Codex через Codex CLI',
-      's.quotas.codexLiveHint': 'Раз в несколько минут запускает codex в фоне, пока на странице показаны квоты Codex (по умолчанию выключено). Codex CLI сам управляет своим входом и может его обновлять.',
+      's.quotas.grokCli': 'Получать квоты Grok Build через Grok CLI',
       's.quotas.vibeHint': 'Mistral Vibe использует вход в систему Vibe CLI на этом компьютере (vibe --setup или MISTRAL_API_KEY). PhoneBox считывает этот ключ без обновления и обращается к api.mistral.ai только тогда, когда активная страница отображает квоты Vibe.',
       's.conn.title': 'Подключение телефона',
       's.conn.phoneToUse': 'Какой телефон использовать',
@@ -8771,7 +8875,6 @@
       's.feeds.importedToast': 'Εισήχθησαν {added} ροές · {categories} κατηγορίες',
       's.feeds.importedUpdatedToast': 'Εισήχθησαν {added} ροές ({updated} ενημερώθηκαν) · {categories} κατηγορίες',
       's.feeds.skippedLimitToast': ' · {count} παραλείφθηκαν (μέγιστο {max})',
-      's.feeds.limitReached': 'Η λίστα ροών είναι πλήρης (μέγιστο {max} ροές)',
       's.camera.title': 'Κάμερες',
       's.camera.hint': 'Κάμερες IP για το widget Κάμερα: ένα όνομα και η διεύθυνση RTSP της κάμερας (rtsp://user:password@address:554/…, θα τη βρεις στο εγχειρίδιο ή στην εφαρμογή της). Ο υπολογιστής παίρνει την εικόνα της κάμερας με το ffmpeg μόνο όσο τη δείχνει κάποιο widget Κάμερα, και στέλνει στο τηλέφωνο λίγες εικόνες το δευτερόλεπτο (το πόσες ορίζεται δίπλα σε κάθε κάμερα). Οι διευθύνσεις μένουν σε αυτόν τον υπολογιστή, αλλά όσο λειτουργεί μια κάμερα φαίνονται στη λίστα διεργασιών του.',
       's.camera.add': '＋ Προσθήκη κάμερας',
@@ -8964,7 +9067,6 @@
       'w.noSessionsToday': 'Καμία συνεδρία σήμερα ακόμη',
       'w.setDateFormat': 'Όρισε ημερομηνία στη μορφή YYYY-MM-DD HH:MM',
       'w.notifyEmpty': 'Τίποτα ακόμη.\nΣτείλε μια ειδοποίηση με POST /api/notify',
-      'w.noMedia': 'Δεν παίζει τίποτα',
       'w.noEvents': 'Δεν υπάρχουν επερχόμενα συμβάντα',
       's.phoneStatus': 'Τηλέφωνο…',
       's.unsavedChanges': 'Μη αποθηκευμένες αλλαγές',
@@ -9157,21 +9259,41 @@
       's.approvals.hookRemoved': 'Το hook του {agent} αφαιρέθηκε',
       's.approvals.hookError': 'Δεν ήταν δυνατή η αλλαγή του hook',
       's.approvals.codexTrust': 'Απαιτείται μία φορά: ξεκινήστε μια νέα συνεδρία Codex και εμπιστευτείτε το hook του PhoneBox στις <b>Ρυθμίσεις › Hooks</b> (εφαρμογή υπολογιστή) ή στο <code>/hooks</code> (CLI).',
-      's.claude.title': 'Αιτήματα άδειας του Claude Code',
+      's.codex.questions': 'Να επιτρέπονται ερωτήσεις από τοπικές εφαρμογές μέσω ask_on_phone. Ενεργοποιήστε πρώτα τα αιτήματα στο τηλέφωνο και αποθηκεύστε.',
+      's.codex.typed': 'Να επιτρέπονται γραπτές απαντήσεις. Το κείμενο το λαμβάνει η εφαρμογή που ρωτά. Μην εισάγετε συνθηματικά ή κωδικούς.',
+      's.codex.copy': 'Αντιγραφή ιδιωτικής διεύθυνσης MCP',
+      's.codex.private': 'Η διεύθυνση περιέχει μυστικό κλειδί. Επικολλήστε τη μόνο σε έμπιστο πελάτη MCP.',
+      's.codex.setup': 'Διαχείριση MCP για το Codex',
+      's.codex.install': 'Εγκατάσταση MCP',
+      's.codex.remove': 'Κατάργηση MCP',
+      's.codex.installed': 'Καταχωρίστηκε',
+      's.codex.conflict': 'Η καταχώριση phonebox διαφέρει ή είναι ανενεργή. Ελέγξτε την στο Codex.',
+      's.codex.failed': 'Αδυναμία διαχείρισης MCP. Ελέγξτε το Codex CLI.',
+      's.codex.cli': 'Η εγκατάσταση προσθέτει το phonebox στο προφίλ σας στο Codex CLI. Το Codex διαβάζει το κλειδί από τη μεταβλητή PHONEBOX_MCP_KEY.',
+      's.codex.launch': 'Με τις προεπιλεγμένες ρυθμίσεις του PhoneBox, ανοίξτε το Codex σε νέο παράθυρο PowerShell.',
+      's.codex.missing': 'Απαιτείται Codex CLI 0.174.0 ή νεότερη έκδοση.',
+      's.codex.removeConfirm': 'Να αφαιρεθεί ολόκληρη η καταχώριση phonebox από αυτό το προφίλ Codex CLI, μαζί με τις ρυθμίσεις που δεν εμφανίζει το CLI;',
       's.claude.installHook': 'Εγκατάσταση hook',
       's.claude.removeHook': 'Αφαίρεση hook',
       's.claude.askOnPhone': 'Ερώτηση στο τηλέφωνο',
+      's.approvals.dshHint': 'Το DSH δεν έχει αρχείο hook: εγκαταστήστε το πρόσθετο phone-bridge στο DSH και ενεργοποιήστε το. Η έγκριση του υπολογιστή και το τηλέφωνο ρωτιούνται ταυτόχρονα, και κερδίζει η πρώτη απάντηση· χωρίς τηλέφωνο ή χωρίς απάντηση, το DSH ρωτά στο δικό του παράθυρο έγκρισης. Το αίτημα του DSH δεν περιέχει εντολή ή αρχείο, οπότε το τηλέφωνο δείχνει μόνο το εργαλείο και τον λόγο του DSH: «Αποδοχή» εκεί εγκρίνει χωρίς να δείξει τι θα εκτελεστεί.',
+      's.approvals.dshTimeout': 'Δευτερόλεπτα για απάντηση πριν αναλάβει η έγκριση του DSH (ο υπολογιστής και το τηλέφωνο ρωτιούνται ταυτόχρονα· κερδίζει η πρώτη απάντηση)',
+      's.approvals.dshTimeoutHint': 'Το πρόσθετο έχει το δικό του όριο (timeoutMs, 80 δευτερόλεπτα από προεπιλογή): μεγαλύτερη τιμή εδώ δεν κρατά το τηλέφωνο ικανό να απαντήσει πέρα από αυτό.',
+      's.approvals.dshSessions': 'Εμφάνιση συνεδριών DSH στο widget συνεδριών AI',
+      's.approvals.dshTitles': 'Εμφάνιση τίτλων συνεδριών DSH στο τηλέφωνο (το DSH τους φτιάχνει από το πρώτο σας αίτημα)',
+      's.approvals.dshHome': 'Φάκελος αρχικού καταλόγου DSH (κενό = DSH_HOME, αλλιώς ~/.dsh)',
+      's.approvals.dshConversation': 'Εμφάνιση της συνομιλίας στο τηλέφωνο (το αρχείο συνεδρίας κρατά τα αιτήματα και τις απαντήσεις σας)',
       's.claude.timeout': 'Δευτερόλεπτα για να απαντήσεις πριν αναλάβει το τερματικό',
       's.quotas.title': 'Όρια AI & CodexBar',
       's.quotas.codexLive': 'Ανάγνωση ζωντανών ορίων Codex με το Codex CLI',
-      's.quotas.codexLiveHint': 'Εκτελεί το codex στο παρασκήνιο κάθε λίγα λεπτά όσο μια σελίδα δείχνει όρια Codex (ανενεργό από προεπιλογή). Το Codex CLI διαχειρίζεται τη σύνδεσή του και μπορεί να την ανανεώσει.',
+      's.quotas.grokCli': 'Ανάγνωση ορίων Grok Build με το Grok CLI',
       's.quotas.lead': 'Διάλεξε ποιες υπηρεσίες AI για προγραμματισμό θα παρακολουθούνται και θα εμφανίζονται στον πίνακα, και ρύθμισε την εναλλαγή τους.',
       's.quotas.tracked': 'Υπηρεσίες AI που παρακολουθούνται',
       's.quotas.sharedHint': 'Τα widget Ρολόι, Όρια AI και CodexBar ακολουθούν αυτή τη λίστα, εκτός αν ένα widget έχει δική του λίστα παρόχων. Η επιλογή του Δακτυλίου ορίου προσφέρει μόνο αυτούς (και το Cursor) και ένας δακτύλιος κρατά τον πάροχο που ήδη δείχνει.',
       's.w.followProviders': 'Ακολούθηση των παρόχων AI μου',
       's.w.followProvidersHint': 'Δείχνει τις υπηρεσίες που είναι επιλεγμένες στο «Υπηρεσίες AI που παρακολουθούνται» στις ρυθμίσεις. Αποεπιλέξτε για να διαλέξετε δικές του για αυτό το widget.',
       's.quotas.rotate': 'Αυτόματη εναλλαγή παρόχων',
-      's.quotas.grokHint': 'Το Grok χρησιμοποιεί τη σύνδεση του Grok CLI σε αυτόν τον υπολογιστή (grok login). Το PhoneBox διαβάζει αυτό το token χωρίς να το ανανεώνει και ρωτά το Grok μόνο όσο μια ενεργή σελίδα δείχνει όρια του Grok.',
+      's.quotas.grokHint': 'Το Grok χρησιμοποιεί τη σύνδεση του Grok CLI σε αυτόν τον υπολογιστή (grok login). Το PhoneBox στέλνει ένα έγκυρο διακριτικό xAI στο Grok χωρίς να το ανανεώνει. Μια σύνδεση Grok Build χρησιμοποιεί το grok usage μόνο αφού ενεργοποιηθεί εδώ, και μόνο όσο μια ενεργή σελίδα δείχνει όρια του Grok.',
       's.quotas.vibeHint': 'Το Mistral Vibe χρησιμοποιεί τη σύνδεση της Vibe CLI σε αυτόν τον υπολογιστή (vibe --setup ή MISTRAL_API_KEY). Το PhoneBox διαβάζει αυτό το κλειδί χωρίς να το ανανεώνει και ρωτά το api.mistral.ai μόνο όσο μια ενεργή σελίδα δείχνει όρια του Vibe.',
       's.quotas.pageSize': 'Κάρτες κάθε φορά',
       's.quotas.pageSizeHint': '0 = εμφάνιση όλων',
@@ -9557,6 +9679,7 @@
       's.adv.log': 'Αρχείο καταγραφής',
       's.kiosk.pin': 'Καρφίτσωμα του πίνακα: μένει στην οθόνη ακόμη και με τα κουμπιά Αρχική και Πρόσφατα (το Android ρωτά μία φορά· για ξεκαρφίτσωμα κράτα πατημένα μαζί τα Πίσω και Επισκόπηση)',
       's.kiosk.homeScreen': 'Χρήση του πίνακα ως αρχικής οθόνης του τηλεφώνου: ανοίγει μετά από επανεκκίνηση και το κουμπί Αρχική επιστρέφει σε αυτόν (απενεργοποίησέ το για να επανέλθει ο launcher σου)',
+      's.kiosk.callScreen': 'Άνοιγμα της οθόνης κλήσης όταν χτυπά μια εφαρμογή του τηλεφώνου: μια κλήση μέσω διαδικτύου (Telegram, WhatsApp και άλλες εφαρμογές κλήσεων) ανοίγει πάνω από τον πίνακα αντί να μένει ειδοποίηση (απαιτεί πρόσβαση στις ειδοποιήσεις στο τηλέφωνο)',
       's.kiosk.keepAwake': 'Το τηλέφωνο να μένει ξύπνιο: απενεργοποιείται η προφύλαξη οθόνης του Android (ξεκινά όταν φορτίζει) και η οθόνη μένει αναμμένη όσο είναι στην πρίζα (ρυθμίζεται μέσω USB)',
       's.kiosk.openOnConnect': 'Άνοιγμα του PhoneBox όταν συνδέεται το τηλέφωνο: ξυπνά το τηλέφωνο και φέρνει τον πίνακα μπροστά κάθε φορά που συνδέεται μέσω USB (απενεργοποιήστε το για να τον ανοίγετε μόνοι σας, για τηλέφωνο που χρησιμοποιείτε και για δοκιμές εφαρμογών)',
       's.kiosk.followLock': 'Συγχρονισμός με το κλείδωμα του υπολογιστή: η οθόνη του τηλεφώνου σβήνει όταν κλειδώνει το macOS· ξυπνά και ανοίγει το PhoneBox όταν το macOS ξεκλειδώνει (απαιτείται ADB· αν το τηλέφωνο έχει PIN ή κωδικό, θα πρέπει να το ξεκλειδώσεις μόνος σου)',
@@ -9620,20 +9743,11 @@
       's.obs.enable': 'Σύνδεση με το OBS (για το widget <b>OBS</b>, το widget On air και τους κανόνες)',
       's.obs.hint': 'Στο OBS: Εργαλεία › Ρυθμίσεις διακομιστή WebSocket › <i>Ενεργοποίηση διακομιστή WebSocket</i>· αντίγραψε τον κωδικό από το <i>Εμφάνιση πληροφοριών σύνδεσης</i>.',
       's.battery.leadTail': 'στην πηγή του: από ένα <b>έξυπνο φις στο Home Assistant</b> (με το τηλέφωνο στον δικό του φορτιστή) ή με δύο <b>συντομεύσεις</b>, για παράδειγμα <code>uhubctl</code> για USB hub με θύρες που ανοιγοκλείνουν. Χωρίς ρεύμα USB ο πίνακας συνεχίζει να λειτουργεί μέσω Wi-Fi.',
-      's.claude.hint': 'Όταν το Claude Code ζητά άδεια (για να εκτελέσει μια εντολή, να επεξεργαστεί ένα αρχείο…), το τηλέφωνο εμφανίζει το αίτημα με <b>Αποδοχή</b> και <b>Απόρριψη</b>. Αν το τηλέφωνο δεν είναι συνδεδεμένο ή κανείς δεν απαντήσει εγκαίρως, το Claude Code ρωτά στο τερματικό όπως πάντα. Χρειάζεται ένα μικρό hook στο <code>~/.claude/settings.json</code>· το PhoneBox το προσθέτει για σένα (κρατιέται αντίγραφο ασφαλείας δίπλα στο αρχείο).',
       's.wifi.lead': 'Κάνε σύζευξη ενός τηλεφώνου συνδέοντάς το μία φορά με USB, αφού ενεργοποιήσεις αυτή τη ρύθμιση (και κάνεις επανεκκίνηση), ή χωρίς καλώδιο: το κουμπί <b>Σύζευξη τηλεφώνου μέσω Wi-Fi</b> εμφανίζει έναν κωδικό QR για σάρωση με την κάμερα του τηλεφώνου. Στη συνέχεια το τηλέφωνο επικοινωνεί μέσω HTTPS με αυτό το PC, εμπιστεύεται μόνο το πιστοποιητικό του και πρέπει να δείξει ένα μυστικό κλειδί. Το τηλέφωνο και αυτό το PC πρέπει να είναι στο ίδιο δίκτυο &mdash; ή και τα δύο στο <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, που δουλεύει και από άλλο μέρος ή μεταξύ διαφορετικών δικτύων Wi-Fi. Το Τείχος προστασίας των Windows ρωτά μία φορά &mdash; επίτρεψέ το (τσέκαρε και τον τύπο δικτύου που χρησιμοποιεί το Tailscale).',
       's.upd.checksBefore': 'Ελέγχει το',
       's.upd.checksAfter': 'στο GitHub κάθε 6 ώρες για ενημερώσεις. Η εφαρμογή τηλεφώνου εγκαθίσταται μέσω USB χωρίς να ζητηθεί επιβεβαίωση στο τηλέφωνο· ο agent αντικαθιστά μόνος του τα αρχεία του και κάνει επανεκκίνηση.',
-      's.wh.payloadHint': 'Τα payloads JSON μπορούν να περιέχουν',
       's.k.argsPlaceholderWindows': 'π.χ. -d D:\\Projects claude',
       's.k.argsPlaceholderUnix': 'π.χ. --new-window ~/Projects',
-      's.ap.fontOriginal': 'Αρχική γραμματοσειρά',
-      's.ap.fontSans': 'Sans-serif',
-      's.ap.fontRounded': 'Στρογγυλεμένη',
-      's.ap.fontCondensed': 'Συμπυκνωμένη',
-      's.ap.fontSerif': 'Serif',
-      's.ap.fontMono': 'Monospace',
-      's.r.matchTime': '22:00-07:00',
       's.restartApplyTitle': 'Οι αλλαγές στις ρυθμίσεις Wi-Fi ισχύουν μετά από επανεκκίνηση',
       's.ap.inheritFont': 'Κληρονομημένη ({font})',
       's.battery.leadHead': 'Ένα τηλέφωνο που είναι συνεχώς στο ρεύμα φθείρει την μπαταρία του. Το PhoneBox μπορεί να την κρατά ανάμεσα σε δύο',
@@ -9661,6 +9775,8 @@
       'w.notConnected': 'Χωρίς σύνδεση',
       's.savedToast': 'Αποθηκεύτηκε — το τηλέφωνο ενημερώνεται σε λίγα δευτερόλεπτα',
       's.couldNotSave': 'Δεν ήταν δυνατή η αποθήκευση',
+      's.savedReloadFailed': 'Αποθηκεύτηκε, αλλά τα στοιχεία δεν μπόρεσαν να διαβαστούν ξανά — ανοίξτε ξανά αυτή τη σελίδα',
+      's.savedReloadFailedEdits': 'Αποθηκεύτηκε, αλλά τα στοιχεία δεν μπόρεσαν να διαβαστούν ξανά — αντιγράψτε τις νεότερες αλλαγές σας πριν ανοίξετε ξανά αυτή τη σελίδα',
       's.noPhoneConnected': 'Δεν υπάρχει συνδεδεμένο τηλέφωνο',
       's.searching': 'Αναζήτηση…',
       's.noResults': 'Κανένα αποτέλεσμα',
@@ -9718,6 +9834,7 @@
       's.opencode.hint': 'Τα αιτήματα άδειας του OpenCode και οι ερωτήσεις των agents φτάνουν στο τηλέφωνο ενώ τρέχει η υπηρεσία παρασκηνίου. Μένει ανενεργό μέχρι να το ενεργοποιήσετε εδώ. Το «Να επιτρέπεται πάντα» αποθηκεύει το ζητούμενο μοτίβο για το project, γι αυτό το κουμπί ενεργοποιείται μετά από λίγα δευτερόλεπτα.',
       's.opencode.askOnPhone': 'Ρώτα στο τηλέφωνο',
       's.opencode.sessions': 'Εμφάνιση συνεδριών OpenCode',
+      's.opencode.chat': 'Να επιτρέπεται στο τηλέφωνο να στέλνει ένα prompt σε μια συνεδρία OpenCode (ανενεργό από προεπιλογή; το prompt ταξιδεύει σε ένα JSON σώμα, περίπου 16 KB)',
       's.opencode.countdown': 'Δευτερόλεπτα πριν μπορεί να πατηθεί το «Να επιτρέπεται πάντα» (0 = αμέσως)',
       's.opencode.watchWsl': 'Παρακολούθηση και του OpenCode μέσα σε WSL (οι απενεργοποιημένες διανομές δεν εκκινούνται γι αυτό)',
       's.approvals.cursor': 'Cursor',
@@ -9741,6 +9858,7 @@
       's.display.wallpaperSaved': 'Η ταπετσαρία αποθηκεύτηκε.',
       's.display.wallpaperRemoved': 'Η ταπετσαρία αφαιρέθηκε.',
       's.opencode.shareSessionTitles': 'Εμφάνιση των τίτλων συνεδριών OpenCode στο τηλέφωνο (το OpenCode τους βγάζει από τη συνομιλία)',
+      's.opencode.shareConversation': 'Εμφάνιση συνομιλίας OpenCode στο τηλέφωνο (πρόσφατα αιτήματα και απαντήσεις της τοπικής υπηρεσίας)',
     },
     vi: {
       "s.ap.widgetSettingsTab": "Cài đặt",
@@ -9976,7 +10094,6 @@
       's.feeds.importedToast': 'Đã nhập {added} nguồn cấp · {categories} danh mục',
       's.feeds.importedUpdatedToast': 'Đã nhập {added} nguồn cấp ({updated} đã cập nhật) · {categories} danh mục',
       's.feeds.skippedLimitToast': ' · {count} bị bỏ qua (tối đa {max})',
-      's.feeds.limitReached': 'Danh sách nguồn cấp đã đầy (tối đa {max} nguồn cấp)',
       's.camera.title': 'Camera',
       's.camera.hint': 'Camera IP cho widget Camera: một tên và địa chỉ RTSP của camera (rtsp://user:password@address:554/…, xem trong hướng dẫn hoặc ứng dụng của camera). Máy tính này chỉ lấy hình từ camera bằng ffmpeg khi có widget Camera đang hiển thị nó, và gửi cho điện thoại vài hình mỗi giây (đặt cạnh mỗi camera). Địa chỉ được giữ trên máy tính này, nhưng khi camera đang chạy thì có thể thấy trong danh sách tiến trình.',
       's.camera.add': '＋ Thêm camera',
@@ -10169,7 +10286,6 @@
       'w.noSessionsToday': 'Hôm nay chưa có phiên nào',
       'w.setDateFormat': 'Đặt ngày theo định dạng YYYY-MM-DD HH:MM',
       'w.notifyEmpty': 'Chưa có gì.\nGửi một thông báo bằng POST /api/notify',
-      'w.noMedia': 'Không có nội dung nào đang phát',
       'w.noEvents': 'Không có sự kiện sắp tới',
 
       's.phoneStatus': 'Điện thoại…',
@@ -10464,6 +10580,7 @@
       's.opencode.hint': 'Lời nhắc cấp quyền của OpenCode và các câu hỏi của agent hiển thị trên điện thoại khi dịch vụ nền của nó đang chạy. Tắt cho đến khi bạn bật tại đây. Luôn cho phép lưu mẫu được yêu cầu cho dự án, nên nút chỉ được bấm sau vài giây đếm ngược.',
       's.opencode.askOnPhone': 'Hỏi trên điện thoại',
       's.opencode.sessions': 'Hiện các phiên OpenCode',
+      's.opencode.chat': 'Cho phép điện thoại gửi một yêu cầu đến một phiên OpenCode (tắt mặc định; yêu cầu đi trong một thân JSON, khoảng 16 KB)',
       's.opencode.countdown': 'Số giây trước khi có thể bấm Luôn cho phép (0 = ngay)',
       's.opencode.watchWsl': 'Cũng theo dõi OpenCode trong WSL (không bao giờ khởi động distro đang tắt vì việc này)',
       's.approvals.cursor': 'Cursor',
@@ -10487,6 +10604,7 @@
       's.display.wallpaperSaved': 'Đã lưu hình nền.',
       's.display.wallpaperRemoved': 'Đã xóa hình nền.',
       's.opencode.shareSessionTitles': 'Hiện tiêu đề phiên OpenCode trên điện thoại (OpenCode lấy tiêu đề từ cuộc trò chuyện)',
+      's.opencode.shareConversation': 'Hiện cuộc trò chuyện OpenCode trên điện thoại (yêu cầu và phản hồi gần đây từ dịch vụ cục bộ)',
       's.approvals.title': 'Yêu cầu cấp quyền của tác nhân lập trình AI',
       's.approvals.hint': 'Khi Codex hoặc Claude Code xin quyền, điện thoại sẽ hiện yêu cầu với nút <b>Cho phép</b> và <b>Từ chối</b>. Hãy cài hook cho từng tác nhân bạn dùng; các tệp hook hiện có được giữ nguyên và sao lưu.',
       's.approvals.codex': 'Codex',
@@ -10496,21 +10614,41 @@
       's.approvals.hookRemoved': 'Đã gỡ hook {agent}',
       's.approvals.hookError': 'Không thể thay đổi hook',
       's.approvals.codexTrust': 'Chỉ cần một lần: mở phiên Codex mới, rồi tin cậy hook PhoneBox trong <b>Cài đặt › Hook</b> (ứng dụng máy tính) hoặc <code>/hooks</code> (CLI).',
-      's.claude.title': 'Lời nhắc cấp quyền của Claude Code',
+      's.codex.questions': 'Cho phép ứng dụng cục bộ đặt câu hỏi qua ask_on_phone. Hãy bật yêu cầu trên điện thoại rồi lưu trước.',
+      's.codex.typed': 'Cho phép nhập câu trả lời. Ứng dụng hỏi sẽ nhận văn bản. Không nhập mật khẩu hoặc mã.',
+      's.codex.copy': 'Sao chép địa chỉ MCP riêng tư',
+      's.codex.private': 'Địa chỉ chứa khóa bí mật. Chỉ dán vào ứng dụng khách MCP mà bạn tin cậy.',
+      's.codex.setup': 'Quản lý MCP cho Codex',
+      's.codex.install': 'Cài MCP',
+      's.codex.remove': 'Gỡ MCP',
+      's.codex.installed': 'Đã đăng ký',
+      's.codex.conflict': 'Mục phonebox có cấu hình khác hoặc đã tắt. Hãy kiểm tra trong Codex.',
+      's.codex.failed': 'Không thể quản lý MCP. Hãy kiểm tra Codex CLI.',
+      's.codex.cli': 'Thao tác cài đặt sẽ thêm phonebox vào hồ sơ Codex CLI của bạn. Codex đọc khóa từ biến PHONEBOX_MCP_KEY.',
+      's.codex.launch': 'Nếu dùng cấu hình PhoneBox mặc định, hãy khởi chạy Codex trong cửa sổ PowerShell mới.',
+      's.codex.missing': 'Cần có Codex CLI 0.174.0 trở lên.',
+      's.codex.removeConfirm': 'Xóa toàn bộ mục phonebox khỏi hồ sơ Codex CLI này, kể cả các thiết lập mà CLI không hiển thị?',
       's.claude.installHook': 'Cài hook',
       's.claude.removeHook': 'Gỡ hook',
       's.claude.askOnPhone': 'Hỏi trên điện thoại',
+      's.approvals.dshHint': 'DSH không có tệp hook: hãy cài plugin phone-bridge trong DSH rồi bật mục này. Phê duyệt trên máy tính và điện thoại được hỏi cùng lúc, câu trả lời nào đến trước sẽ thắng; không có điện thoại hoặc không có câu trả lời thì DSH hỏi trong cửa sổ phê duyệt của chính nó. Yêu cầu của DSH không có lệnh hay tệp, nên điện thoại chỉ hiện công cụ và lý do DSH đưa ra: bấm Cho phép ở đó là phê duyệt mà không thấy nội dung sẽ chạy.',
+      's.approvals.dshTimeout': 'Số giây để trả lời trước khi phê duyệt của DSH tiếp quản (máy tính và điện thoại được hỏi cùng lúc; câu trả lời đầu tiên thắng)',
+      's.approvals.dshTimeoutHint': 'Plugin có giới hạn riêng (timeoutMs, mặc định 80 giây): đặt giá trị lớn hơn ở đây cũng không giữ điện thoại trả lời được lâu hơn.',
+      's.approvals.dshSessions': 'Hiện các phiên DSH trong widget phiên AI',
+      's.approvals.dshTitles': 'Hiện tiêu đề phiên DSH trên điện thoại (DSH tạo chúng từ yêu cầu đầu tiên của bạn)',
+      's.approvals.dshHome': 'Thư mục chính của DSH (trống = DSH_HOME, nếu không thì ~/.dsh)',
+      's.approvals.dshConversation': 'Hiện cuộc trò chuyện trên điện thoại (nhật ký phiên chứa yêu cầu và câu trả lời của bạn)',
       's.claude.timeout': 'Số giây để trả lời trước khi terminal tiếp quản',
       's.quotas.title': 'Hạn mức AI & CodexBar',
       's.quotas.codexLive': 'Đọc hạn mức Codex trực tiếp bằng Codex CLI',
-      's.quotas.codexLiveHint': 'Chạy codex ở chế độ nền vài phút một lần khi có trang hiển thị hạn mức Codex (tắt mặc định). Codex CLI tự quản lý phiên đăng nhập và có thể làm mới nó.',
+      's.quotas.grokCli': 'Đọc hạn mức Grok Build bằng Grok CLI',
       's.quotas.lead': 'Chọn dịch vụ lập trình AI cần theo dõi và hiển thị trên bảng điều khiển, đồng thời cấu hình việc luân phiên.',
       's.quotas.tracked': 'Dịch vụ AI được theo dõi',
       's.quotas.sharedHint': 'Các widget Đồng hồ, Hạn mức AI và CodexBar theo danh sách này, trừ khi widget có danh sách nhà cung cấp riêng. Bộ chọn của Vòng hạn mức chỉ đưa ra các mục này (thêm Cursor), và một vòng giữ nhà cung cấp nó đang hiển thị.',
       's.w.followProviders': 'Theo nhà cung cấp AI của tôi',
       's.w.followProvidersHint': 'Hiển thị các dịch vụ được chọn trong “Dịch vụ AI được theo dõi” ở Cài đặt. Bỏ chọn để chọn riêng cho widget này.',
       's.quotas.rotate': 'Tự động luân phiên nhà cung cấp',
-      's.quotas.grokHint': 'Grok dùng phiên đăng nhập Grok CLI trên máy tính này (grok login). PhoneBox đọc token đó mà không làm mới, và chỉ hỏi Grok khi một trang đang bật hiển thị hạn mức Grok.',
+      's.quotas.grokHint': 'Grok dùng phiên đăng nhập Grok CLI trên máy tính này (grok login). PhoneBox gửi token xAI còn hiệu lực tới Grok mà không làm mới. Phiên đăng nhập Grok Build chỉ dùng grok usage sau khi bật tùy chọn này, và chỉ khi một trang đang bật hiển thị hạn mức Grok.',
       's.quotas.vibeHint': 'Mistral Vibe dùng phiên đăng nhập Vibe CLI trên máy tính này (vibe --setup hoặc MISTRAL_API_KEY). PhoneBox đọc khóa đó mà không làm mới, và chỉ hỏi api.mistral.ai khi một trang đang bật hiển thị hạn mức Vibe.',
       's.quotas.pageSize': 'Số thẻ mỗi lần',
       's.quotas.pageSizeHint': '0 = hiện tất cả',
@@ -10897,6 +11035,7 @@
       's.adv.log': 'Nhật ký',
       's.kiosk.pin': 'Ghim bảng điều khiển: Home và Recents luôn ở đó (Android hỏi một lần; giữ Back và Overview cùng lúc để bỏ ghim)',
       's.kiosk.homeScreen': 'Dùng bảng điều khiển làm màn hình chính của điện thoại: nó tự khởi động sau khi khởi động lại máy và phím Home quay về đó (tắt để lấy lại launcher)',
+      's.kiosk.callScreen': 'Mở màn hình cuộc gọi khi một ứng dụng trên điện thoại đổ chuông: cuộc gọi qua internet (Telegram, WhatsApp và các ứng dụng gọi khác) mở trên bảng điều khiển thay vì chỉ là thông báo (cần quyền truy cập thông báo trên điện thoại)',
       's.kiosk.keepAwake': 'Giữ điện thoại luôn thức: tắt trình bảo vệ màn hình của Android (nó bật khi cắm sạc) và giữ màn hình sáng khi đang cắm (đặt qua USB)',
       's.kiosk.openOnConnect': 'Mở PhoneBox khi cắm điện thoại: đánh thức điện thoại và đưa bảng điều khiển lên trước mỗi khi kết nối qua USB (tắt để tự mở, cho điện thoại bạn cũng dùng để thử ứng dụng)',
       's.kiosk.followLock': 'Đi theo khóa máy tính: tắt màn hình điện thoại khi macOS khóa; đánh thức và mở PhoneBox khi macOS mở khóa (cần ADB; điện thoại có PIN hoặc mật khẩu phải mở khóa thủ công)',
@@ -10960,20 +11099,11 @@
       's.obs.enable': 'Kết nối tới OBS (cho widget <b>OBS</b>, widget Lên sóng và các quy tắc)',
       's.obs.hint': 'Trong OBS: Công cụ › Cài đặt máy chủ WebSocket › <i>Enable WebSocket server</i>; sao chép mật khẩu từ <i>Show Connect Info</i>.',
       's.battery.leadTail': 'từ nơi cấp: một <b>ổ cắm thông minh trong Home Assistant</b> (điện thoại cắm sạc riêng), hoặc hai <b>shortcut</b>, ví dụ <code>uhubctl</code> cho hub USB có cổng bật/tắt được. Khi không có nguồn USB, bảng điều khiển vẫn chạy qua Wi-Fi.',
-      's.claude.hint': 'Khi Claude Code hỏi xin quyền (chạy lệnh, sửa tệp…), điện thoại hiện yêu cầu đó kèm <b>Cho phép</b> và <b>Từ chối</b>. Nếu điện thoại không kết nối hoặc không ai trả lời kịp, Claude Code sẽ hỏi trong terminal như thường lệ. Việc này cần một hook nhỏ trong <code>~/.claude/settings.json</code>; PhoneBox tự thêm giúp bạn (bản sao lưu được giữ cạnh tệp đó).',
       's.wifi.lead': 'Ghép nối điện thoại bằng cách cắm USB một lần sau khi bật mục này (và khởi động lại), hoặc không cần cáp: <b>Ghép nối điện thoại qua Wi-Fi</b> hiện mã QR để quét bằng camera điện thoại. Sau đó điện thoại nói chuyện HTTPS với máy tính này, chỉ tin chứng chỉ của máy này và phải trình một khóa bí mật. Điện thoại và máy tính phải cùng một mạng &mdash; hoặc cùng dùng <a href="https://tailscale.com" target="_blank" rel="noopener">Tailscale</a>, cách này cũng dùng được từ nơi khác hoặc qua các mạng Wi-Fi khác nhau. Tường lửa Windows sẽ hỏi một lần &mdash; hãy cho phép (tích cả loại mạng mà Tailscale dùng).',
       's.upd.checksBefore': 'Kiểm tra',
       's.upd.checksAfter': 'trên GitHub mỗi 6 giờ. Ứng dụng điện thoại được cài qua USB mà không hỏi gì trên điện thoại; agent tự thay các tệp của nó rồi khởi động lại.',
-      's.wh.payloadHint': 'Payload JSON có thể mang',
       's.k.argsPlaceholderWindows': 'ví dụ -d D:\\Projects claude',
       's.k.argsPlaceholderUnix': 'ví dụ --new-window ~/Projects',
-      's.ap.fontOriginal': 'Phông chữ gốc',
-      's.ap.fontSans': 'Không chân (sans-serif)',
-      's.ap.fontRounded': 'Bo tròn',
-      's.ap.fontCondensed': 'Hẹp',
-      's.ap.fontSerif': 'Có chân (serif)',
-      's.ap.fontMono': 'Đơn cách',
-      's.r.matchTime': '22:00-07:00',
       's.restartApplyTitle': 'Cài đặt Wi-Fi thay đổi sau khi khởi động lại',
       's.ap.inheritFont': 'Kế thừa ({font})',
       's.battery.leadHead': 'Điện thoại cắm sạc liên tục sẽ nhanh hỏng pin. PhoneBox có thể giữ pin trong khoảng hai',
@@ -11379,7 +11509,6 @@
       'w.noSessionsToday': '今天还没有专注记录',
       'w.setDateFormat': '请按 YYYY-MM-DD HH:MM 格式设置日期',
       'w.notifyEmpty': '暂无通知。\n可通过 POST /api/notify 发送',
-      'w.noMedia': '当前无媒体播放',
       'w.noEvents': '暂无日程',
 
       's.phoneStatus': '手机…',
@@ -11541,7 +11670,9 @@
       's.opencode.hint': 'OpenCode 的权限请求和 agent 提问会在其后台服务运行时发送到手机。默认关闭，需在此开启后才会发送。“始终允许”会为项目保存所请求的模式，因此要等短暂倒计时后才能按下。',
       's.opencode.askOnPhone': '在手机上询问',
       's.opencode.sessions': '显示 OpenCode 会话',
+      's.opencode.chat': '允许手机向 OpenCode 会话发送提示（默认关闭；提示随 JSON 正文发送，约 16 KB）',
       's.opencode.shareSessionTitles': '在手机上显示 OpenCode 会话标题（OpenCode 从对话中生成标题）',
+      's.opencode.shareConversation': '在手机上显示 OpenCode 对话（本地服务中的近期提示和回复）',
       's.opencode.watchWsl': '同时监视 WSL 中的 OpenCode（不会为此启动已停止的发行版）',
       's.approvals.cursor': 'Cursor',
       's.cursor.askOnPhone': 'Cursor 在手机上询问',
@@ -11564,13 +11695,19 @@
       's.display.wallpaperSaved': '壁纸已保存。',
       's.display.wallpaperRemoved': '壁纸已移除。',
       's.opencode.countdown': '“始终允许”可以按下前需等待的秒数（0 = 立即）',
-      's.claude.title': 'Claude Code 权限提示',
       's.claude.installHook': '安装 Hook',
       's.claude.removeHook': '移除 Hook',
       's.claude.askOnPhone': '在手机上询问',
+      's.approvals.dshHint': 'DSH 没有钩子文件：在 DSH 里安装 phone-bridge 插件后打开这个开关。电脑自己的审批和手机会同时被询问，谁先回答就以谁为准；没有手机或无人应答时，DSH 会在自己的审批界面里询问。DSH 的审批请求不包含命令或文件，所以手机上只显示工具和 DSH 给出的原因：在那里点“允许”就等于批准，但看不到将要运行什么。',
+      's.approvals.dshTimeoutHint': '插件有自己的时限（timeoutMs，默认 80 秒），这里的值设得再大，手机也不会超过它继续等待。',
+      's.approvals.dshSessions': '在 AI 会话小组件里显示 DSH 会话',
+      's.approvals.dshTitles': '在手机上显示 DSH 会话标题（DSH 用你的第一句提示词生成）',
+      's.approvals.dshHome': 'DSH 主目录（留空则用 DSH_HOME，再否则 ~/.dsh）',
+      's.approvals.dshConversation': '在手机上显示对话内容（会话日志里是你的提示词和回复）',
+      's.approvals.dshTimeout': '手机等待多少秒后交回 DSH 自己的审批（电脑和手机会同时询问，谁先回答就以谁为准）',
       's.quotas.title': 'AI 配额 & CodexBar',
       's.quotas.codexLive': '通过 Codex CLI 读取实时 Codex 配额',
-      's.quotas.codexLiveHint': '当页面显示 Codex 配额时每隔几分钟在后台运行 codex（默认关闭）。Codex CLI 自行管理登录状态并可能刷新它。',
+      's.quotas.grokCli': '通过 Grok CLI 读取 Grok Build 配额',
       's.quotas.vibeHint': 'Mistral Vibe 使用此电脑上的 Vibe CLI 登录（vibe --setup 或 MISTRAL_API_KEY）。PhoneBox 只读取该密钥、不刷新它，仅在已启用的页面显示 Vibe 配额时才查询 api.mistral.ai。',
       's.conn.title': '手机连接',
       's.conn.phoneToUse': '使用的手机',
@@ -11676,6 +11813,8 @@
       'w.notConnected': 'Not connected',
       's.savedToast': 'Saved — the phone updates within a few seconds',
       's.couldNotSave': 'Could not save',
+      's.savedReloadFailed': 'Saved, but the settings could not be read back — reopen this page',
+      's.savedReloadFailedEdits': 'Saved, but the settings could not be read back — copy your newer edits before reopening this page',
       's.noPhoneConnected': 'No phone connected',
       's.searching': 'Searching…',
       's.noResults': 'No results',
@@ -11710,6 +11849,8 @@
       'w.notConnected': 'Bağlı değil',
       's.savedToast': 'Kaydedildi — telefon birkaç saniye içinde güncellenir',
       's.couldNotSave': 'Kaydedilemedi',
+      's.savedReloadFailed': 'Kaydedildi ama ayarlar yeniden okunamadı — bu sayfayı yeniden açın',
+      's.savedReloadFailedEdits': 'Kaydedildi ama ayarlar yeniden okunamadı — bu sayfayı yeniden açmadan önce yeni düzenlemelerinizi kopyalayın',
       's.noPhoneConnected': 'Bağlı telefon yok',
       's.searching': 'Aranıyor…',
       's.noResults': 'Sonuç yok',
@@ -11719,7 +11860,7 @@
       's.appearance.global': 'Genel görünüm',
       's.appearance.showPreview': 'Canlı görünüm önizlemesini göster',
       's.appearance.hidePreview': 'Canlı görünüm önizlemesini gizle',
-      's.appearance.reset': 'Miras alınan görünüme sıfırla',
+      's.appearance.reset': 'Devralınan görünüme sıfırla',
     },
     de: {
       'w.stackEmpty': 'Smart Stack: keine aktiven Widgets',
@@ -11744,6 +11885,8 @@
       'w.notConnected': 'Nicht verbunden',
       's.savedToast': 'Gespeichert — das Telefon aktualisiert sich in wenigen Sekunden',
       's.couldNotSave': 'Konnte nicht gespeichert werden',
+      's.savedReloadFailed': 'Gespeichert, aber die Einstellungen konnten nicht erneut gelesen werden — öffne diese Seite neu',
+      's.savedReloadFailedEdits': 'Gespeichert, aber die Einstellungen konnten nicht erneut gelesen werden — kopiere deine neueren Änderungen, bevor du diese Seite neu öffnest',
       's.noPhoneConnected': 'Kein Telefon verbunden',
       's.searching': 'Suche…',
       's.noResults': 'Keine Ergebnisse',
@@ -11757,10 +11900,10 @@
     },
     fr: {
       'w.stackEmpty': 'Pile intelligente : aucun widget actif',
-      'w.stackPaused': 'Rotation en pause (toucher pour reprendre)',
+      'w.stackPaused': 'Rotation en pause (touchez pour reprendre)',
       'w.stackPause': 'Mettre en pause la rotation',
-      'w.mute': 'Muet',
-      'w.unmute': 'Son activé',
+      'w.mute': 'Couper le son',
+      'w.unmute': 'Rétablir le son',
       'w.enable': 'Activer',
       'w.disable': 'Désactiver',
       'w.listen': 'Écouter',
@@ -11769,7 +11912,7 @@
       'w.listeningOn': 'Écoute de l\'audio du PC',
       'w.enableDucking': 'Activer l\'atténuation',
       'w.disableDucking': 'Désactiver l\'atténuation',
-      'w.noSleepTimer': 'Aucune minuterie',
+      'w.noSleepTimer': 'Aucun minuteur',
       'w.noMonitors': 'Aucun écran détecté',
       'w.queueEmpty': 'La file est vide',
       'w.start': 'Démarrer',
@@ -11778,6 +11921,8 @@
       'w.notConnected': 'Non connecté',
       's.savedToast': 'Enregistré — le téléphone se met à jour dans quelques secondes',
       's.couldNotSave': 'Impossible d\'enregistrer',
+      's.savedReloadFailed': 'Enregistré, mais impossible de relire les paramètres — rouvre cette page',
+      's.savedReloadFailedEdits': 'Enregistré, mais impossible de relire les paramètres — copie tes modifications plus récentes avant de rouvrir cette page',
       's.noPhoneConnected': 'Aucun téléphone connecté',
       's.searching': 'Recherche…',
       's.noResults': 'Aucun résultat',
@@ -11787,7 +11932,7 @@
       's.appearance.global': 'Apparence globale',
       's.appearance.showPreview': 'Afficher l\'aperçu en direct',
       's.appearance.hidePreview': 'Masquer l\'aperçu en direct',
-      's.appearance.reset': 'Réinitialiser l\'apparence',
+      's.appearance.reset': 'Revenir à l\'apparence héritée',
     },
     es: {
       'w.stackEmpty': 'Pila inteligente: sin widgets activos',
@@ -11812,6 +11957,8 @@
       'w.notConnected': 'No conectado',
       's.savedToast': 'Guardado — el teléfono se actualiza en unos segundos',
       's.couldNotSave': 'No se pudo guardar',
+      's.savedReloadFailed': 'Guardado, pero no se pudieron volver a leer los ajustes — vuelve a abrir esta página',
+      's.savedReloadFailedEdits': 'Guardado, pero no se pudieron volver a leer los ajustes — copia tus cambios más recientes antes de volver a abrir esta página',
       's.noPhoneConnected': 'Ningún teléfono conectado',
       's.searching': 'Buscando…',
       's.noResults': 'Sin resultados',
@@ -11846,6 +11993,8 @@
       'w.notConnected': 'Non connesso',
       's.savedToast': 'Salvato — il telefono si aggiorna tra pochi secondi',
       's.couldNotSave': 'Impossibile salvare',
+      's.savedReloadFailed': 'Salvato, ma le impostazioni non hanno potuto essere rilette — riapri questa pagina',
+      's.savedReloadFailedEdits': 'Salvato, ma le impostazioni non hanno potuto essere rilette — copia le modifiche più recenti prima di riaprire questa pagina',
       's.noPhoneConnected': 'Nessun telefono connesso',
       's.searching': 'Ricerca…',
       's.noResults': 'Nessun risultato',
@@ -11880,6 +12029,8 @@
       'w.notConnected': 'Não ligado',
       's.savedToast': 'Guardado — o telefone atualiza dentro de segundos',
       's.couldNotSave': 'Não foi possível guardar',
+      's.savedReloadFailed': 'Salvo, mas as configurações não puderam ser relidas — reabra esta página',
+      's.savedReloadFailedEdits': 'Salvo, mas as configurações não puderam ser relidas — copie suas alterações mais recentes antes de reabrir esta página',
       's.noPhoneConnected': 'Nenhum telefone ligado',
       's.searching': 'A procurar…',
       's.noResults': 'Sem resultados',
@@ -11914,6 +12065,8 @@
       'w.notConnected': 'Niet verbonden',
       's.savedToast': 'Opgeslagen — de telefoon wordt binnen enkele seconden bijgewerkt',
       's.couldNotSave': 'Kon niet opslaan',
+      's.savedReloadFailed': 'Opgeslagen, maar de instellingen konden niet opnieuw worden gelezen — open deze pagina opnieuw',
+      's.savedReloadFailedEdits': 'Opgeslagen, maar de instellingen konden niet opnieuw worden gelezen — kopieer je nieuwere wijzigingen voordat je deze pagina opnieuw opent',
       's.noPhoneConnected': 'Geen telefoon verbonden',
       's.searching': 'Zoeken…',
       's.noResults': 'Geen resultaten',
@@ -11948,6 +12101,8 @@
       'w.notConnected': 'Niepołączono',
       's.savedToast': 'Zapisano — telefon zaktualizuje się za kilka sekund',
       's.couldNotSave': 'Nie udało się zapisać',
+      's.savedReloadFailed': 'Zapisano, ale ustawień nie udało się odczytać ponownie — otwórz tę stronę ponownie',
+      's.savedReloadFailedEdits': 'Zapisano, ale ustawień nie udało się odczytać ponownie — skopiuj nowsze zmiany przed ponownym otwarciem tej strony',
       's.noPhoneConnected': 'Brak podłączonego telefonu',
       's.searching': 'Szukanie…',
       's.noResults': 'Brak wyników',
@@ -11982,6 +12137,8 @@
       'w.notConnected': 'Не подключено',
       's.savedToast': 'Сохранено — телефон обновится через несколько секунд',
       's.couldNotSave': 'Не удалось сохранить',
+      's.savedReloadFailed': 'Сохранено, но настройки не удалось прочитать повторно — откройте эту страницу снова',
+      's.savedReloadFailedEdits': 'Сохранено, но настройки не удалось прочитать повторно — скопируйте более новые правки перед повторным открытием этой страницы',
       's.noPhoneConnected': 'Телефон не подключён',
       's.searching': 'Поиск…',
       's.noResults': 'Ничего не найдено',
@@ -12016,6 +12173,8 @@
       'w.notConnected': 'Chưa kết nối',
       's.savedToast': 'Đã lưu — điện thoại cập nhật trong vài giây',
       's.couldNotSave': 'Không lưu được',
+      's.savedReloadFailed': 'Đã lưu, nhưng không thể đọc lại các cài đặt — hãy mở lại trang này',
+      's.savedReloadFailedEdits': 'Đã lưu, nhưng không thể đọc lại các cài đặt — hãy sao chép các chỉnh sửa mới hơn trước khi mở lại trang này',
       's.noPhoneConnected': 'Không có điện thoại nào kết nối',
       's.searching': 'Đang tìm kiếm…',
       's.noResults': 'Không có kết quả',
@@ -12050,6 +12209,8 @@
       'w.notConnected': '未连接',
       's.savedToast': '已保存 — 手机将在几秒内更新',
       's.couldNotSave': '无法保存',
+      's.savedReloadFailed': '已保存，但无法重新读取设置 — 请重新打开此页面',
+      's.savedReloadFailedEdits': '已保存，但无法重新读取设置 — 重新打开此页面前请先复制较新的修改',
       's.noPhoneConnected': '未连接手机',
       's.searching': '正在搜索…',
       's.noResults': '无结果',
@@ -12105,7 +12266,6 @@
       'Allow mute, deafen, leave and stopping a screen share from the phone': 'Να επιτρέπονται από το τηλέφωνο η σίγαση, η κώφωση, η αποχώρηση και η διακοπή της κοινής χρήσης οθόνης',
       'Allow recording, streaming and scene switching from the phone': 'Να επιτρέπονται από το τηλέφωνο η εγγραφή, η μετάδοση και η αλλαγή σκηνών',
       'Allow start / stop / restart from the phone': 'Να επιτρέπεται εκκίνηση / διακοπή / επανεκκίνηση από το τηλέφωνο',
-      'Allow switching from the phone': 'Να επιτρέπεται η εναλλαγή από το τηλέφωνο',
       'Allow switching from the phone (default for entities that do not set their own)': 'Να επιτρέπεται η εναλλαγή από το τηλέφωνο (προεπιλογή για όσες οντότητες δεν έχουν δική τους ρύθμιση)',
       'Ambient': 'Ατμόσφαιρα',
       'Analog clock': 'Αναλογικό ρολόι',
@@ -12163,8 +12323,6 @@
       'Choose a computer power plan.': 'Διάλεξε σχέδιο παροχής ενέργειας για τον υπολογιστή.',
       'Choose the default input device.': 'Διάλεξε την προεπιλεγμένη συσκευή εισόδου ήχου.',
       'Choose which media player the Control Deck operates.': 'Διάλεξε ποιο πρόγραμμα αναπαραγωγής ελέγχει το Control Deck.',
-      'Claude Code / Codex sessions: working, waiting, idle.': 'Συνεδρίες Claude Code / Codex: ποιες δουλεύουν, ποιες περιμένουν, ποιες είναι αδρανείς.',
-      'Claude Code / Codex / Cursor / OpenCode sessions: working, waiting, idle.': 'Συνεδρίες Claude Code / Codex / Cursor / OpenCode: ποιες δουλεύουν, ποιες περιμένουν, ποιες είναι αδρανείς.',
       'Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.': 'Συνεδρίες Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: ποιες δουλεύουν, ποιες περιμένουν, ποιες είναι αδρανείς.',
       'Claude, Codex and Grok usage limits.': 'Όρια χρήσης Claude, Codex και Grok.',
       'Clock': 'Ρολόι',
@@ -12197,6 +12355,7 @@
       'Currency': 'Νόμισμα',
       'Current conditions for the configured location.': 'Ο καιρός τώρα στην τοποθεσία που έχεις ορίσει.',
       'Current weather': 'Τρέχων καιρός',
+      'Blinking colon': 'Αναβοσβήνουσα άνω κάτω τελεία',
       'Custom HTML': 'Προσαρμοσμένο HTML',
       'Cycle through multiple widgets in a single slot like iOS Smart Stack.': 'Πολλά widget στην ίδια θέση, που εναλλάσσονται όπως στο Smart Stack του iOS.',
       'Daily': 'Καθημερινά',
@@ -12223,12 +12382,10 @@
       'Double-tap interval (ms)': 'Διάστημα διπλού πατήματος (ms)',
       'Download': 'Λήψη',
       'Ducked volume (% of original)': 'Ένταση όταν χαμηλώνει (% της αρχικής)',
-      'ECB reference rates with the daily change and a 30-day trend.': 'Ισοτιμίες αναφοράς της ΕΚΤ με ημερήσια μεταβολή και τάση 30 ημερών.',
       'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Ισοτιμίες ΕΚΤ με προαιρετικές ισοτιμίες αναφοράς από CBR, BCRA και TRM της Κολομβίας, ημερήσια μεταβολή και τάση 30 ημερών.',
       'Edge scroll bar': 'Γραμμή κύλισης στην άκρη',
       'Emergency mute': 'Άμεση σίγαση',
       'Entities': 'Οντότητες',
-      'Entity ids (comma-separated), e.g. light.desk, sensor.office_temperature': 'Αναγνωριστικά οντοτήτων (χωρισμένα με κόμμα), π.χ. light.desk, sensor.office_temperature',
       'European air quality index and pollutants for the configured location.': 'Ο ευρωπαϊκός δείκτης ποιότητας αέρα και οι ρύποι στην τοποθεσία που έχεις ορίσει.',
       'Every (seconds)': 'Κάθε (δευτερόλεπτα)',
       'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Όλες οι εφαρμογές του υπολογιστή (macOS, Linux), με αναζήτηση· πάτα μία για να ανοίξει ή να έρθει μπροστά.',
@@ -12270,7 +12427,6 @@
       'Heaviest apps, end one instance or all.': 'Οι εφαρμογές που καταναλώνουν τα περισσότερα· τερμάτισε μία διεργασία ή όλες.',
       'Heaviest apps; tap one to end an instance or all of them.': 'Οι εφαρμογές που καταναλώνουν τα περισσότερα· πάτα μία για να τερματίσεις μία διεργασία της ή όλες.',
       'Hidden': 'Κρυφή',
-      'Hold to confirm sleep, restart or shutdown; requires desktop opt-in.': 'Κράτα πατημένο για να επιβεβαιώσεις αναστολή, επανεκκίνηση ή τερματισμό· πρέπει πρώτα να το ενεργοποιήσεις στον υπολογιστή.',
       'Hold to open the microphone; release or disconnect restores its previous state.': 'Κράτα πατημένο για να ανοίξει το μικρόφωνο· όταν το αφήσεις ή κοπεί η σύνδεση, επιστρέφει στην προηγούμενη κατάστασή του.',
       'Home': 'Αρχική',
       'Horizontal': 'Οριζόντια',
@@ -12328,7 +12484,6 @@
       'Metric': 'Μέτρηση',
       'Metric tile': 'Πλακίδιο μέτρησης',
       'Microphone': 'Μικρόφωνο',
-      'Microphone gain, mute and live activity.': 'Ενίσχυση και σίγαση μικροφώνου, με ένδειξη δραστηριότητας σε πραγματικό χρόνο.',
       'Microphone selection': 'Επιλογή μικροφώνου',
       'Microphone, camera or OBS': 'Μικρόφωνο, κάμερα ή OBS',
       'Minutes': 'Λεπτά',
@@ -12569,7 +12724,6 @@
       'Tonight\'s moon drawn to its phase, how much is lit and the next full or new moon.': 'Το αποψινό φεγγάρι στη φάση του, πόσο φωτίζεται και πότε έρχεται η επόμενη πανσέληνος ή νέα σελήνη.',
       'Top processes': 'Πιο απαιτητικές διεργασίες',
       'Top stories, refreshed every 15 minutes.': 'Τα κορυφαία θέματα, με ανανέωση κάθε 15 λεπτά.',
-      'Track, cover art, controls and volume of the PC\'s media session.': 'Ό,τι παίζει στο PC: κομμάτι, εξώφυλλο, χειριστήρια και ένταση.',
       'Trackpad': 'Trackpad',
       'Type computer-side snippets without exposing their contents to the phone.': 'Πληκτρολογεί αποσπάσματα που είναι αποθηκευμένα στον υπολογιστή, χωρίς το περιεχόμενό τους να φτάνει στο κινητό.',
       'Unit': 'Μονάδα',
@@ -12704,7 +12858,6 @@
       'Windows Settings': 'Ρυθμίσεις των Windows',
       'Screen snip': 'Αποκοπή οθόνης',
       'Task Manager': 'Διαχείριση εργασιών',
-      'Program, address or built-in command. Anything the Windows Run dialog accepts works.': 'Πρόγραμμα, διεύθυνση ή ενσωματωμένη εντολή. Δουλεύει ό,τι δέχεται το παράθυρο Εκτέλεση των Windows.',
       'Inherit / current look': 'Από τη γενική ρύθμιση / τρέχουσα εμφάνιση',
       'Original appearance': 'Αρχική εμφάνιση',
       'Rounded cards': 'Στρογγυλεμένες κάρτες',
@@ -12712,28 +12865,8 @@
       'Content only': 'Μόνο περιεχόμενο',
       'Seamless panel': 'Ενιαίο πάνελ',
       'Glass': 'Γυαλί',
-      'Original widget font': 'Αρχική γραμματοσειρά του widget',
       'Original font': 'Αρχική γραμματοσειρά',
-      'Original widget default': 'Προεπιλογή του αρχικού widget',
       'Choose a preset, then adjust individual values. Safe areas and page navigation remain reserved.': 'Διάλεξε μια προεπιλογή και μετά ρύθμισε όποια τιμή θέλεις. Ο χώρος για τις ασφαλείς περιοχές και την πλοήγηση σελίδων κρατιέται πάντα.',
-      'Add control': 'Προσθήκη χειριστηρίου',
-      'Audio and routine profiles': 'Προφίλ ήχου και ρουτίνας',
-      'Profile ID': 'ID προφίλ',
-      'Profile label': 'Ετικέτα προφίλ',
-      'Override output device ID': 'ID συσκευής εξόδου (αντί για την τρέχουσα)',
-      'Override microphone device ID': 'ID μικροφώνου (αντί για το τρέχον)',
-      'Control IDs to run in order': 'ID χειριστηρίων που εκτελούνται με τη σειρά',
-      'Remove profile': 'Αφαίρεση προφίλ',
-      'Capture current audio profile': 'Αποθήκευση του τρέχοντος προφίλ ήχου',
-      'Add routine profile': 'Προσθήκη προφίλ ρουτίνας',
-      'New routine': 'Νέα ρουτίνα',
-      'List device, monitor and MIDI IDs': 'Εμφάνιση των ID συσκευών, οθονών και MIDI',
-      'Hardware discovery is running; refresh shortly.': 'Γίνεται αναζήτηση υλικού· ανανέωσε σε λίγο.',
-      'Import & verify radio stations (radio-browser.info)': 'Εισαγωγή και έλεγχος ραδιοφωνικών σταθμών (radio-browser.info)',
-      'Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.': 'Εισαγωγή δημοφιλών σταθμών ανά χώρα από τον δημόσιο κατάλογο radio-browser.info (CC0) ή έλεγχος των ρυθμισμένων URL ροής ραδιοφώνου.',
-      'Load countries first…': 'Φόρτωσε πρώτα τις χώρες…',
-      'Create executable, text and macro shortcuts in Deck first.': 'Δημιούργησε πρώτα στο Deck συντομεύσεις εκτελέσιμων, κειμένου και μακροεντολών.',
-      'Register the redirect address in your Spotify Developer app. A Client ID is sufficient; no client secret is used.': 'Δήλωσε τη διεύθυνση ανακατεύθυνσης στην εφαρμογή σου στο Spotify Developer. Αρκεί ένα Client ID· δεν χρησιμοποιείται client secret.',
       'Target: existing shortcut ID.': 'Στόχος: ID υπάρχουσας συντόμευσης.',
       'Target: application shortcut ID.': 'Στόχος: ID συντόμευσης εφαρμογής.',
       'Target: macro shortcut ID.': 'Στόχος: ID συντόμευσης μακροεντολής.',
@@ -12759,22 +12892,9 @@
       'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.': 'Στόχος: Strip[0].Gain ή Bus[0].Gain. Τιμή: −60 έως 12 dB.',
       'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.': 'Στόχος: Strip[0].Mute (ή υποστηριζόμενη εναλλαγή). Τιμή: 0 ή 1.',
       'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.': 'Στόχος: POWERPNT ή soffice. Όρισμα: start, next, prev, end, blank.',
-      'Country': 'Χώρα',
       'Enabled': 'Ενεργό',
       'Test': 'Δοκιμή',
       'Delete': 'Διαγραφή',
-      '⌨️ Terminal': '⌨️ Τερματικό',
-      '📝 VS Code': '📝 VS Code',
-      '🌐 Browser': '🌐 Browser',
-      '📁 Files': '📁 Αρχεία',
-      '🎧 Spotify': '🎧 Spotify',
-      '💬 Discord': '💬 Discord',
-      '✂️ Snip': '✂️ Αποκοπή',
-      '📊 Task Manager': '📊 Διαχείριση εργασιών',
-      '🔇 Mute': '🔇 Σίγαση',
-      '🌙 Screen Off': '🌙 Σβήσιμο οθόνης',
-      '🔒 Lock': '🔒 Κλείδωμα',
-      '⚙️ Settings': '⚙️ Ρυθμίσεις',
       'A live picture from an IP camera (RTSP), 5 frames a second by default (1 to 10). Add the camera in Settings › General › Cameras; the computer pulls it with ffmpeg, and its address stays there.': 'Ζωντανή εικόνα από κάμερα IP (RTSP), 5 καρέ το δευτερόλεπτο από προεπιλογή (1 έως 10). Πρόσθεσε την κάμερα στις Ρυθμίσεις › Γενικά › Κάμερες· ο υπολογιστής παίρνει την εικόνα με ffmpeg και η διεύθυνσή της μένει μόνο σε αυτόν.',
       'Whole picture': 'Ολόκληρη εικόνα',
       'Caption (empty = none)': 'Λεζάντα (κενό = καμία)',
@@ -12836,7 +12956,6 @@
       'Allow mute, deafen, leave and stopping a screen share from the phone': 'Cho phép tắt tiếng, tắt nghe, rời và dừng chia sẻ màn hình từ điện thoại',
       'Allow recording, streaming and scene switching from the phone': 'Cho phép ghi, phát trực tiếp và chuyển cảnh từ điện thoại',
       'Allow start / stop / restart from the phone': 'Cho phép khởi động / dừng / khởi động lại từ điện thoại',
-      'Allow switching from the phone': 'Cho phép chuyển từ điện thoại',
       'Allow switching from the phone (default for entities that do not set their own)': 'Cho phép chuyển từ điện thoại (mặc định cho các entity không tự đặt)',
       'Ambient': 'Nền',
       'Analog clock': 'Đồng hồ kim',
@@ -12894,8 +13013,6 @@
       'Choose a computer power plan.': 'Chọn kế hoạch nguồn của máy tính.',
       'Choose the default input device.': 'Chọn thiết bị đầu vào mặc định.',
       'Choose which media player the Control Deck operates.': 'Chọn trình phát media mà Control Deck điều khiển.',
-      'Claude Code / Codex sessions: working, waiting, idle.': 'Phiên Claude Code / Codex: đang làm, đang chờ, rảnh.',
-      'Claude Code / Codex / Cursor / OpenCode sessions: working, waiting, idle.': 'Phiên Claude Code / Codex / Cursor / OpenCode: đang làm, đang chờ, rảnh.',
       'Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.': 'Phiên Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: đang làm, đang chờ, rảnh.',
       'Claude, Codex and Grok usage limits.': 'Giới hạn sử dụng Claude, Codex và Grok.',
       'Clock': 'Đồng hồ',
@@ -12928,6 +13045,7 @@
       'Currency': 'Tiền tệ',
       'Current conditions for the configured location.': 'Điều kiện thời tiết hiện tại ở vị trí đã cấu hình.',
       'Current weather': 'Thời tiết hiện tại',
+      'Blinking colon': 'Dấu hai chấm nhấp nháy',
       'Custom HTML': 'HTML tùy chỉnh',
       'Cycle through multiple widgets in a single slot like iOS Smart Stack.': 'Luân chuyển nhiều widget trong một ô như iOS Smart Stack.',
       'Daily': 'Hằng ngày',
@@ -12954,12 +13072,10 @@
       'Double-tap interval (ms)': 'Khoảng thời gian chạm hai lần (ms)',
       'Download': 'Tải xuống',
       'Ducked volume (% of original)': 'Âm lượng khi giảm (% so với gốc)',
-      'ECB reference rates with the daily change and a 30-day trend.': 'Tỉ giá tham chiếu ECB với thay đổi trong ngày và xu hướng 30 ngày.',
       'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Tỷ giá ECB cùng các tỷ giá tham chiếu tùy chọn từ CBR, BCRA và TRM Colombia, biến động hằng ngày và xu hướng 30 ngày.',
       'Edge scroll bar': 'Thanh cuộn cạnh',
       'Emergency mute': 'Tắt tiếng khẩn cấp',
       'Entities': 'Entity',
-      'Entity ids (comma-separated), e.g. light.desk, sensor.office_temperature': 'ID entity (cách nhau bằng dấu phẩy), vd: light.desk, sensor.office_temperature',
       'European air quality index and pollutants for the configured location.': 'Chỉ số chất lượng không khí châu Âu và các chất ô nhiễm ở vị trí đã cấu hình.',
       'Every (seconds)': 'Mỗi (giây)',
       'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Mọi ứng dụng đã cài trên máy tính (macOS, Linux), có tìm kiếm; chạm một cái để mở hoặc đưa lên trước.',
@@ -13001,7 +13117,6 @@
       'Heaviest apps, end one instance or all.': 'Các ứng dụng nặng nhất, kết thúc một hoặc tất cả tiến trình.',
       'Heaviest apps; tap one to end an instance or all of them.': 'Các ứng dụng nặng nhất; chạm để kết thúc một hoặc tất cả tiến trình.',
       'Hidden': 'Ẩn',
-      'Hold to confirm sleep, restart or shutdown; requires desktop opt-in.': 'Nhấn giữ để xác nhận ngủ, khởi động lại hoặc tắt máy; cần bật trên máy tính.',
       'Hold to open the microphone; release or disconnect restores its previous state.': 'Nhấn giữ để mở micrô; thả hoặc ngắt kết nối sẽ khôi phục trạng thái trước.',
       'Home': 'Trang chủ',
       'Horizontal': 'Ngang',
@@ -13059,7 +13174,6 @@
       'Metric': 'Chỉ số',
       'Metric tile': 'Ô chỉ số',
       'Microphone': 'Micrô',
-      'Microphone gain, mute and live activity.': 'Độ lợi micrô, tắt tiếng và hoạt động trực tiếp.',
       'Microphone selection': 'Chọn micrô',
       'Microphone, camera or OBS': 'Micrô, camera hoặc OBS',
       'Minutes': 'Phút',
@@ -13300,7 +13414,6 @@
       'Tonight\'s moon drawn to its phase, how much is lit and the next full or new moon.': 'Mặt trăng đêm nay vẽ theo pha, phần được chiếu sáng và lần trăng tròn hoặc trăng mới kế tiếp.',
       'Top processes': 'Tiến trình nặng nhất',
       'Top stories, refreshed every 15 minutes.': 'Tin nổi bật, làm mới mỗi 15 phút.',
-      'Track, cover art, controls and volume of the PC\'s media session.': 'Bài hát, ảnh bìa, điều khiển và âm lượng của phiên media trên PC.',
       'Trackpad': 'Bàn di chuột',
       'Type computer-side snippets without exposing their contents to the phone.': 'Gõ các đoạn văn bản mẫu ở phía máy tính mà không để lộ nội dung cho điện thoại.',
       'Unit': 'Đơn vị',
@@ -13440,7 +13553,6 @@
       'Windows Settings': 'Cài đặt Windows',
       'Screen snip': 'Chụp màn hình',
       'Task Manager': 'Task Manager',
-      'Program, address or built-in command. Anything the Windows Run dialog accepts works.': 'Chương trình, địa chỉ hoặc lệnh có sẵn. Mọi thứ hộp thoại Run của Windows chấp nhận đều dùng được.',
       'Inherit / current look': 'Kế thừa / giao diện hiện tại',
       'Original appearance': 'Giao diện gốc',
       'Rounded cards': 'Thẻ bo tròn',
@@ -13448,28 +13560,8 @@
       'Content only': 'Chỉ nội dung',
       'Seamless panel': 'Bảng điều khiển liền mạch',
       'Glass': 'Kính',
-      'Original widget font': 'Phông chữ widget gốc',
       'Original font': 'Phông chữ gốc',
-      'Original widget default': 'Mặc định widget gốc',
       'Choose a preset, then adjust individual values. Safe areas and page navigation remain reserved.': 'Chọn một mẫu rồi chỉnh từng giá trị. Vùng an toàn và điều hướng trang vẫn được giữ riêng.',
-      'Add control': 'Thêm điều khiển',
-      'Audio and routine profiles': 'Hồ sơ âm thanh và quy trình',
-      'Profile ID': 'ID hồ sơ',
-      'Profile label': 'Nhãn hồ sơ',
-      'Override output device ID': 'Ghi đè ID thiết bị đầu ra',
-      'Override microphone device ID': 'Ghi đè ID thiết bị micrô',
-      'Control IDs to run in order': 'Các ID điều khiển cần chạy theo thứ tự',
-      'Remove profile': 'Xóa hồ sơ',
-      'Capture current audio profile': 'Chụp hồ sơ âm thanh hiện tại',
-      'Add routine profile': 'Thêm hồ sơ quy trình',
-      'New routine': 'Quy trình mới',
-      'List device, monitor and MIDI IDs': 'Liệt kê ID thiết bị, màn hình và MIDI',
-      'Hardware discovery is running; refresh shortly.': 'Đang dò phần cứng; hãy làm mới sau ít phút.',
-      'Import & verify radio stations (radio-browser.info)': 'Nhập & kiểm tra đài phát thanh (radio-browser.info)',
-      'Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.': 'Nhập các đài phổ biến theo quốc gia từ thư mục công khai radio-browser.info (CC0), hoặc kiểm tra URL luồng phát đã cấu hình.',
-      'Load countries first…': 'Hãy tải danh sách quốc gia trước…',
-      'Create executable, text and macro shortcuts in Deck first.': 'Hãy tạo shortcut dạng chương trình, văn bản và macro trong Deck trước.',
-      'Register the redirect address in your Spotify Developer app. A Client ID is sufficient; no client secret is used.': 'Đăng ký địa chỉ chuyển hướng trong ứng dụng Spotify Developer của bạn. Chỉ cần Client ID; không dùng client secret.',
       'Target: existing shortcut ID.': 'Đích: ID của shortcut đã có.',
       'Target: application shortcut ID.': 'Đích: ID shortcut của ứng dụng.',
       'Target: macro shortcut ID.': 'Đích: ID shortcut macro.',
@@ -13495,22 +13587,9 @@
       'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.': 'Đích: Strip[0].Gain hoặc Bus[0].Gain. Giá trị: −60 đến 12 dB.',
       'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.': 'Đích: Strip[0].Mute (hoặc lệnh bật/tắt được hỗ trợ). Giá trị: 0 hoặc 1.',
       'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.': 'Đích: POWERPNT hoặc soffice. Tham số: start, next, prev, end, blank.',
-      'Country': 'Quốc gia',
       'Enabled': 'Bật',
       'Test': 'Thử',
       'Delete': 'Xóa',
-      '⌨️ Terminal': '⌨️ Terminal',
-      '📝 VS Code': '📝 VS Code',
-      '🌐 Browser': '🌐 Trình duyệt',
-      '📁 Files': '📁 Tệp',
-      '🎧 Spotify': '🎧 Spotify',
-      '💬 Discord': '💬 Discord',
-      '✂️ Snip': '✂️ Chụp màn hình',
-      '📊 Task Manager': '📊 Task Manager',
-      '🔇 Mute': '🔇 Tắt tiếng',
-      '🌙 Screen Off': '🌙 Tắt màn hình',
-      '🔒 Lock': '🔒 Khóa',
-      '⚙️ Settings': '⚙️ Cài đặt',
       'A live picture from an IP camera (RTSP), 5 frames a second by default (1 to 10). Add the camera in Settings › General › Cameras; the computer pulls it with ffmpeg, and its address stays there.': 'Hình ảnh trực tiếp từ camera IP (RTSP), mặc định 5 khung hình mỗi giây (1 đến 10). Thêm camera trong Cài đặt › Chung › Camera; máy tính sẽ kéo luồng bằng ffmpeg và địa chỉ camera chỉ lưu ở đó.',
       'Whole picture': 'Toàn bộ khung hình',
       'Caption (empty = none)': 'Chú thích (trống = không có)',
@@ -13566,7 +13645,6 @@
       'Allow mute, deafen, leave and stopping a screen share from the phone': 'Permitir silenciar, ensurdecer, sair e parar um compartilhamento de tela pelo telefone',
       'Allow recording, streaming and scene switching from the phone': 'Permitir gravar, transmitir e trocar de cena pelo telefone',
       'Allow start / stop / restart from the phone': 'Permitir iniciar / parar / reiniciar pelo telefone',
-      'Allow switching from the phone': 'Permitir trocar pelo telefone',
       'Allow switching from the phone (default for entities that do not set their own)': 'Permitir trocar pelo telefone (padrão para entidades que não definem o próprio)',
       'Ambient': 'Ambiente',
       'Analog clock': 'Relógio analógico',
@@ -13624,7 +13702,6 @@
       'Choose a computer power plan.': 'Escolha um plano de energia do computador.',
       'Choose the default input device.': 'Escolha o dispositivo de entrada padrão.',
       'Choose which media player the Control Deck operates.': 'Escolha qual player de mídia o Control Deck controla.',
-      'Claude Code / Codex sessions: working, waiting, idle.': 'Sessões do Claude Code / Codex: trabalhando, esperando, ociosa.',
       'Claude, Codex and Grok usage limits.': 'Limites de uso do Claude, do Codex e do Grok.',
       'Clock': 'Relógio',
       'Clock, weather, now playing and PC tiles.': 'Relógio, clima, reprodução atual e blocos do PC.',
@@ -13648,7 +13725,6 @@
       'Control IDs (blank = all matching controls)': 'IDs de controle (vazio = todos os controles correspondentes)',
       'Control a selected player rather than only the system media session.': 'Controla um player selecionado em vez de apenas a sessão de mídia do sistema.',
       'Control a specific output device independently.': 'Controla um dispositivo de saída específico de forma independente.',
-      'Control the PC cursor, tap to click, hold to drag, edge scroll bar, two fingers to right-click and scroll (Windows and Linux).': 'Controla o cursor do PC: toque para clicar, segure para arrastar, barra de rolagem na borda, dois dedos para clique direito e rolar (Windows e Linux).',
       'Countdown': 'Contagem regressiva',
       'Counter': 'Contador',
       'Crypto prices': 'Preços de cripto',
@@ -13656,6 +13732,7 @@
       'Currency': 'Moeda',
       'Current conditions for the configured location.': 'Condições atuais para o local configurado.',
       'Current weather': 'Clima atual',
+      'Blinking colon': 'Dois pontos piscando',
       'Custom HTML': 'HTML personalizado',
       'Cycle through multiple widgets in a single slot like iOS Smart Stack.': 'Alterna entre vários widgets em um único espaço, como o Smart Stack do iOS.',
       'Daily': 'Diário',
@@ -13680,12 +13757,10 @@
       'Double-tap interval (ms)': 'Intervalo do toque duplo (ms)',
       'Download': 'Baixar',
       'Ducked volume (% of original)': 'Volume atenuado (% do original)',
-      'ECB reference rates with the daily change and a 30-day trend.': 'Taxas de referência do BCE com a variação diária e uma tendência de 30 dias.',
       'ECB rates with optional CBR, BCRA and Colombian TRM reference rates, daily change and a 30-day trend.': 'Taxas do BCE com taxas de referência opcionais do CBR, BCRA e TRM colombiano, variação diária e tendência de 30 dias.',
       'Edge scroll bar': 'Barra de rolagem na borda',
       'Emergency mute': 'Silenciar de emergência',
       'Entities': 'Entidades',
-      'Entity ids (comma-separated), e.g. light.desk, sensor.office_temperature': 'IDs de entidade (separados por vírgula), ex.: light.desk, sensor.office_temperature',
       'European air quality index and pollutants for the configured location.': 'Índice europeu de qualidade do ar e poluentes para o local configurado.',
       'Every (seconds)': 'A cada (segundos)',
       'Every application installed on the computer (macOS and Linux), with search; tap one to open it or bring it forward.': 'Todo aplicativo instalado no computador (macOS, Linux), com busca; toque em um para abri-lo ou trazê-lo para frente.',
@@ -13727,7 +13802,6 @@
       'Heaviest apps, end one instance or all.': 'Aplicativos mais pesados, encerre uma instância ou todas.',
       'Heaviest apps; tap one to end an instance or all of them.': 'Aplicativos mais pesados; toque em um para encerrar uma instância ou todas.',
       'Hidden': 'Oculto',
-      'Hold to confirm sleep, restart or shutdown; requires desktop opt-in.': 'Segure para confirmar suspender, reiniciar ou desligar; requer ativação no computador.',
       'Hold to open the microphone; release or disconnect restores its previous state.': 'Segure para abrir o microfone; soltar ou desconectar restaura o estado anterior.',
       'Home': 'Início',
       'Horizontal': 'Horizontal',
@@ -13751,7 +13825,6 @@
       'Launch configured applications and projects.': 'Abre aplicativos e projetos configurados.',
       'Left side': 'Lado esquerdo',
       'Light up for': 'Acender por',
-      'Lights up while the microphone or camera is in use (Windows, Linux), OBS records or streams, or a pushed value is on.': 'Acende enquanto o microfone ou a câmera está em uso (Windows, Linux), o OBS grava ou transmite, ou um valor enviado está ativo.',
       'Lights, switches, sensors, locks, covers, scenes… from Home Assistant (set up in Settings › General); tap to switch.': 'Luzes, interruptores, sensores, fechaduras, cortinas, cenas… do Home Assistant (configurado em Configurações › Geral); toque para alternar.',
       'Limit': 'Limite',
       'List': 'Lista',
@@ -13785,7 +13858,6 @@
       'Metric': 'Métrica',
       'Metric tile': 'Bloco de métrica',
       'Microphone': 'Microfone',
-      'Microphone gain, mute and live activity.': 'Ganho do microfone, mudo e atividade ao vivo.',
       'Microphone selection': 'Seleção de microfone',
       'Microphone, camera or OBS': 'Microfone, câmera ou OBS',
       'Minutes': 'Minutos',
@@ -14012,7 +14084,6 @@
       'Tonight\'s moon drawn to its phase, how much is lit and the next full or new moon.': 'A lua de hoje à noite desenhada na sua fase, quanto está iluminado e a próxima lua cheia ou nova.',
       'Top processes': 'Principais processos',
       'Top stories, refreshed every 15 minutes.': 'Principais notícias, atualizadas a cada 15 minutos.',
-      'Track, cover art, controls and volume of the PC\'s media session.': 'Faixa, capa, controles e volume da sessão de mídia do PC.',
       'Trackpad': 'Trackpad',
       'Type computer-side snippets without exposing their contents to the phone.': 'Digite trechos armazenados no computador sem expor o conteúdo ao telefone.',
       'Unit': 'Unidade',
@@ -14145,7 +14216,6 @@
       'Windows Settings': 'Configurações do Windows',
       'Screen snip': 'Recorte de tela',
       'Task Manager': 'Task Manager',
-      'Program, address or built-in command. Anything the Windows Run dialog accepts works.': 'Programa, endereço ou comando interno. Qualquer coisa aceita pela caixa Executar do Windows funciona.',
       'Inherit / current look': 'Herdar / aparência atual',
       'Original appearance': 'Aparência original',
       'Rounded cards': 'Cartões arredondados',
@@ -14153,28 +14223,8 @@
       'Content only': 'Somente conteúdo',
       'Seamless panel': 'Painel contínuo',
       'Glass': 'Vidro',
-      'Original widget font': 'Fonte original do widget',
       'Original font': 'Fonte original',
-      'Original widget default': 'Padrão original do widget',
       'Choose a preset, then adjust individual values. Safe areas and page navigation remain reserved.': 'Escolha uma predefinição e depois ajuste valores individuais. Áreas seguras e a navegação entre páginas continuam reservadas.',
-      'Add control': 'Adicionar controle',
-      'Audio and routine profiles': 'Perfis de áudio e rotina',
-      'Profile ID': 'ID do perfil',
-      'Profile label': 'Rótulo do perfil',
-      'Override output device ID': 'Substituir ID do dispositivo de saída',
-      'Override microphone device ID': 'Substituir ID do dispositivo de microfone',
-      'Control IDs to run in order': 'IDs de controle para executar em ordem',
-      'Remove profile': 'Remover perfil',
-      'Capture current audio profile': 'Capturar perfil de áudio atual',
-      'Add routine profile': 'Adicionar perfil de rotina',
-      'New routine': 'Nova rotina',
-      'List device, monitor and MIDI IDs': 'Listar IDs de dispositivo, monitor e MIDI',
-      'Hardware discovery is running; refresh shortly.': 'A descoberta de hardware está em andamento; atualize em instantes.',
-      'Import & verify radio stations (radio-browser.info)': 'Importar e verificar estações de rádio (radio-browser.info)',
-      'Import popular stations by country from the public radio-browser.info directory (CC0), or check configured radio stream URLs.': 'Importe estações populares por país a partir do diretório público radio-browser.info (CC0), ou verifique as URLs de streams de rádio configuradas.',
-      'Load countries first…': 'Carregue os países primeiro…',
-      'Create executable, text and macro shortcuts in Deck first.': 'Crie atalhos de executável, texto e macro no Deck primeiro.',
-      'Register the redirect address in your Spotify Developer app. A Client ID is sufficient; no client secret is used.': 'Registre o endereço de redirecionamento no seu app do Spotify Developer. Um Client ID já é suficiente; nenhum client secret é usado.',
       'Target: existing shortcut ID.': 'Alvo: ID de um atalho existente.',
       'Target: application shortcut ID.': 'Alvo: ID de atalho de aplicativo.',
       'Target: macro shortcut ID.': 'Alvo: ID de atalho de macro.',
@@ -14200,22 +14250,9 @@
       'Target: Strip[0].Gain or Bus[0].Gain. Value: −60 to 12 dB.': 'Alvo: Strip[0].Gain ou Bus[0].Gain. Valor: −60 a 12 dB.',
       'Target: Strip[0].Mute (or supported toggle). Value: 0 or 1.': 'Alvo: Strip[0].Mute (ou outro alternador suportado). Valor: 0 ou 1.',
       'Target: POWERPNT or soffice. Argument: start, next, prev, end, blank.': 'Alvo: POWERPNT ou soffice. Argumento: start, next, prev, end, blank.',
-      'Country': 'País',
       'Enabled': 'Ativado',
       'Test': 'Testar',
       'Delete': 'Excluir',
-      '⌨️ Terminal': '⌨️ Terminal',
-      '📝 VS Code': '📝 VS Code',
-      '🌐 Browser': '🌐 Navegador',
-      '📁 Files': '📁 Arquivos',
-      '🎧 Spotify': '🎧 Spotify',
-      '💬 Discord': '💬 Discord',
-      '✂️ Snip': '✂️ Recorte',
-      '📊 Task Manager': '📊 Task Manager',
-      '🔇 Mute': '🔇 Mudo',
-      '🌙 Screen Off': '🌙 Tela desligada',
-      '🔒 Lock': '🔒 Bloquear',
-      '⚙️ Settings': '⚙️ Configurações',
       'A live picture from an IP camera (RTSP), 5 frames a second by default (1 to 10). Add the camera in Settings › General › Cameras; the computer pulls it with ffmpeg, and its address stays there.': 'Uma imagem ao vivo de uma câmera IP (RTSP), 5 quadros por segundo por padrão (1 a 10). Adicione a câmera em Configurações › Geral › Câmeras; o computador a captura com ffmpeg, e seu endereço fica só lá.',
       'Whole picture': 'Imagem inteira',
       'Caption (empty = none)': 'Legenda (vazio = nenhuma)',
@@ -14233,7 +14270,6 @@
       'Monospace': 'Monoespaçada',
       'it is between': 'está entre',
       'Long-lived access tokens': 'Long-lived access tokens',
-      'Claude Code / Codex / Cursor / OpenCode sessions: working, waiting, idle.': 'Sessões do Claude Code / Codex / Cursor / OpenCode: trabalhando, esperando, ociosa.',
       'Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity sessions: working, waiting, idle.': 'Sessões do Claude Code / Codex / Grok / Cursor / OpenCode / Antigravity: trabalhando, esperando, ociosa.',
       'Device labels (name = label, one per line)': 'Rótulos de dispositivo (nome = rótulo, um por linha)',
       'Devices to show (empty = all)': 'Dispositivos para exibir (vazio = todos)',
@@ -14483,11 +14519,22 @@
       "No rate data": "沒有匯率資料",
     },
   };
-  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = { ...CATALOG[lang], ...entries };
+  for (const [lang, entries] of Object.entries(FX_CATALOG)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
 
 
   const PANEL = {
     'pt-BR': {
+      'Nothing to send.': 'Nada para enviar.',
+      'That message is too long (about 16 KB at most).': 'A mensagem é longa demais (no máximo cerca de 16 KB).',
+      'That session id is not valid.': 'Esse id de sessão não é válido.',
+      'That OpenCode session is no longer listed.': 'Essa sessão do OpenCode não está mais listada.',
+      'That OpenCode session was not found.': 'Essa sessão do OpenCode não foi encontrada.',
+      'OpenCode answered with an error.': 'O OpenCode respondeu com um erro.',
+      'The prompt could not be sent.': 'O prompt não pôde ser enviado.',
+      'Message…': 'Mensagem…',
+      'Send': 'Enviar',
+      'Done': 'Feito',
+      'Chat failed': 'Bate-papo falhou',
       'Provider disabled or pair unavailable': 'Provedor desativado ou par indisponível',
       'No rate data': 'Não há dados de cotação',
       // Control Deck buttons, trackpad hint, moon phases and GPU chips
@@ -14565,7 +14612,6 @@
       'Unknown track': 'Faixa desconhecida',
       'LIVE': 'AO VIVO',
       'Network': 'Rede',
-      'GPU MEMORY': 'MEMÓRIA DA GPU',
       'DISK': 'DISCO',
       'Quota data arrives once the computer is connected.': 'Os dados de cota chegam quando o computador estiver conectado.',
       'Overview': 'Resumo',
@@ -14710,7 +14756,6 @@
       'Stopwatch': 'Cronômetro',
       'Counter': 'Contador',
       'News': 'Notícias',
-      'ECB · ': 'BCE · ',
       'Crypto': 'Cripto',
       'CPU': 'CPU',
       'Processor': 'Processador',
@@ -14808,6 +14853,8 @@
       'Additional limit': 'Limite adicional',
       'model': 'modelo',
       'The conversation is off. Turn it on in Settings › Claude Code › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Claude Code › Mostrar a conversa no celular.',
+      'The conversation is off. Turn it on in Settings › General › OpenCode › Show the conversation on the phone.': 'A conversa está desligada. Ative em Configurações › Geral › OpenCode › Mostrar a conversa no celular.',
+      'The conversation is off. Turn on Show DSH sessions and Show the conversation on the phone in Settings › General › DeepSeek Harness.': 'A conversa está desligada. Ative Mostrar sessões do DSH e Mostrar a conversa no telefone em Configurações › Geral › DeepSeek Harness.',
       'No messages yet.': 'Nenhuma mensagem ainda.',
       'Could not read the conversation.': 'Não foi possível ler a conversa.',
       'Token totals are for this local session, not your account allowance.': 'Os totais de tokens são desta sessão local, não do limite da sua conta.',
@@ -14846,6 +14893,17 @@
       '{n} sessions': '{n} sesiuni',
     },
     vi: {
+      'Nothing to send.': 'Không có gì để gửi.',
+      'That message is too long (about 16 KB at most).': 'Tin nhắn đó quá dài (tối đa khoảng 16 KB).',
+      'That session id is not valid.': 'Id phiên đó không hợp lệ.',
+      'That OpenCode session is no longer listed.': 'Phiên OpenCode đó không còn được liệt kê.',
+      'That OpenCode session was not found.': 'Không tìm thấy phiên OpenCode đó.',
+      'OpenCode answered with an error.': 'OpenCode trả lời bằng một lỗi.',
+      'The prompt could not be sent.': 'Không gửi được yêu cầu.',
+      'Message…': 'Tin nhắn…',
+      'Send': 'Gửi',
+      'Done': 'Xong',
+      'Chat failed': 'Chat thất bại',
       'Provider disabled or pair unavailable': 'Nhà cung cấp đã bị tắt hoặc cặp tiền không khả dụng',
       'No rate data': 'Không có dữ liệu tỷ giá',
       'A microphone could not be muted; retrying': 'Không tắt tiếng được một micrô; đang thử lại',
@@ -14996,6 +15054,136 @@
       '{n}s ago': '{n} giây trước',
       '{n} sessions': '{n} phiên',
     },
+    de: {
+      'Nothing to send.': 'Nichts zu senden.',
+      'That message is too long (about 16 KB at most).': 'Diese Nachricht ist zu lang (höchstens etwa 16 KB).',
+      'That session id is not valid.': 'Diese Sitzungs-ID ist nicht gültig.',
+      'That OpenCode session is no longer listed.': 'Diese OpenCode-Sitzung ist nicht mehr gelistet.',
+      'That OpenCode session was not found.': 'Diese OpenCode-Sitzung wurde nicht gefunden.',
+      'OpenCode answered with an error.': 'OpenCode antwortete mit einem Fehler.',
+      'The prompt could not be sent.': 'Die Eingabe konnte nicht gesendet werden.',
+      'Message…': 'Nachricht…',
+      'Send': 'Senden',
+      'Done': 'Fertig',
+      'Chat failed': 'Chat fehlgeschlagen',
+    },
+    fr: {
+      'Nothing to send.': 'Rien à envoyer.',
+      'That message is too long (about 16 KB at most).': 'Ce message est trop long (environ 16 Ko maximum).',
+      'That session id is not valid.': "Cet identifiant de session n'est pas valide.",
+      'That OpenCode session is no longer listed.': 'Cette session OpenCode n\'est plus listée.',
+      'That OpenCode session was not found.': 'Cette session OpenCode est introuvable.',
+      'OpenCode answered with an error.': 'OpenCode a répondu avec une erreur.',
+      'The prompt could not be sent.': "L'invite n'a pas pu être envoyée.",
+      'Message…': 'Message…',
+      'Send': 'Envoyer',
+      'Done': 'Terminé',
+      'Chat failed': 'Échec du chat',
+    },
+    es: {
+      'Nothing to send.': 'Nada que enviar.',
+      'That message is too long (about 16 KB at most).': 'Ese mensaje es demasiado largo (unos 16 KB como máximo).',
+      'That session id is not valid.': 'Ese id de sesión no es válido.',
+      'That OpenCode session is no longer listed.': 'Esa sesión de OpenCode ya no está listada.',
+      'That OpenCode session was not found.': 'No se encontró esa sesión de OpenCode.',
+      'OpenCode answered with an error.': 'OpenCode respondió con un error.',
+      'The prompt could not be sent.': 'No se pudo enviar el prompt.',
+      'Message…': 'Mensaje…',
+      'Send': 'Enviar',
+      'Done': 'Hecho',
+      'Chat failed': 'Chat fallido',
+    },
+    it: {
+      'Nothing to send.': 'Niente da inviare.',
+      'That message is too long (about 16 KB at most).': 'Quel messaggio è troppo lungo (massimo circa 16 KB).',
+      'That session id is not valid.': 'Quell id sessione non è valido.',
+      'That OpenCode session is no longer listed.': 'Quella sessione OpenCode non è più elencata.',
+      'That OpenCode session was not found.': 'Quella sessione OpenCode non è stata trovata.',
+      'OpenCode answered with an error.': 'OpenCode ha risposto con un errore.',
+      'The prompt could not be sent.': 'Il prompt non ha potuto essere inviato.',
+      'Message…': 'Messaggio…',
+      'Send': 'Invia',
+      'Done': 'Fatto',
+      'Chat failed': 'Chat fallita',
+    },
+    pt: {
+      'Nothing to send.': 'Nada para enviar.',
+      'That message is too long (about 16 KB at most).': 'Essa mensagem é longa demais (no máximo cerca de 16 KB).',
+      'That session id is not valid.': 'Esse id de sessão não é válido.',
+      'That OpenCode session is no longer listed.': 'Essa sessão do OpenCode já não está listada.',
+      'That OpenCode session was not found.': 'Essa sessão do OpenCode não foi encontrada.',
+      'OpenCode answered with an error.': 'O OpenCode respondeu com um erro.',
+      'The prompt could not be sent.': 'O prompt não pôde ser enviado.',
+      'Message…': 'Mensagem…',
+      'Send': 'Enviar',
+      'Done': 'Feito',
+      'Chat failed': 'Bate-papo falhou',
+    },
+    nl: {
+      'Nothing to send.': 'Niets te verzenden.',
+      'That message is too long (about 16 KB at most).': 'Dat bericht is te lang (maximaal ongeveer 16 KB).',
+      'That session id is not valid.': 'Die sessie-id is niet geldig.',
+      'That OpenCode session is no longer listed.': 'Die OpenCode-sessie wordt niet meer vermeld.',
+      'That OpenCode session was not found.': 'Die OpenCode-sessie is niet gevonden.',
+      'OpenCode answered with an error.': 'OpenCode antwoordde met een fout.',
+      'The prompt could not be sent.': 'De prompt kon niet verzonden worden.',
+      'Message…': 'Bericht…',
+      'Send': 'Verzenden',
+      'Done': 'Klaar',
+      'Chat failed': 'Chat mislukt',
+    },
+    pl: {
+      'Nothing to send.': 'Nie ma co wysłać.',
+      'That message is too long (about 16 KB at most).': 'Ta wiadomość jest za długa (najwięcej około 16 KB).',
+      'That session id is not valid.': 'To id sesji jest nieprawidłowe.',
+      'That OpenCode session is no longer listed.': 'Ta sesja OpenCode nie jest już na liście.',
+      'That OpenCode session was not found.': 'Nie znaleziono tej sesji OpenCode.',
+      'OpenCode answered with an error.': 'OpenCode odpowiedział błędem.',
+      'The prompt could not be sent.': 'Nie udało się wysłać podpowiedź.',
+      'Message…': 'Wiadomość…',
+      'Send': 'Wyślij',
+      'Done': 'Gotowe',
+      'Chat failed': 'Czat nieudany',
+    },
+    ru: {
+      'Nothing to send.': 'Нечего отправлять.',
+      'That message is too long (about 16 KB at most).': 'Это сообщение слишком длинное (не более примерно 16 КБ).',
+      'That session id is not valid.': 'Этот id сессии недействителен.',
+      'That OpenCode session is no longer listed.': 'Эта сессия OpenCode больше не в списке.',
+      'That OpenCode session was not found.': 'Эта сессия OpenCode не найдена.',
+      'OpenCode answered with an error.': 'OpenCode ответил с ошибкой.',
+      'The prompt could not be sent.': 'Не удалось отправить запрос.',
+      'Message…': 'Сообщение…',
+      'Send': 'Отправить',
+      'Done': 'Готово',
+      'Chat failed': 'Чат не удался',
+    },
+    el: {
+      'Nothing to send.': 'Τίποτα προς αποστολή.',
+      'That message is too long (about 16 KB at most).': 'Αυτό το μήνυμα είναι πολύ μεγάλο (έως περίπου 16 KB).',
+      'That session id is not valid.': 'Αυτό το id συνεδρίας δεν είναι έγκυρο.',
+      'That OpenCode session is no longer listed.': 'Αυτή η συνεδρία OpenCode δεν listείται πια.',
+      'That OpenCode session was not found.': 'Αυτή η συνεδρία OpenCode δεν βρέθηκε.',
+      'OpenCode answered with an error.': 'Το OpenCode απάντησε με σφάλμα.',
+      'The prompt could not be sent.': 'Το prompt δεν μπόρεσε να σταλεί.',
+      'Message…': 'Μήνυμα…',
+      'Send': 'Αποστολή',
+      'Done': 'Έγινε',
+      'Chat failed': 'Το chat απέτυχε',
+    },
+    zh: {
+      'Nothing to send.': '没有可发送的内容。',
+      'That message is too long (about 16 KB at most).': '该消息太长（最多约 16 KB）。',
+      'That session id is not valid.': '该会话 id 无效。',
+      'That OpenCode session is no longer listed.': '该 OpenCode 会话已不在列表中。',
+      'That OpenCode session was not found.': '未找到该 OpenCode 会话。',
+      'OpenCode answered with an error.': 'OpenCode 以错误回应。',
+      'The prompt could not be sent.': '无法发送该提示。',
+      'Message…': '消息…',
+      'Send': '发送',
+      'Done': '完成',
+      'Chat failed': '聊天失败',
+    },
   };
 
 
@@ -15061,14 +15249,14 @@
       'Recent alerts when friends come online, start playing or go offline. Steam chat messages are not available from the public Web API.': 'Alertes récentes lorsque vos amis se connectent, commencent à jouer ou se déconnectent. Les messages Steam ne sont pas accessibles via l’API Web publique.',
       'Game library': 'Bibliothèque de jeux',
       'Your installed games: Steam\'s and the ones found on this computer (Epic, EA, GOG, Ubisoft, Rockstar, the drives), your favorites first, with covers. Read from this computer\'s own files: no API key or sign-in needed.': 'Vos jeux installés : ceux de Steam et ceux trouvés sur cet ordinateur (Epic, EA, GOG, Ubisoft, Rockstar, les disques), vos favoris d\'abord, avec leurs jaquettes. Lus dans les fichiers de cet ordinateur : ni clé d\'API ni connexion.',
-      'Favorite games (shown first, in the order you tick them)': 'Jeux favoris (affichés en premier, dans l’ordre où tu les coches)',
+      'Favorite games (shown first, in the order you tick them)': 'Jeux favoris (affichés en premier, dans l’ordre où vous les cochez)',
       'Show only the favorite games': 'Afficher uniquement les jeux favoris',
       'Other games: shortcuts shown as games, after the favorites': 'Autres jeux : des raccourcis affichés comme jeux, après les favoris',
       'Games shown': 'Jeux affichés',
       'Covers from the Steam store for the games found outside Steam (sends their names to the store)': 'Jaquettes de la boutique Steam pour les jeux trouvés hors de Steam (envoie leurs noms à la boutique)',
       'Let the phone start games (off: the library is only shown)': 'Le téléphone peut lancer des jeux (désactivé : la bibliothèque est seulement affichée)',
       'Let the phone start the games found outside Steam': 'Le téléphone peut lancer les jeux trouvés hors de Steam',
-      'Ask before starting (tap a game twice)': 'Demander avant de lancer (toucher un jeu deux fois)',
+      'Ask before starting (tap a game twice)': 'Demander avant de lancer (touchez deux fois un jeu)',
     },
     es: {
       'Steam friends': 'Amigos de Steam',
@@ -15275,6 +15463,38 @@
   for (const [lang, [showSources, hideTitle]] of Object.entries(MEDIA_REMOTE_CATALOG)) {
     if (!CATALOG[lang]) CATALOG[lang] = {};
     Object.assign(CATALOG[lang], { 'Show media sources': showSources, 'Hide widget title': hideTitle });
+  }
+
+  const AGENDA_COUNTDOWN_CATALOG = {
+    "en": "Show time until next event",
+    "tr": "Sonraki etkinliğe kalan süreyi göster",
+    "de": "Restzeit bis zum nächsten Termin anzeigen",
+    "fr": "Afficher le temps avant le prochain événement",
+    "es": "Mostrar el tiempo hasta el próximo evento",
+    "it": "Mostra il tempo fino al prossimo evento",
+    "pt": "Mostrar o tempo até ao próximo evento",
+    "pt-BR": "Mostrar o tempo até o próximo evento",
+    "ro": "Afișează timpul rămas până la următorul eveniment",
+    "nl": "Tijd tot de volgende afspraak tonen",
+    "pl": "Pokaż czas do następnego wydarzenia",
+    "ru": "Показывать время до следующего события",
+    "el": "Εμφάνιση χρόνου μέχρι το επόμενο συμβάν",
+    "vi": "Hiện thời gian còn lại đến sự kiện tiếp theo",
+    "zh": "显示距下一个日程的剩余时间",
+    "ja": "次の予定までの時間を表示",
+    "ko": "다음 일정까지 남은 시간 표시",
+    "id": "Tampilkan waktu hingga acara berikutnya",
+    "th": "แสดงเวลาที่เหลือก่อนถึงกิจกรรมถัดไป",
+    "uk": "Показувати час до наступної події",
+    "hi": "अगले इवेंट तक का समय दिखाएँ",
+    "cs": "Zobrazit čas do další události",
+    "ar": "عرض الوقت المتبقي حتى الحدث التالي",
+    "fa": "نمایش زمان باقی‌مانده تا رویداد بعدی",
+    "zh-Hant": "顯示距離下一個行程的剩餘時間"
+  };
+  for (const [lang, label] of Object.entries(AGENDA_COUNTDOWN_CATALOG)) {
+    if (!CATALOG[lang]) CATALOG[lang] = {};
+    CATALOG[lang]['Show time until next event'] = label;
   }
 
   // Power controls: which buttons the widget shows (#1308)
@@ -15616,7 +15836,7 @@
     }
   };
   for (const [lang, entries] of Object.entries(WATER_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
   }
 
   // Next alarm widget (widgets/time.js): the phone's next Clock alarm
@@ -15849,14 +16069,14 @@
     "ko": {
       "catalog": {
         "Next alarm": "다음 알람",
-        "The phone's next alarm (the one in the status bar), with a countdown; tap to open it in the app that set it, + to add an alarm. Phone app only.": "휴대전화의 다음 알람(상태 표시줄에 보이는 알람)과 남은 시간. 탭하면 알람을 설정한 앱에서 열리고 +로 알람을 추가합니다. 휴대전화 앱 전용.",
+        "The phone's next alarm (the one in the status bar), with a countdown; tap to open it in the app that set it, + to add an alarm. Phone app only.": "핸드폰의 다음 알람(상태 표시줄에 보이는 알람)과 남은 시간. 탭하면 알람을 설정한 앱에서 열리고 +로 알람을 추가합니다. 핸드폰 앱 전용.",
         "Title (empty = Next alarm)": "제목 (비워 두면 = 다음 알람)",
         "Show the time left": "남은 시간 표시"
       },
       "panel": {
         "Next alarm": "다음 알람",
         "New alarm": "새 알람",
-        "Only in the phone app": "휴대폰 앱 전용",
+        "Only in the phone app": "핸드폰 앱 전용",
         "No alarm set": "설정된 알람 없음",
         "Tap to open the Clock app": "탭하여 시계 앱 열기"
       }
@@ -15983,51 +16203,51 @@
     }
   };
   for (const [lang, data] of Object.entries(ALARM_STRINGS)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
-    PANEL[lang] = { ...PANEL[lang], ...data.panel };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, data.catalog);
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, data.panel);
   }
 
   for (const [lang, data] of Object.entries(LOCALE_DATA)) {
-    if (data.strings) STRINGS[lang] = { ...STRINGS[lang], ...data.strings };
-    if (data.catalog) CATALOG[lang] = { ...CATALOG[lang], ...data.catalog };
-    if (data.panel) PANEL[lang] = { ...PANEL[lang], ...data.panel };
+    if (data.strings) STRINGS[lang] = Object.assign(STRINGS[lang] || {}, data.strings);
+    if (data.catalog) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, data.catalog);
+    if (data.panel) PANEL[lang] = Object.assign(PANEL[lang] || {}, data.panel);
   }
 
   // Home Assistant voice, Tap to talk: only these new keys and catalog texts are added.
   const HA_VOICE_STRINGS = {
-    en: ['Tap to talk to Home Assistant', 'Home Assistant did not provide a spoken reply', 'That was too long. Speak it in shorter parts', 'Update the PhoneBox app to use Home Assistant voice', 'The Home Assistant voice widget is not enabled', 'Nothing was recognized', 'Set up Home Assistant in Settings › General', 'Home Assistant answered {status}', 'Home Assistant returned too much text', 'Home Assistant did not answer in time', 'Home Assistant returned an unreadable answer', 'Home Assistant did not answer'],
-    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant konuşulan bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin', 'Home Assistant sesli widget’ı etkin değil', 'Hiçbir şey algılanmadı', 'Ayarlar > Genel bölümünden Home Assistant’ı kurun', 'Home Assistant {status} yanıtı verdi', 'Home Assistant çok fazla metin döndürdü', 'Home Assistant zamanında yanıt vermedi', 'Home Assistant okunamayan bir yanıt döndürdü', 'Home Assistant yanıt vermedi'],
-    de: ['Tippen, um mit Home Assistant zu sprechen', 'Home Assistant hat keine gesprochene Antwort gegeben', 'Das war zu lang. Sprich in kürzeren Abschnitten', 'Aktualisieren Sie PhoneBox, um die Home Assistant-Sprachsteuerung zu verwenden', 'Das Sprach-Widget für Home Assistant ist nicht aktiviert', 'Es wurde nichts erkannt', 'Richten Sie Home Assistant unter Einstellungen › Allgemein ein', 'Home Assistant hat {status} geantwortet', 'Home Assistant hat zu viel Text zurückgegeben', 'Home Assistant hat nicht rechtzeitig geantwortet', 'Home Assistant hat eine unlesbare Antwort zurückgegeben', 'Home Assistant hat nicht geantwortet'],
-    fr: ['Touchez pour parler à Home Assistant', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour PhoneBox pour utiliser la voix de Home Assistant', 'Le widget vocal Home Assistant n’est pas activé', 'Rien n’a été reconnu', 'Configurez Home Assistant dans Réglages › Général', 'Home Assistant a répondu {status}', 'Home Assistant a renvoyé trop de texte', 'Home Assistant n’a pas répondu à temps', 'Home Assistant a renvoyé une réponse illisible', 'Home Assistant n’a pas répondu'],
-    es: ['Toca para hablar con Home Assistant', 'Home Assistant no proporcionó una respuesta hablada', 'Eso fue demasiado largo. Habla en partes más cortas', 'Actualiza PhoneBox para usar la voz de Home Assistant', 'El widget de voz de Home Assistant no está activado', 'No se reconoció nada', 'Configura Home Assistant en Ajustes › General', 'Home Assistant respondió {status}', 'Home Assistant devolvió demasiado texto', 'Home Assistant no respondió a tiempo', 'Home Assistant devolvió una respuesta ilegible', 'Home Assistant no respondió'],
-    it: ['Tocca per parlare con Home Assistant', 'Home Assistant non ha fornito una risposta parlata', 'Era troppo lungo. Parla in parti più brevi', 'Aggiorna PhoneBox per usare la voce di Home Assistant', 'Il widget vocale di Home Assistant non è attivo', 'Non è stato riconosciuto nulla', 'Configura Home Assistant in Impostazioni › Generali', 'Home Assistant ha risposto {status}', 'Home Assistant ha restituito troppo testo', 'Home Assistant non ha risposto in tempo', 'Home Assistant ha restituito una risposta illeggibile', 'Home Assistant non ha risposto'],
-    pt: ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi demasiado longo. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Definições › Geral', 'O Home Assistant respondeu {status}', 'O Home Assistant devolveu demasiado texto', 'O Home Assistant não respondeu a tempo', 'O Home Assistant devolveu uma resposta ilegível', 'O Home Assistant não respondeu'],
-    'pt-BR': ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi longo demais. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Configurações › Geral', 'O Home Assistant respondeu {status}', 'O Home Assistant retornou texto demais', 'O Home Assistant não respondeu a tempo', 'O Home Assistant retornou uma resposta ilegível', 'O Home Assistant não respondeu'],
-    ro: ['Atinge pentru a vorbi cu Home Assistant', 'Home Assistant nu a furnizat un răspuns vorbit', 'A fost prea lung. Vorbește în părți mai scurte', 'Actualizează PhoneBox pentru a folosi vocea Home Assistant', 'Widgetul vocal Home Assistant nu este activat', 'Nu s-a recunoscut nimic', 'Configurează Home Assistant în Setări › General', 'Home Assistant a răspuns {status}', 'Home Assistant a returnat prea mult text', 'Home Assistant nu a răspuns la timp', 'Home Assistant a returnat un răspuns ilegibil', 'Home Assistant nu a răspuns'],
-    nl: ['Tik om met Home Assistant te spreken', 'Home Assistant gaf geen gesproken antwoord', 'Dat was te lang. Spreek in kortere gedeelten', 'Werk PhoneBox bij om Home Assistant-spraak te gebruiken', 'De Home Assistant-spraakwidget is niet ingeschakeld', 'Niets werd herkend', 'Stel Home Assistant in via Instellingen › Algemeen', 'Home Assistant antwoordde {status}', 'Home Assistant gaf te veel tekst terug', 'Home Assistant antwoordde niet op tijd', 'Home Assistant gaf een onleesbaar antwoord terug', 'Home Assistant heeft niet geantwoord'],
-    pl: ['Dotknij, aby mówić do Home Assistant', 'Home Assistant nie przekazał odpowiedzi głosowej', 'To było za długie. Mów krótszymi fragmentami', 'Zaktualizuj PhoneBox, aby używać głosu Home Assistant', 'Widżet głosowy Home Assistant nie jest włączony', 'Nic nie zostało rozpoznane', 'Skonfiguruj Home Assistant w Ustawienia › Ogólne', 'Home Assistant odpowiedział {status}', 'Home Assistant zwrócił zbyt dużo tekstu', 'Home Assistant nie odpowiedział na czas', 'Home Assistant zwrócił nieczytelną odpowiedź', 'Home Assistant nie odpowiedział'],
-    ru: ['Нажмите, чтобы говорить с Home Assistant', 'Home Assistant не предоставил голосовой ответ', 'Это было слишком длинно. Говорите более короткими фрагментами', 'Обновите PhoneBox, чтобы использовать голосовой ввод Home Assistant', 'Голосовой виджет Home Assistant не включён', 'Ничего не распознано', 'Настройте Home Assistant в разделе Настройки › Основные', 'Home Assistant ответил {status}', 'Home Assistant вернул слишком много текста', 'Home Assistant не ответил вовремя', 'Home Assistant вернул нечитаемый ответ', 'Home Assistant не ответил'],
-    el: ['Πάτα για να μιλήσεις στο Home Assistant', 'Το Home Assistant δεν έδωσε προφορική απάντηση', 'Ήταν πολύ μεγάλο. Μίλησε σε πιο σύντομα μέρη', 'Ενημέρωσε το PhoneBox για να χρησιμοποιήσεις τη φωνή του Home Assistant', 'Το φωνητικό widget του Home Assistant δεν είναι ενεργό', 'Δεν αναγνωρίστηκε τίποτα', 'Ρύθμισε το Home Assistant στις Ρυθμίσεις › Γενικά', 'Το Home Assistant απάντησε {status}', 'Το Home Assistant επέστρεψε υπερβολικό κείμενο', 'Το Home Assistant δεν απάντησε έγκαιρα', 'Το Home Assistant επέστρεψε μη αναγνώσιμη απάντηση', 'Το Home Assistant δεν απάντησε'],
-    vi: ['Chạm để nói với Home Assistant', 'Home Assistant không cung cấp phản hồi bằng giọng nói', 'Nội dung quá dài. Hãy nói theo từng phần ngắn hơn', 'Cập nhật PhoneBox để dùng giọng nói của Home Assistant', 'Widget giọng nói Home Assistant chưa được bật', 'Không nhận dạng được nội dung', 'Thiết lập Home Assistant trong Cài đặt › Chung', 'Home Assistant trả lời {status}', 'Home Assistant trả về quá nhiều văn bản', 'Home Assistant không trả lời kịp thời', 'Home Assistant trả về phản hồi không đọc được', 'Home Assistant không trả lời'],
-    zh: ['轻点以与 Home Assistant 对话', 'Home Assistant 没有提供语音回复', '内容太长，请分成较短的几段说', '更新 PhoneBox 以使用 Home Assistant 语音', 'Home Assistant 语音组件未启用', '没有识别到内容', '请在“设置 › 常规”中配置 Home Assistant', 'Home Assistant 返回了 {status}', 'Home Assistant 返回了过多文本', 'Home Assistant 未及时回复', 'Home Assistant 返回了无法读取的回复', 'Home Assistant 没有回复'],
-    ja: ['タップして Home Assistant に話しかける', 'Home Assistant は音声の返信を提供しませんでした', '長すぎます。短い部分に分けて話してください', 'Home Assistant の音声を使うには PhoneBox を更新してください', 'Home Assistant 音声ウィジェットが有効になっていません', '認識された内容がありません', '設定 › 一般で Home Assistant を設定してください', 'Home Assistant は {status} を返しました', 'Home Assistant が返したテキストが多すぎます', 'Home Assistant は時間内に応答しませんでした', 'Home Assistant が読み取れない応答を返しました', 'Home Assistant は応答しませんでした'],
-    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'PhoneBox 앱을 업데이트하여 이 기능을 사용하세요', 'Home Assistant 음성 위젯이 활성화되지 않았습니다', '인식된 내용이 없습니다', '설정 › 일반에서 Home Assistant를 설정하세요', 'Home Assistant가 {status}로 응답했습니다', 'Home Assistant가 너무 많은 텍스트를 반환했습니다', 'Home Assistant가 제시간에 응답하지 않았습니다', 'Home Assistant가 읽을 수 없는 응답을 반환했습니다', 'Home Assistant가 응답하지 않았습니다'],
-    id: ['Ketuk untuk berbicara dengan Home Assistant', 'Home Assistant tidak memberikan jawaban suara', 'Terlalu panjang. Ucapkan dalam bagian yang lebih pendek', 'Perbarui PhoneBox untuk menggunakan suara Home Assistant', 'Widget suara Home Assistant tidak aktif', 'Tidak ada yang dikenali', 'Siapkan Home Assistant di Pengaturan › Umum', 'Home Assistant menjawab {status}', 'Home Assistant mengembalikan terlalu banyak teks', 'Home Assistant tidak menjawab tepat waktu', 'Home Assistant mengembalikan jawaban yang tidak terbaca', 'Home Assistant tidak menjawab'],
-    th: ['แตะเพื่อพูดกับ Home Assistant', 'Home Assistant ไม่ได้ให้คำตอบด้วยเสียง', 'ข้อความยาวเกินไป กรุณาพูดเป็นตอนสั้น ๆ', 'อัปเดต PhoneBox เพื่อใช้เสียงของ Home Assistant', 'วิดเจ็ตเสียง Home Assistant ไม่ได้เปิดใช้งาน', 'ไม่พบข้อมูลที่รับรู้', 'ตั้งค่า Home Assistant ใน การตั้งค่า › ทั่วไป', 'Home Assistant ตอบกลับ {status}', 'Home Assistant ส่งข้อความกลับมามากเกินไป', 'Home Assistant ไม่ตอบกลับทันเวลา', 'Home Assistant ส่งคำตอบที่อ่านไม่ได้กลับมา', 'Home Assistant ไม่ตอบกลับ'],
-    uk: ['Торкніться, щоб говорити з Home Assistant', 'Home Assistant не надав голосової відповіді', 'Це занадто довго. Говоріть коротшими фрагментами', 'Оновіть PhoneBox, щоб використовувати голос Home Assistant', 'Голосовий віджет Home Assistant не ввімкнено', 'Нічого не розпізнано', 'Налаштуйте Home Assistant у розділі Налаштування › Загальні', 'Home Assistant відповів {status}', 'Home Assistant повернув занадто багато тексту', 'Home Assistant не відповів вчасно', 'Home Assistant повернув нечитабельну відповідь', 'Home Assistant не відповів'],
-    hi: ['Home Assistant से बात करने के लिए टैप करें', 'Home Assistant ने बोली गई प्रतिक्रिया नहीं दी', 'यह बहुत लंबा था। छोटे हिस्सों में बोलें', 'Home Assistant आवाज़ उपयोग करने के लिए PhoneBox अपडेट करें', 'Home Assistant आवाज़ विजेट सक्षम नहीं है', 'कुछ पहचान नहीं हुआ', 'सेटिंग्स › सामान्य में Home Assistant सेट करें', 'Home Assistant ने {status} जवाब दिया', 'Home Assistant ने बहुत अधिक टेक्स्ट लौटाया', 'Home Assistant ने समय पर जवाब नहीं दिया', 'Home Assistant ने पढ़ने योग्य जवाब नहीं लौटाया', 'Home Assistant ने जवाब नहीं दिया'],
-    cs: ['Klepněte a mluvte do Home Assistant', 'Home Assistant neposkytl hlasovou odpověď', 'To bylo příliš dlouhé. Mluvte v kratších částech', 'Aktualizujte PhoneBox a použijte hlas Home Assistant', 'Hlasový widget Home Assistant není povolen', 'Nic nebylo rozpoznáno', 'Nastavte Home Assistant v Nastavení › Obecné', 'Home Assistant odpověděl {status}', 'Home Assistant vrátil příliš mnoho textu', 'Home Assistant neodpověděl včas', 'Home Assistant vrátil nečitelnou odpověď', 'Home Assistant neodpověděl'],
-    ar: ['اضغط للتحدث مع Home Assistant', 'لم يقدّم Home Assistant ردًا منطوقًا', 'كان ذلك مطولًا جدًا. تحدث بأجزاء أقصر', 'حدّث PhoneBox لاستخدام صوت Home Assistant', 'مكوّن صوت Home Assistant غير مفعل', 'لم يتم التعرف على أي شيء', 'اضبط Home Assistant من الإعدادات › عام', 'ردّ Home Assistant بالحالة {status}', 'أعاد Home Assistant نصًا كثيرًا جدًا', 'لم يجب Home Assistant في الوقت المناسب', 'أعاد Home Assistant ردًا غير قابل للقراءة', 'لم يجب Home Assistant'],
-    'zh-Hant': ['輕觸以與 Home Assistant 對話', 'Home Assistant 沒有提供語音回覆', '內容太長，請分成較短的幾段說', '更新 PhoneBox 以使用 Home Assistant 語音', 'Home Assistant 語音 Widget 未啟用', '沒有辨識到內容', '請在「設定 › 一般」中設定 Home Assistant', 'Home Assistant 回應了 {status}', 'Home Assistant 傳回了過多文字', 'Home Assistant 未及時回應', 'Home Assistant 傳回了無法讀取的回覆', 'Home Assistant 沒有回應'],
+    en: ['Tap to talk to Home Assistant', 'Home Assistant did not provide a spoken reply', 'That was too long. Speak it in shorter parts', 'Update the PhoneBox app to use Home Assistant voice', 'The Home Assistant voice widget is not enabled', 'Nothing was recognized', 'Set up Home Assistant in Settings › General', 'Home Assistant returned too much text', 'Home Assistant did not answer in time', 'Home Assistant returned an unreadable answer', 'Home Assistant did not answer'],
+    tr: ['Home Assistant ile konuşmak için dokunun', 'Home Assistant sesli bir yanıt vermedi', 'Bu çok uzun oldu. Daha kısa bölümler halinde konuşun', 'Home Assistant sesli komutunu kullanmak için PhoneBox uygulamasını güncelleyin', 'Home Assistant sesli widget’ı etkin değil', 'Hiçbir şey algılanmadı', 'Ayarlar › Genel bölümünden Home Assistant’ı kurun', 'Home Assistant çok fazla metin döndürdü', 'Home Assistant zamanında yanıt vermedi', 'Home Assistant okunamayan bir yanıt döndürdü', 'Home Assistant yanıt vermedi'],
+    de: ['Tippen, um mit Home Assistant zu sprechen', 'Home Assistant hat keine gesprochene Antwort gegeben', 'Das war zu lang. Sprich in kürzeren Abschnitten', 'Aktualisieren Sie PhoneBox, um die Home Assistant-Sprachsteuerung zu verwenden', 'Das Sprach-Widget für Home Assistant ist nicht aktiviert', 'Es wurde nichts erkannt', 'Richten Sie Home Assistant unter Einstellungen › Allgemein ein', 'Home Assistant hat zu viel Text zurückgegeben', 'Home Assistant hat nicht rechtzeitig geantwortet', 'Home Assistant hat eine unlesbare Antwort zurückgegeben', 'Home Assistant hat nicht geantwortet'],
+    fr: ['Touchez pour parler à Home Assistant', 'Home Assistant n’a fourni aucune réponse parlée', 'C’était trop long. Parlez en plusieurs parties plus courtes', 'Mettez à jour l’application PhoneBox pour utiliser la voix de Home Assistant', 'Le widget vocal Home Assistant n’est pas activé', 'Rien n’a été reconnu', 'Configurez Home Assistant dans Paramètres › Général', 'Home Assistant a renvoyé trop de texte', 'Home Assistant n’a pas répondu à temps', 'Home Assistant a renvoyé une réponse illisible', 'Home Assistant n’a pas répondu'],
+    es: ['Toca para hablar con Home Assistant', 'Home Assistant no proporcionó una respuesta hablada', 'Eso fue demasiado largo. Habla en partes más cortas', 'Actualiza PhoneBox para usar la voz de Home Assistant', 'El widget de voz de Home Assistant no está activado', 'No se reconoció nada', 'Configura Home Assistant en Ajustes › General', 'Home Assistant devolvió demasiado texto', 'Home Assistant no respondió a tiempo', 'Home Assistant devolvió una respuesta ilegible', 'Home Assistant no respondió'],
+    it: ['Tocca per parlare con Home Assistant', 'Home Assistant non ha fornito una risposta parlata', 'Era troppo lungo. Parla in parti più brevi', 'Aggiorna PhoneBox per usare la voce di Home Assistant', 'Il widget vocale di Home Assistant non è attivo', 'Non è stato riconosciuto nulla', 'Configura Home Assistant in Impostazioni › Generali', 'Home Assistant ha restituito troppo testo', 'Home Assistant non ha risposto in tempo', 'Home Assistant ha restituito una risposta illeggibile', 'Home Assistant non ha risposto'],
+    pt: ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi demasiado longo. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Definições › Geral', 'O Home Assistant devolveu demasiado texto', 'O Home Assistant não respondeu a tempo', 'O Home Assistant devolveu uma resposta ilegível', 'O Home Assistant não respondeu'],
+    'pt-BR': ['Toque para falar com o Home Assistant', 'O Home Assistant não forneceu uma resposta falada', 'Isso foi longo demais. Fale em partes mais curtas', 'Atualize o PhoneBox para usar a voz do Home Assistant', 'O widget de voz do Home Assistant não está ativado', 'Nada foi reconhecido', 'Configure o Home Assistant em Configurações › Geral', 'O Home Assistant retornou texto demais', 'O Home Assistant não respondeu a tempo', 'O Home Assistant retornou uma resposta ilegível', 'O Home Assistant não respondeu'],
+    ro: ['Atinge pentru a vorbi cu Home Assistant', 'Home Assistant nu a furnizat un răspuns vorbit', 'A fost prea lung. Vorbește în părți mai scurte', 'Actualizează PhoneBox pentru a folosi vocea Home Assistant', 'Widgetul vocal Home Assistant nu este activat', 'Nu s-a recunoscut nimic', 'Configurează Home Assistant în Setări › General', 'Home Assistant a returnat prea mult text', 'Home Assistant nu a răspuns la timp', 'Home Assistant a returnat un răspuns ilegibil', 'Home Assistant nu a răspuns'],
+    nl: ['Tik om met Home Assistant te spreken', 'Home Assistant gaf geen gesproken antwoord', 'Dat was te lang. Spreek in kortere gedeelten', 'Werk PhoneBox bij om Home Assistant-spraak te gebruiken', 'De Home Assistant-spraakwidget is niet ingeschakeld', 'Niets werd herkend', 'Stel Home Assistant in via Instellingen › Algemeen', 'Home Assistant gaf te veel tekst terug', 'Home Assistant antwoordde niet op tijd', 'Home Assistant gaf een onleesbaar antwoord terug', 'Home Assistant heeft niet geantwoord'],
+    pl: ['Dotknij, aby mówić do Home Assistant', 'Home Assistant nie przekazał odpowiedzi głosowej', 'To było za długie. Mów krótszymi fragmentami', 'Zaktualizuj PhoneBox, aby używać głosu Home Assistant', 'Widżet głosowy Home Assistant nie jest włączony', 'Nic nie zostało rozpoznane', 'Skonfiguruj Home Assistant w Ustawienia › Ogólne', 'Home Assistant zwrócił zbyt dużo tekstu', 'Home Assistant nie odpowiedział na czas', 'Home Assistant zwrócił nieczytelną odpowiedź', 'Home Assistant nie odpowiedział'],
+    ru: ['Нажмите, чтобы говорить с Home Assistant', 'Home Assistant не предоставил голосовой ответ', 'Это было слишком длинно. Говорите более короткими фрагментами', 'Обновите PhoneBox, чтобы использовать голосовой ввод Home Assistant', 'Голосовой виджет Home Assistant не включён', 'Ничего не распознано', 'Настройте Home Assistant в разделе Настройки › Основные', 'Home Assistant вернул слишком много текста', 'Home Assistant не ответил вовремя', 'Home Assistant вернул нечитаемый ответ', 'Home Assistant не ответил'],
+    el: ['Πάτα για να μιλήσεις στο Home Assistant', 'Το Home Assistant δεν έδωσε προφορική απάντηση', 'Ήταν πολύ μεγάλο. Μίλησε σε πιο σύντομα μέρη', 'Ενημέρωσε το PhoneBox για να χρησιμοποιήσεις τη φωνή του Home Assistant', 'Το φωνητικό widget του Home Assistant δεν είναι ενεργό', 'Δεν αναγνωρίστηκε τίποτα', 'Ρύθμισε το Home Assistant στις Ρυθμίσεις › Γενικά', 'Το Home Assistant επέστρεψε υπερβολικό κείμενο', 'Το Home Assistant δεν απάντησε έγκαιρα', 'Το Home Assistant επέστρεψε μη αναγνώσιμη απάντηση', 'Το Home Assistant δεν απάντησε'],
+    vi: ['Chạm để nói với Home Assistant', 'Home Assistant không cung cấp phản hồi bằng giọng nói', 'Nội dung quá dài. Hãy nói theo từng phần ngắn hơn', 'Cập nhật PhoneBox để dùng giọng nói của Home Assistant', 'Widget giọng nói Home Assistant chưa được bật', 'Không nhận dạng được nội dung', 'Thiết lập Home Assistant trong Cài đặt › Chung', 'Home Assistant trả về quá nhiều văn bản', 'Home Assistant không trả lời kịp thời', 'Home Assistant trả về phản hồi không đọc được', 'Home Assistant không trả lời'],
+    zh: ['轻点以与 Home Assistant 对话', 'Home Assistant 没有提供语音回复', '内容太长，请分成较短的几段说', '更新 PhoneBox 以使用 Home Assistant 语音', 'Home Assistant 语音组件未启用', '没有识别到内容', '请在“设置 › 常规”中配置 Home Assistant', 'Home Assistant 返回了过多文本', 'Home Assistant 未及时回复', 'Home Assistant 返回了无法读取的回复', 'Home Assistant 没有回复'],
+    ja: ['タップして Home Assistant に話しかける', 'Home Assistant は音声の返信を提供しませんでした', '長すぎます。短い部分に分けて話してください', 'Home Assistant の音声を使うには PhoneBox を更新してください', 'Home Assistant 音声ウィジェットが有効になっていません', '認識された内容がありません', '設定 › 一般で Home Assistant を設定してください', 'Home Assistant が返したテキストが多すぎます', 'Home Assistant は時間内に応答しませんでした', 'Home Assistant が読み取れない応答を返しました', 'Home Assistant は応答しませんでした'],
+    ko: ['탭하여 Home Assistant에 말하기', 'Home Assistant가 음성 응답을 제공하지 않았습니다', '너무 깁니다. 더 짧은 부분으로 나누어 말하세요', 'PhoneBox 앱을 업데이트하여 이 기능을 사용하세요', 'Home Assistant 음성 위젯이 활성화되지 않았습니다', '인식된 내용이 없습니다', '설정 › 일반에서 Home Assistant를 설정하세요', 'Home Assistant가 너무 많은 텍스트를 반환했습니다', 'Home Assistant가 제시간에 응답하지 않았습니다', 'Home Assistant가 읽을 수 없는 응답을 반환했습니다', 'Home Assistant가 응답하지 않았습니다'],
+    id: ['Ketuk untuk berbicara dengan Home Assistant', 'Home Assistant tidak memberikan jawaban suara', 'Terlalu panjang. Ucapkan dalam bagian yang lebih pendek', 'Perbarui PhoneBox untuk menggunakan suara Home Assistant', 'Widget suara Home Assistant tidak aktif', 'Tidak ada yang dikenali', 'Siapkan Home Assistant di Pengaturan › Umum', 'Home Assistant mengembalikan terlalu banyak teks', 'Home Assistant tidak menjawab tepat waktu', 'Home Assistant mengembalikan jawaban yang tidak terbaca', 'Home Assistant tidak menjawab'],
+    th: ['แตะเพื่อพูดกับ Home Assistant', 'Home Assistant ไม่ได้ให้คำตอบด้วยเสียง', 'ข้อความยาวเกินไป กรุณาพูดเป็นตอนสั้น ๆ', 'อัปเดต PhoneBox เพื่อใช้เสียงของ Home Assistant', 'วิดเจ็ตเสียง Home Assistant ไม่ได้เปิดใช้งาน', 'ไม่พบข้อมูลที่รับรู้', 'ตั้งค่า Home Assistant ใน การตั้งค่า › ทั่วไป', 'Home Assistant ส่งข้อความกลับมามากเกินไป', 'Home Assistant ไม่ตอบกลับทันเวลา', 'Home Assistant ส่งคำตอบที่อ่านไม่ได้กลับมา', 'Home Assistant ไม่ตอบกลับ'],
+    uk: ['Торкніться, щоб говорити з Home Assistant', 'Home Assistant не надав голосової відповіді', 'Це занадто довго. Говоріть коротшими фрагментами', 'Оновіть PhoneBox, щоб використовувати голос Home Assistant', 'Голосовий віджет Home Assistant не ввімкнено', 'Нічого не розпізнано', 'Налаштуйте Home Assistant у розділі Налаштування › Загальні', 'Home Assistant повернув занадто багато тексту', 'Home Assistant не відповів вчасно', 'Home Assistant повернув нечитабельну відповідь', 'Home Assistant не відповів'],
+    hi: ['Home Assistant से बात करने के लिए टैप करें', 'Home Assistant ने बोली गई प्रतिक्रिया नहीं दी', 'यह बहुत लंबा था। छोटे हिस्सों में बोलें', 'Home Assistant आवाज़ उपयोग करने के लिए PhoneBox अपडेट करें', 'Home Assistant आवाज़ विजेट सक्षम नहीं है', 'कुछ पहचान नहीं हुआ', 'सेटिंग्स › सामान्य में Home Assistant सेट करें', 'Home Assistant ने बहुत अधिक टेक्स्ट लौटाया', 'Home Assistant ने समय पर जवाब नहीं दिया', 'Home Assistant ने पढ़ने योग्य जवाब नहीं लौटाया', 'Home Assistant ने जवाब नहीं दिया'],
+    cs: ['Klepněte a mluvte do Home Assistant', 'Home Assistant neposkytl hlasovou odpověď', 'To bylo příliš dlouhé. Mluvte v kratších částech', 'Aktualizujte PhoneBox a použijte hlas Home Assistant', 'Hlasový widget Home Assistant není povolen', 'Nic nebylo rozpoznáno', 'Nastavte Home Assistant v Nastavení › Obecné', 'Home Assistant vrátil příliš mnoho textu', 'Home Assistant neodpověděl včas', 'Home Assistant vrátil nečitelnou odpověď', 'Home Assistant neodpověděl'],
+    ar: ['اضغط للتحدث مع Home Assistant', 'لم يقدّم Home Assistant ردًا منطوقًا', 'كان ذلك مطولًا جدًا. تحدث بأجزاء أقصر', 'حدّث PhoneBox لاستخدام صوت Home Assistant', 'مكوّن صوت Home Assistant غير مفعل', 'لم يتم التعرف على أي شيء', 'اضبط Home Assistant من الإعدادات › عام', 'أعاد Home Assistant نصًا كثيرًا جدًا', 'لم يجب Home Assistant في الوقت المناسب', 'أعاد Home Assistant ردًا غير قابل للقراءة', 'لم يجب Home Assistant'],
+    'zh-Hant': ['輕觸以與 Home Assistant 對話', 'Home Assistant 沒有提供語音回覆', '內容太長，請分成較短的幾段說', '更新 PhoneBox 以使用 Home Assistant 語音', 'Home Assistant 語音 Widget 未啟用', '沒有辨識到內容', '請在「設定 › 一般」中設定 Home Assistant', 'Home Assistant 傳回了過多文字', 'Home Assistant 未及時回應', 'Home Assistant 傳回了無法讀取的回覆', 'Home Assistant 沒有回應'],
   };
-  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.status', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer', 'w.haVoice.controlOff'];
+  const HA_VOICE_KEYS = ['w.haVoice.tap', 'w.haVoice.noReply', 'w.haVoice.tooLong', 'w.haVoice.update', 'w.haVoice.widgetDisabled', 'w.haVoice.nothingRecognized', 'w.haVoice.setupRequired', 'w.haVoice.responseTooLarge', 'w.haVoice.timeout', 'w.haVoice.unreadable', 'w.haVoice.didNotAnswer', 'w.haVoice.controlOff'];
   for (const [lang, values] of Object.entries(HA_VOICE_STRINGS)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])) };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, Object.fromEntries(HA_VOICE_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CONTROL_OFF = {
     en: 'Turn on “Allow voice requests to Home Assistant from the phone” in this widget’s settings',
-    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderme izni ver” seçeneğini açın',
+    tr: 'Bu widget’ın ayarlarında “Telefon üzerinden Home Assistant’a sesli istek gönderilmesine izin ver” seçeneğini açın',
     de: 'Schalte „Sprachanfragen vom Telefon an Home Assistant erlauben“ in den Einstellungen dieses Widgets ein',
     fr: 'Activez « Autoriser les requêtes vocales vers Home Assistant depuis le téléphone » dans les réglages de ce widget',
     es: 'Activa «Permitir solicitudes de voz a Home Assistant desde el teléfono» en los ajustes de este widget',
@@ -16042,7 +16262,7 @@
     vi: 'Hãy bật “Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại” trong cài đặt widget này',
     zh: '请在此组件的设置中开启“允许通过手机向 Home Assistant 发起语音请求”',
     ja: 'このウィジェットの設定で「スマートフォンから Home Assistant に音声リクエストを送信する」を有効にしてください',
-    ko: '이 위젯의 설정에서 “휴대전화에서 Home Assistant로 음성 요청 허용”을 켜세요',
+    ko: '이 위젯의 설정에서 “핸드폰에서 Home Assistant로 음성 요청 허용”을 켜세요',
     id: 'Aktifkan “Izinkan permintaan suara ke Home Assistant dari ponsel” dalam pengaturan widget ini',
     th: 'เปิด “อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์” ในการตั้งค่าของวิดเจ็ตนี้',
     uk: 'Увімкніть «Дозволити голосові запити до Home Assistant із телефона» у налаштуваннях цього віджета',
@@ -16052,14 +16272,14 @@
     'zh-Hant': '請在此小工具的設定中開啟「允許透過手機向 Home Assistant 發送語音請求」',
   };
   for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_OFF)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), 'w.haVoice.controlOff': text };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 'w.haVoice.controlOff': text });
   }
 
   const HA_SETTINGS_STRINGS = {
     en: ['To process voice commands, configure an <b>Assistant</b> in Home Assistant. Without this setup, the widget can receive commands but cannot interpret or execute the requested actions.', 'Set up Home Assistant Assist', 'Checking…', 'Could not check', 'For the <b>Home Assistant</b> widget. Create a token in Home Assistant › your profile › Security › <i>Long-lived access tokens</i>. The token stays on this computer; the phone only sees the entities its widgets list. (Home Assistant can also push values and notifications to the panel, see Webhooks.)'],
-    tr: ['Sesli komutları işlemek için Home Assistant\'ta bir <b>Assistant</b> yapılandırın. Bu kurulum olmadan widget komutları alabilir ancak yorumlayamaz veya istenen işlemleri gerçekleştiremez.', 'Home Assistant Assist’i kur', 'Kontrol ediliyor…', 'Kontrol edilemedi', '<b>Home Assistant</b> widget\'ı için. Home Assistant › profiliniz › Güvenlik › <i>Uzun ömürlü erişim belirteçleri</i> bölümünden bir belirteç oluşturun. Belirteç bu bilgisayarda kalır; telefon yalnızca widget\'ların listelediği varlıkları görür. (Home Assistant ayrıca değerleri ve bildirimleri panoya gönderebilir, Webhooks bölümüne bakın.)'],
+    tr: ['Sesli komutları işlemek için Home Assistant\'ta bir <b>Assistant</b> yapılandırın. Bu kurulum olmadan widget komutları alabilir ancak yorumlayamaz veya istenen işlemleri gerçekleştiremez.', 'Home Assistant Assist’i kur', 'Kontrol ediliyor…', 'Kontrol edilemedi', '<b>Home Assistant</b> widget\'ı için. Home Assistant › profiliniz › Güvenlik › <i>Uzun ömürlü erişim belirteçleri</i> bölümünde bir belirteç oluşturun. Belirteç bu bilgisayarda kalır; telefon yalnızca widget\'larının listelediği varlıkları görür. (Home Assistant panele değer ve bildirim de gönderebilir, bkz. Webhook\'lar.)'],
     de: ['Um Sprachbefehle zu verarbeiten, richten Sie einen <b>Assistant</b> in Home Assistant ein. Ohne diese Einrichtung kann das Widget Befehle empfangen, sie aber nicht verstehen oder die angeforderten Aktionen ausführen.', 'Home Assistant Assist einrichten', 'Wird geprüft…', 'Prüfung fehlgeschlagen', 'Für das <b>Home Assistant</b>-Widget. Erstellen Sie ein Token in Home Assistant › Ihr Profil › Sicherheit › <i>Langfristige Zugriffstoken</i>. Das Token bleibt auf diesem Computer; das Telefon sieht nur die Entitäten, die seine Widgets auflisten. (Home Assistant kann Werte und Benachrichtigungen auch an das Panel senden; siehe Webhooks.)'],
-    fr: ['Pour traiter les commandes vocales, configurez un <b>Assistant</b> dans Home Assistant. Sans cette configuration, le widget peut recevoir les commandes, mais ne peut ni les interpréter ni effectuer les actions demandées.', 'Configurer Home Assistant Assist', 'Vérification…', 'Impossible de vérifier', 'Pour le widget <b>Home Assistant</b>. Créez un jeton dans Home Assistant › votre profil › Sécurité › <i>Jetons d’accès longue durée</i>. Le jeton reste sur cet ordinateur ; le téléphone ne voit que les entités listées par ses widgets. (Home Assistant peut aussi envoyer des valeurs et notifications au panneau, voir Webhooks.)'],
+    fr: ['Pour traiter les commandes vocales, configurez un <b>Assistant</b> dans Home Assistant. Sans cette configuration, le widget peut recevoir les commandes, mais ne peut ni les interpréter ni effectuer les actions demandées.', 'Configurer Home Assistant Assist', 'Vérification…', 'Impossible de vérifier', 'Pour le widget <b>Home Assistant</b>. Créez un jeton dans Home Assistant › votre profil › Sécurité › <i>Jetons d’accès longue durée</i>. Le jeton reste sur cet ordinateur ; le téléphone ne voit que les entités listées par ses widgets. (Home Assistant peut aussi pousser des valeurs et des notifications vers le panneau, voir Webhooks.)'],
     es: ['Para procesar comandos de voz, configura un <b>Assistant</b> en Home Assistant. Sin esta configuración, el widget puede recibir los comandos, pero no podrá interpretarlos ni ejecutar las acciones solicitadas.', 'Configurar Home Assistant Assist', 'Comprobando…', 'No se pudo comprobar', 'Para el widget de <b>Home Assistant</b>. Crea un token en Home Assistant › tu perfil › Seguridad › <i>Tokens de acceso de larga duración</i>. El token permanece en este ordenador; el teléfono solo ve las entidades que muestran sus widgets. (Home Assistant también puede enviar valores y notificaciones al panel; consulta Webhooks.)'],
     it: ['Per elaborare i comandi vocali, configura un <b>Assistant</b> in Home Assistant. Senza questa configurazione, il widget può ricevere i comandi, ma non può interpretarli o eseguire le azioni richieste.', 'Configura Home Assistant Assist', 'Controllo…', 'Impossibile controllare', 'Per il widget <b>Home Assistant</b>. Crea un token in Home Assistant › il tuo profilo › Sicurezza › <i>Token di accesso a lunga durata</i>. Il token resta su questo computer; il telefono vede solo le entità elencate dai widget. (Home Assistant può anche inviare valori e notifiche al pannello, vedi Webhooks.)'],
     pt: ['Para processar comandos de voz, configure um <b>Assistant</b> no Home Assistant. Sem esta configuração, o widget pode receber os comandos, mas não consegue interpretá-los nem executar as ações solicitadas.', 'Configurar o Home Assistant Assist', 'A verificar…', 'Não foi possível verificar', 'Para o widget <b>Home Assistant</b>. Crie um token no Home Assistant › o seu perfil › Segurança › <i>Tokens de acesso de longa duração</i>. O token fica neste computador; o telefone só vê as entidades listadas pelos widgets. (O Home Assistant também pode enviar valores e notificações para o painel; consulte Webhooks.)'],
@@ -16072,7 +16292,7 @@
     vi: ['Để xử lý lệnh thoại, hãy cấu hình một <b>Assistant</b> trong Home Assistant. Nếu chưa cấu hình, widget vẫn có thể nhận lệnh nhưng không thể hiểu hoặc thực hiện các hành động được yêu cầu.', 'Thiết lập Home Assistant Assist', 'Đang kiểm tra…', 'Không thể kiểm tra', 'Dành cho widget <b>Home Assistant</b>. Tạo token trong Home Assistant › hồ sơ của bạn › Bảo mật › <i>Long-lived access tokens</i>. Token chỉ lưu trên máy tính này; điện thoại chỉ thấy các thực thể được widget liệt kê. (Home Assistant cũng có thể đẩy giá trị và thông báo tới bảng điều khiển, xem mục Webhooks.)'],
     zh: ['要处理语音命令，请在 Home Assistant 中配置一个 <b>Assistant</b>。未配置时，组件可以收到命令，但无法理解并执行所请求的操作。', '设置 Home Assistant Assist', '正在检查…', '无法检查', '用于 <b>Home Assistant</b> 组件。在 Home Assistant › 个人资料 › 安全 › <i>长期访问令牌</i> 中创建令牌。令牌仅保存在此电脑上；手机只能看到组件列出的实体。（Home Assistant 也可通过 Webhooks 向面板推送值和通知。）'],
     ja: ['音声コマンドを処理するには、Home Assistantで<b>Assistant</b>を設定してください。設定されていない場合、このウィジェットはコマンドを受け取りますが、内容を理解して要求された操作を実行できません。', 'Home Assistant Assist を設定', '確認中…', '確認できませんでした', '<b>Home Assistant</b> ウィジェット用です。Home Assistant › プロフィール › セキュリティ › <i>長期間有効なアクセストークン</i> でトークンを作成してください。トークンはこのコンピューターにのみ保存され、スマートフォンにはウィジェットが表示するエンティティだけが送られます。（Home AssistantはWebhookでパネルに値や通知を送ることもできます。）'],
-    ko: ['음성 명령을 처리하려면 Home Assistant에서 <b>Assistant</b>를 설정해야 합니다. 설정하지 않으면 위젯이 명령을 받을 수는 있지만 해석하거나 요청된 작업을 실행할 수 없습니다.', 'Home Assistant Assist 설정', '확인 중…', '확인하지 못했습니다', '<b>Home Assistant</b> 위젯용입니다. Home Assistant › 내 프로필 › 보안 › <i>장기 액세스 토큰</i>에서 토큰을 만드세요. 토큰은 이 컴퓨터에만 저장되며 휴대전화에는 위젯에 나열된 엔티티만 표시됩니다. (Home Assistant는 Webhook을 통해 패널에 값과 알림도 보낼 수 있습니다.)'],
+    ko: ['음성 명령을 처리하려면 Home Assistant에서 <b>Assistant</b>를 설정해야 합니다. 설정하지 않으면 위젯이 명령을 받을 수는 있지만 해석하거나 요청된 작업을 실행할 수 없습니다.', 'Home Assistant Assist 설정', '확인 중…', '확인하지 못했습니다', '<b>Home Assistant</b> 위젯용입니다. Home Assistant › 내 프로필 › 보안 › <i>장기 액세스 토큰</i>에서 토큰을 만드세요. 토큰은 이 컴퓨터에만 저장되며 핸드폰에는 위젯에 등록된 엔티티만 표시됩니다. Home Assistant에서 패널로 값과 알림을 보낼 수도 있습니다. 웹훅 항목을 참조하세요.'],
     id: ['Untuk memproses perintah suara, konfigurasikan <b>Assistant</b> di Home Assistant. Tanpa konfigurasi ini, widget dapat menerima perintah tetapi tidak dapat menafsirkannya atau menjalankan tindakan yang diminta.', 'Atur Home Assistant Assist', 'Memeriksa…', 'Tidak dapat memeriksa', 'Untuk widget <b>Home Assistant</b>. Buat token di Home Assistant › profil Anda › Keamanan › <i>Long-lived access tokens</i>. Token tetap disimpan di komputer ini; ponsel hanya melihat entitas yang dicantumkan widget. (Home Assistant juga dapat mengirim nilai dan notifikasi ke panel, lihat Webhooks.)'],
     th: ['ในการประมวลผลคำสั่งเสียง ให้ตั้งค่า <b>Assistant</b> ใน Home Assistant หากไม่มีการตั้งค่านี้ วิดเจ็ตจะรับคำสั่งได้แต่ไม่สามารถตีความหรือดำเนินการตามคำขอได้', 'ตั้งค่า Home Assistant Assist', 'กำลังตรวจสอบ…', 'ไม่สามารถตรวจสอบได้', 'สำหรับวิดเจ็ต <b>Home Assistant</b> สร้างโทเคนใน Home Assistant › โปรไฟล์ของคุณ › ความปลอดภัย › <i>โทเคนการเข้าถึงแบบอายุการใช้งานยาว</i> โทเคนจะเก็บไว้บนคอมพิวเตอร์นี้เท่านั้น โทรศัพท์จะเห็นเฉพาะเอนทิตีที่วิดเจ็ตแสดง (Home Assistant ยังสามารถส่งค่าหรือการแจ้งเตือนไปยังแผงควบคุมได้ ดู Webhooks)'],
     uk: ['Щоб обробляти голосові команди, налаштуйте <b>Assistant</b> у Home Assistant. Без цього налаштування віджет може отримувати команди, але не може їх розпізнати або виконати запитані дії.', 'Налаштувати Home Assistant Assist', 'Перевірка…', 'Не вдалося перевірити', 'Для віджета <b>Home Assistant</b>. Створіть токен у Home Assistant › ваш профіль › Безпека › <i>Довгоживучі токени доступу</i>. Токен зберігатиметься на цьому комп’ютері; телефон бачить лише сутності, які показують віджети. (Home Assistant також може надсилати значення й сповіщення на панель; див. Webhooks.)'],
@@ -16083,14 +16303,14 @@
   };
   const HA_SETTINGS_KEYS = ['s.ha.assistantHint', 's.ha.assistantGuide', 's.ha.checking', 's.ha.checkFailed', 's.ha.tokenHint'];
   for (const [lang, values] of Object.entries(HA_SETTINGS_STRINGS)) {
-    STRINGS[lang] = { ...(STRINGS[lang] || {}), ...Object.fromEntries(HA_SETTINGS_KEYS.map((key, index) => [key, values[index]])) };
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, Object.fromEntries(HA_SETTINGS_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CATALOG = {
     en: ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'],
-    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına serbestçe konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda söyle'],
+    tr: ['Home Assistant sesi', 'Bu kullanıcının Home Assistant\'ına serbestçe konuşup yanıtını ekranda gösterin.', 'Başlık', 'Dil (ör. en-US; boş = telefonun dili)', 'Yalnızca telefonda tanı (Android 12+, çevrimdışı dil ile)', 'Home Assistant yanıtını telefonda seslendir'],
     de: ['Home Assistant-Stimme', 'Tippen Sie, um frei mit diesem Home Assistant zu sprechen und die Antwort anzuzeigen.', 'Titel', 'Sprache (z. B. en-US; leer = Sprache des Telefons)', 'Nur auf dem Telefon erkennen (Android 12+, mit Offline-Sprache)', 'Antwort von Home Assistant auf dem Telefon sprechen'],
-    fr: ['Voix Home Assistant', 'Touchez pour parler librement à Home Assistant et afficher sa réponse.', 'Titre', 'Langue (ex. en-US; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire la réponse de Home Assistant sur le téléphone'],
+    fr: ['Voix Home Assistant', 'Touchez pour parler librement à Home Assistant et afficher sa réponse.', 'Titre', 'Langue (ex. en-US ; vide = langue du téléphone)', 'Reconnaître uniquement sur le téléphone (Android 12+, avec langue hors ligne)', 'Lire à voix haute la réponse de Home Assistant sur le téléphone'],
     es: ['Voz de Home Assistant', 'Toca para hablar libremente con el Home Assistant de este usuario y mostrar su respuesta hablada.', 'Título', 'Idioma (p. ej. en-US; vacío = idioma del teléfono)', 'Reconocer solo en el teléfono (Android 12+, con idioma sin conexión)', 'Hablar la respuesta de Home Assistant en el teléfono'],
     it: ['Voce di Home Assistant', 'Tocca per parlare liberamente con Home Assistant e mostrare la risposta parlata.', 'Titolo', 'Lingua (es. en-US; vuoto = lingua del telefono)', 'Riconosci solo sul telefono (Android 12+, con lingua offline)', 'Pronuncia sul telefono la risposta di Home Assistant'],
     pt: ['Voz do Home Assistant', 'Toque para falar livremente com o Home Assistant deste utilizador e mostrar a resposta falada.', 'Título', 'Idioma (p. ex. en-US; vazio = idioma do telefone)', 'Reconhecer apenas no telefone (Android 12+, com idioma offline)', 'Falar a resposta do Home Assistant no telefone'],
@@ -16103,7 +16323,7 @@
     vi: ['Giọng Home Assistant', 'Chạm để nói tự do với Home Assistant của người dùng này và hiển thị phản hồi bằng giọng nói.', 'Tiêu đề', 'Ngôn ngữ (vd. en-US; để trống = ngôn ngữ điện thoại)', 'Nhận dạng chỉ trên điện thoại (Android 12+, có ngôn ngữ ngoại tuyến)', 'Đọc phản hồi của Home Assistant trên điện thoại'],
     zh: ['Home Assistant 语音', '轻点以自由与此用户的 Home Assistant 对话并显示语音回复。', '标题', '语言（例如 en-US；留空表示手机语言）', '仅在手机上识别（Android 12+，需离线语言）', '在手机上朗读 Home Assistant 的回复'],
     ja: ['Home Assistant 音声', 'タップしてこのユーザーの Home Assistant と自由に会話し、応答を表示します。', 'タイトル', '言語（例: en-US。空欄はスマートフォンの言語）', '端末のみで認識（Android 12以降、オフライン言語が必要）', 'スマートフォンで Home Assistant の応答を読み上げる'],
-    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant와 자유롭게 대화하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 휴대폰 언어)', '휴대폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '휴대폰에서 Home Assistant 응답 읽기'],
+    ko: ['Home Assistant 음성', '탭하여 이 사용자의 Home Assistant와 자유롭게 대화하고 음성 응답을 표시합니다.', '제목', '언어(예: en-US; 비우면 핸드폰 언어)', '핸드폰에서만 인식(Android 12 이상, 오프라인 언어 필요)', '핸드폰에서 Home Assistant 응답 읽기'],
     id: ['Suara Home Assistant', 'Ketuk untuk berbicara bebas dengan Home Assistant pengguna ini dan tampilkan jawabannya.', 'Judul', 'Bahasa (mis. en-US; kosong = bahasa ponsel)', 'Kenali hanya di ponsel (Android 12+, dengan bahasa luring)', 'Ucapkan jawaban Home Assistant di ponsel'],
     th: ['เสียง Home Assistant', 'แตะเพื่อพูดกับ Home Assistant ของผู้ใช้นี้อย่างอิสระและแสดงคำตอบด้วยเสียง', 'ชื่อเรื่อง', 'ภาษา (เช่น en-US; เว้นว่างใช้ภาษาของโทรศัพท์)', 'รู้จำเฉพาะในโทรศัพท์ (Android 12+ พร้อมภาษาที่ดาวน์โหลดไว้)', 'พูดคำตอบของ Home Assistant บนโทรศัพท์'],
     uk: ['Голос Home Assistant', 'Торкніться, щоб вільно говорити з Home Assistant цього користувача й показати голосову відповідь.', 'Назва', 'Мова (наприклад en-US; порожньо = мова телефону)', 'Розпізнавати лише на телефоні (Android 12+, з офлайн-мовою)', 'Озвучувати відповідь Home Assistant на телефоні'],
@@ -16114,7 +16334,7 @@
   };
   const HA_VOICE_CATALOG_KEYS = ['Home Assistant voice', 'Tap to speak freely to this user\'s Home Assistant and show its spoken reply.', 'Title', 'Language (e.g. en-US; blank = the phone\'s)', 'Recognize on the phone only (Android 12+, with its offline language)', 'Speak the Home Assistant response on the phone'];
   for (const [lang, values] of Object.entries(HA_VOICE_CATALOG)) {
-    CATALOG[lang] = { ...(CATALOG[lang] || {}), ...Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])) };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, Object.fromEntries(HA_VOICE_CATALOG_KEYS.map((key, index) => [key, values[index]])));
   }
 
   const HA_VOICE_CONTROL_CATALOG = {
@@ -16134,7 +16354,7 @@
     vi: 'Cho phép yêu cầu bằng giọng nói tới Home Assistant từ điện thoại',
     zh: '允许通过手机向 Home Assistant 发起语音请求',
     ja: 'スマートフォンから Home Assistant に音声リクエストを送信する',
-    ko: '휴대전화에서 Home Assistant로 음성 요청 허용',
+    ko: '핸드폰에서 Home Assistant로 음성 요청 허용',
     id: 'Izinkan permintaan suara ke Home Assistant dari ponsel',
     th: 'อนุญาตคำขอด้วยเสียงไปยัง Home Assistant จากโทรศัพท์',
     uk: 'Дозволити голосові запити до Home Assistant із телефона',
@@ -16144,7 +16364,7 @@
     'zh-Hant': '允許透過手機向 Home Assistant 發送語音請求',
   };
   for (const [lang, text] of Object.entries(HA_VOICE_CONTROL_CATALOG)) {
-    CATALOG[lang] = { ...(CATALOG[lang] || {}), 'Allow voice requests to Home Assistant from the phone': text };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow voice requests to Home Assistant from the phone': text });
   }
 
   const STOCK_CATALOG = {
@@ -16200,7 +16420,7 @@
       "Display mode": "Mode d’affichage",
       "Price list": "Liste des cours",
       "Intraday charts": "Graphiques intrajournaliers",
-      "Chart grid (rows × columns)": "Grille (lignes × colonnes)",
+      "Chart grid (rows × columns)": "Grille des graphiques (lignes × colonnes)",
       "Stock watchlist": "Liste de suivi des actions",
       "Symbols (one per line, up to 20)": "Symboles (un par ligne, 20 maximum)",
       "Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.": "Utilisez sh, sz ou bj pour la Chine continentale, hk pour Hong Kong et us pour les actions américaines.",
@@ -16525,13 +16745,17 @@
     }
   };
   for (const [lang, entries] of Object.entries(STOCK_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
     if (STRINGS[lang]) {
       STRINGS[lang]['s.stocks.title'] = entries['Stock watchlist'];
       STRINGS[lang]['s.stocks.symbols'] = entries['Symbols (one per line, up to 20)'];
       STRINGS[lang]['s.stocks.hint'] = entries['Use sh, sz or bj for mainland China, hk for Hong Kong, and us for US stocks.'];
     }
   }
+  // The WorkBuddy strings are derived from other dictionaries (OpenCode's sessions label plus the per-language
+  // label tables below), so they can be rebuilt at any time: the panel loads the per-language packs lazily (#1652)
+  // and re-derives once they have merged. Exposed on PhoneBoxI18n for that; called here for the boot dictionaries.
+  var deriveStrings = function () {
   for (const strings of Object.values(STRINGS)) {
     if (strings['s.opencode.sessions'])
       strings['s.workbuddy.sessions'] = strings['s.opencode.sessions'].replace('OpenCode', 'WorkBuddy');
@@ -16568,6 +16792,39 @@
   for (const [lang, strings] of Object.entries(STRINGS)) {
     if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showProgress'])
       strings['s.workbuddy.showProgress'] = WORKBUDDY_PROGRESS_LABEL[lang] || WORKBUDDY_PROGRESS_LABEL.en;
+  }
+  // The today-card switch: the whole-machine totals line above the session list. Written out per language
+  // because it names four figures at once, and no existing label splits that way.
+  const WORKBUDDY_TODAY_LABEL = {
+    en: "Show today's totals (tasks done, files changed, lines added and removed since midnight)",
+    tr: 'Bugünün toplamlarını göster (yapılan görevler, değiştirilen dosyalar, gece yarısından beri eklenen ve kaldırılan satırlar)',
+    de: 'Die Tageswerte zeigen (erledigte Aufgaben, geänderte Dateien, seit Mitternacht hinzugefügte und entfernte Zeilen)',
+    fr: "Afficher les totaux du jour (tâches terminées, fichiers modifiés, lignes ajoutées et supprimées depuis minuit)",
+    es: 'Mostrar los totales de hoy (tareas hechas, archivos cambiados, líneas añadidas y eliminadas desde medianoche)',
+    it: "Mostra i totali di oggi (attività svolte, file modificati, righe aggiunte e rimosse da mezzanotte)",
+    pt: 'Mostrar os totais de hoje (tarefas feitas, ficheiros alterados, linhas adicionadas e removidas desde a meia-noite)',
+    'pt-BR': 'Mostrar os totais de hoje (tarefas feitas, arquivos alterados, linhas adicionadas e removidas desde a meia-noite)',
+    ro: 'Arată totalurile de azi (sarcini finalizate, fișiere modificate, linii adăugate și eliminate de la miezul nopții)',
+    nl: 'De totalen van vandaag tonen (voltooide taken, gewijzigde bestanden, sinds middernacht toegevoegde en verwijderde regels)',
+    pl: 'Pokaż dzisiejsze sumy (ukończone zadania, zmienione pliki, linie dodane i usunięte od północy)',
+    ru: 'Показывать итоги дня (выполненные задачи, изменённые файлы, добавленные и удалённые строки с полуночи)',
+    el: 'Εμφάνιση των σημερινών συνόλων (ολοκληρωμένες εργασίες, αλλαγμένα αρχεία, γραμμές που προστέθηκαν και αφαιρέθηκαν από τα μεσάνυχτα)',
+    vi: 'Hiện tổng số hôm nay (nhiệm vụ đã xong, tệp đã đổi, dòng thêm và xóa kể từ nửa đêm)',
+    zh: '显示今日汇总（完成任务、改动文件、午夜以来的增删行数）',
+    ja: '今日の合計を表示（完了したタスク、変更したファイル、深夜からの追加・削除行）',
+    ko: '오늘의 합계 표시 (완료한 작업, 변경한 파일, 자정 이후 추가·제거된 줄)',
+    id: 'Tampilkan total hari ini (tugas selesai, berkas diubah, baris ditambah dan dihapus sejak tengah malam)',
+    th: 'แสดงยอดรวมวันนี้ (งานที่เสร็จ ไฟล์ที่เปลี่ยน บรรทัดที่เพิ่มและลบตั้งแต่เที่ยงคืน)',
+    uk: 'Показувати підсумки дня (виконані завдання, змінені файли, додані та видалені рядки з півночі)',
+    hi: 'आज का योग दिखाएँ (पूरे किए गए कार्य, बदली गई फ़ाइलें, आधी रात से जोड़ी और हटाई गई पंक्तियाँ)',
+    cs: 'Zobrazit dnešní součty (dokončené úkoly, změněné soubory, řádky přidané a odebrané od půlnoci)',
+    ar: 'إظهار إجماليات اليوم (المهام المنجزة، الملفات المعدلة، الأسطر المضافة والمحذوفة منذ منتصف الليل)',
+    fa: 'نمایش مجموع امروز (وظایف انجام‌شده، فایل‌های تغییرکرده، خطوط افزوده و حذف‌شده از نیمه‌شب)',
+    'zh-Hant': '顯示今日彙總（完成任務、改動檔案、午夜以來的增刪行數）',
+  };
+  for (const [lang, strings] of Object.entries(STRINGS)) {
+    if (strings['s.workbuddy.sessions'] && !strings['s.workbuddy.showToday'])
+      strings['s.workbuddy.showToday'] = WORKBUDDY_TODAY_LABEL[lang] || WORKBUDDY_TODAY_LABEL.en;
   }
   // The row-detail picker and its three words: where a chat's own step list shows up. Written out
   // per language beside the two switches above, since the picker names the same three states.
@@ -16656,7 +16913,7 @@
     en: 'Full — every step expanded under the row',
     tr: 'Tam — her adım satırın altında',
     de: 'Voll — jeder Schritt unter der Zeile',
-    fr: 'Complet — chaque étape sous la ligne',
+    fr: 'Complet — chaque étape dépliée sous la ligne',
     es: 'Completo — cada paso bajo la fila',
     it: 'Completo — ogni passaggio sotto la riga',
     pt: 'Completo — cada passo sob a linha',
@@ -16722,39 +16979,41 @@
     if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.shareSessionTitles'])
       strings['s.workbuddy.shareSessionTitles'] = WORKBUDDY_TITLES_LABEL[lang] || WORKBUDDY_TITLES_LABEL.en;
   }
-  // The usage switch: what WorkBuddy's model calls cost, drawn in a WorkBuddy chat's details panel. Written out per
-  // language beside the two switches above it.
+  // The usage switch: what this WorkBuddy task's own model calls cost, drawn in its details
+  // panel. Written out per language beside the two switches above it.
   const WORKBUDDY_USAGE_LABEL = {
-    en: 'Show token and credit totals in the session details (today, this month, busiest models)',
-    tr: 'Oturum ayrıntılarında token ve kredi toplamlarını göster (bugün, bu ay, en çok kullanılan modeller)',
-    de: 'Token- und Credit-Summen in den Sitzungsdetails zeigen (heute, diesen Monat, meistgenutzte Modelle)',
-    fr: 'Afficher les totaux de jetons et de crédits dans les détails de session (aujourd’hui, ce mois-ci, modèles les plus utilisés)',
-    es: 'Mostrar los totales de tokens y créditos en los detalles de la sesión (hoy, este mes, modelos más usados)',
-    it: 'Mostra i totali di token e crediti nei dettagli della sessione (oggi, questo mese, modelli più usati)',
-    pt: 'Mostrar os totais de tokens e créditos nos detalhes da sessão (hoje, este mês, modelos mais usados)',
-    'pt-BR': 'Mostrar os totais de tokens e créditos nos detalhes da sessão (hoje, este mês, modelos mais usados)',
-    ro: 'Arată totalurile de tokeni și credite în detaliile sesiunii (azi, luna aceasta, modelele cele mai folosite)',
-    nl: 'Token- en credittotalen tonen in de sessiedetails (vandaag, deze maand, meest gebruikte modellen)',
-    pl: 'Pokaż sumy tokenów i kredytów w szczegółach sesji (dziś, w tym miesiącu, najczęściej używane modele)',
-    ru: 'Показывать итоги токенов и кредитов в деталях сеанса (сегодня, в этом месяце, самые используемые модели)',
-    el: 'Εμφάνιση συνόλων token και πιστώσεων στις λεπτομέρειες συνεδρίας (σήμερα, αυτόν τον μήνα, πιο χρησιμοποιούμενα μοντέλα)',
-    vi: 'Hiện tổng token và tín dụng trong chi tiết phiên (hôm nay, tháng này, các mô hình dùng nhiều nhất)',
-    zh: '在会话详情中显示 token 和额度合计（今天、本月、最常用的模型）',
-    ja: 'セッション詳細にトークンとクレジットの合計を表示（今日、今月、よく使うモデル）',
-    ko: '세션 세부 정보에 토큰 및 크레딧 합계 표시 (오늘, 이번 달, 가장 많이 쓴 모델)',
-    id: 'Tampilkan total token dan kredit di detail sesi (hari ini, bulan ini, model paling sering dipakai)',
-    th: 'แสดงยอดรวมโทเค็นและเครดิตในรายละเอียดเซสชัน (วันนี้ เดือนนี้ โมเดลที่ใช้มากที่สุด)',
-    uk: 'Показувати підсумки токенів і кредитів у деталях сеансу (сьогодні, цього місяця, найуживаніші моделі)',
-    hi: 'सत्र विवरण में टोकन और क्रेडिट का योग दिखाएँ (आज, इस महीने, सबसे अधिक उपयोग किए गए मॉडल)',
-    cs: 'Zobrazit součty tokenů a kreditů v podrobnostech relace (dnes, tento měsíc, nejpoužívanější modely)',
-    ar: 'إظهار مجاميع الرموز والرصيد في تفاصيل الجلسة (اليوم، هذا الشهر، النماذج الأكثر استخدامًا)',
-    fa: 'نمایش مجموع توکن‌ها و اعتبار در جزئیات نشست (امروز، این ماه، پرکاربردترین مدل‌ها)',
-    'zh-Hant': '在工作階段詳細資料中顯示 token 與額度合計（今天、本月、最常用的模型）',
+    en: "Show this task's token and credit totals in its details (today, this month, models used)",
+    tr: 'Bu görevin token ve kredi toplamlarını ayrıntılarında göster (bugün, bu ay, kullanılan modeller)',
+    de: 'Token- und Credit-Summen dieser Aufgabe in ihren Details zeigen (heute, dieser Monat, verwendete Modelle)',
+    fr: 'Afficher les totaux de jetons et de crédits de cette tâche dans ses détails (aujourd’hui, ce mois-ci, modèles utilisés)',
+    es: 'Mostrar los totales de tokens y créditos de esta tarea en sus detalles (hoy, este mes, modelos usados)',
+    it: 'Mostra i totali di token e crediti di questa attività nei suoi dettagli (oggi, questo mese, modelli usati)',
+    pt: 'Mostrar os totais de tokens e créditos desta tarefa nos seus detalhes (hoje, este mês, modelos usados)',
+    'pt-BR': 'Mostrar os totais de tokens e créditos desta tarefa nos detalhes (hoje, este mês, modelos usados)',
+    ro: 'Arată totalurile de tokeni și credite ale acestei sarcini în detaliile ei (azi, luna aceasta, modelele folosite)',
+    nl: 'Token- en credittotalen van deze taak tonen in de details (vandaag, deze maand, gebruikte modellen)',
+    pl: 'Pokaż sumy tokenów i kredytów tego zadania w jego szczegółach (dziś, w tym miesiącu, używane modele)',
+    ru: 'Показывать итоги токенов и кредитов этой задачи в её деталях (сегодня, в этом месяце, использованные модели)',
+    el: 'Εμφάνιση συνόλων token και πιστώσεων αυτής της εργασίας στις λεπτομέρειές της (σήμερα, αυτόν τον μήνα, μοντέλα που χρησιμοποιήθηκαν)',
+    vi: 'Hiện tổng token và tín dụng của tác vụ này trong chi tiết của nó (hôm nay, tháng này, các mô hình đã dùng)',
+    zh: '在任务详情中显示此任务的 token 和额度合计（今天、本月、使用的模型）',
+    ja: 'このタスクのトークンとクレジットの合計を詳細に表示（今日、今月、使用したモデル）',
+    ko: '이 작업의 토큰 및 크레딧 합계를 세부 정보에 표시 (오늘, 이번 달, 사용된 모델)',
+    id: 'Tampilkan total token dan kredit tugas ini di detailnya (hari ini, bulan ini, model yang dipakai)',
+    th: 'แสดงยอดรวมโทเค็นและเครดิตของงานนี้ในรายละเอียด (วันนี้ เดือนนี้ โมเดลที่ใช้)',
+    uk: 'Показувати підсумки токенів і кредитів цього завдання в його деталях (сьогодні, цього місяця, використані моделі)',
+    hi: 'इस कार्य के टोकन और क्रेडिट का योग उसके विवरण में दिखाएँ (आज, इस महीने, उपयोग किए गए मॉडल)',
+    cs: 'Zobrazit součty tokenů a kreditů tohoto úkolu v jeho podrobnostech (dnes, tento měsíc, použité modely)',
+    ar: 'إظهار مجاميع الرموز والرصيد لهذه المهمة في تفاصيلها (اليوم، هذا الشهر، النماذج المستخدمة)',
+    fa: 'نمایش مجموع توکن‌ها و اعتبار این کار در جزئیات آن (امروز، این ماه، مدل‌های استفاده‌شده)',
+    'zh-Hant': '在工作詳情中顯示此工作的 token 與額度合計（今天、本月、使用的模型）',
   };
   for (const [lang, strings] of Object.entries(STRINGS)) {
     if (strings['s.workbuddy.showProgress'] && !strings['s.workbuddy.showUsage'])
       strings['s.workbuddy.showUsage'] = WORKBUDDY_USAGE_LABEL[lang] || WORKBUDDY_USAGE_LABEL.en;
   }
+  };
+  deriveStrings();
   const WORKBUDDY_APPROVAL_LABEL = {
     "tr": "WorkBuddy onaylarına telefonda izin ver",
     "de": "WorkBuddy-Freigaben am Telefon erlauben",
@@ -16770,7 +17029,7 @@
     "vi": "Cho phép phê duyệt WorkBuddy trên điện thoại",
     "zh": "允许在手机上审批 WorkBuddy 请求",
     "ja": "スマートフォンで WorkBuddy の承認を許可",
-    "ko": "휴대폰에서 WorkBuddy 승인 허용",
+    "ko": "핸드폰에서 WorkBuddy 승인 허용",
     "id": "Izinkan persetujuan WorkBuddy di ponsel",
     "th": "อนุญาตให้อนุมัติ WorkBuddy บนโทรศัพท์",
     "uk": "Дозволити підтвердження WorkBuddy на телефоні",
@@ -16782,7 +17041,7 @@
     "zh-Hant": "允許在手機上審批 WorkBuddy 請求"
   };
   for (const [lang, label] of Object.entries(WORKBUDDY_APPROVAL_LABEL)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Allow WorkBuddy approvals on the phone': label };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow WorkBuddy approvals on the phone': label });
   }
   const VIBE_APPROVAL_LABEL = {
     "tr": "Vibe onaylarına telefonda izin ver",
@@ -16799,7 +17058,7 @@
     "vi": "Cho phép phê duyệt Vibe trên điện thoại",
     "zh": "允许在手机上审批 Vibe 请求",
     "ja": "スマートフォンで Vibe の承認を許可",
-    "ko": "휴대폰에서 Vibe 승인 허용",
+    "ko": "핸드폰에서 Vibe 승인 허용",
     "id": "Izinkan persetujuan Vibe di ponsel",
     "th": "อนุญาตให้อนุมัติ Vibe บนโทรศัพท์",
     "uk": "Дозволити підтвердження Vibe на телефоні",
@@ -16811,7 +17070,142 @@
     "zh-Hant": "允許在手機上審批 Vibe 請求"
   };
   for (const [lang, label] of Object.entries(VIBE_APPROVAL_LABEL)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Allow Vibe approvals on the phone': label };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Allow Vibe approvals on the phone': label });
+  }
+  const WORKBUDDY_HISTORY_LABEL = {
+    "tr": "WorkBuddy geçmişi",
+    "de": "WorkBuddy-Verlauf",
+    "fr": "Historique WorkBuddy",
+    "es": "Historial de WorkBuddy",
+    "it": "Cronologia WorkBuddy",
+    "pt": "Histórico do WorkBuddy",
+    "pt-BR": "Histórico do WorkBuddy",
+    "ro": "Istoricul WorkBuddy",
+    "nl": "WorkBuddy-geschiedenis",
+    "pl": "Historia WorkBuddy",
+    "ru": "История WorkBuddy",
+    "el": "Ιστορικό WorkBuddy",
+    "vi": "Lịch sử WorkBuddy",
+    "zh": "WorkBuddy 历史",
+    "ja": "WorkBuddy 履歴",
+    "ko": "WorkBuddy 기록",
+    "id": "Riwayat WorkBuddy",
+    "th": "ประวัติ WorkBuddy",
+    "uk": "Історія WorkBuddy",
+    "hi": "WorkBuddy इतिहास",
+    "cs": "Historie WorkBuddy",
+    "ar": "سجل WorkBuddy",
+    "fa": "تاریخچه WorkBuddy",
+    "zh-Hant": "WorkBuddy 記錄"
+  };
+  for (const [lang, label] of Object.entries(WORKBUDDY_HISTORY_LABEL)) {
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'WorkBuddy history': label });
+  }
+  // The edition filter and the badge it badges with (Step 3, #1979): the sessions
+  // widget's three filter buttons and the Global edition's row badge. Labels follow
+  // the official product names — "China Edition" / "Global Edition". The filter
+  // appears only where both editions run, but every language carries the words.
+  // Written into PANEL beside the exchange panel entries, so tp() finds them.
+  const WORKBUDDY_EDITION_PANEL = {
+    en: ['All', 'China Edition', 'Global Edition'],
+    tr: ['Tümü', 'China Edition', 'Global Edition'],
+    de: ['Alle', 'China Edition', 'Global Edition'],
+    fr: ['Tout', 'China Edition', 'Global Edition'],
+    es: ['Todos', 'China Edition', 'Global Edition'],
+    it: ['Tutti', 'China Edition', 'Global Edition'],
+    pt: ['Todos', 'China Edition', 'Global Edition'],
+    'pt-BR': ['Todos', 'China Edition', 'Global Edition'],
+    ro: ['Toate', 'China Edition', 'Global Edition'],
+    nl: ['Alles', 'China Edition', 'Global Edition'],
+    pl: ['Wszystko', 'China Edition', 'Global Edition'],
+    ru: ['Все', 'China Edition', 'Global Edition'],
+    el: ['Όλα', 'China Edition', 'Global Edition'],
+    vi: ['Tất cả', 'China Edition', 'Global Edition'],
+    zh: ['全部', '中国版', '国际版'],
+    ja: ['すべて', 'China Edition', 'Global Edition'],
+    ko: ['전체', '중국판', '글로벌판'],
+    id: ['Semua', 'China Edition', 'Global Edition'],
+    th: ['ทั้งหมด', 'China Edition', 'Global Edition'],
+    uk: ['Усі', 'China Edition', 'Global Edition'],
+    hi: ['सभी', 'China Edition', 'Global Edition'],
+    cs: ['Vše', 'China Edition', 'Global Edition'],
+    ar: ['الكل', 'China Edition', 'Global Edition'],
+    fa: ['همه', 'China Edition', 'Global Edition'],
+    'zh-Hant': ['全部', '中國版', '國際版'],
+  };
+  for (const [lang, [all, cn, global]] of Object.entries(WORKBUDDY_EDITION_PANEL)) {
+    // English is skipped: PANEL has no en table (tp() falls back to the literal itself),
+    // and creating one here would make the coverage test read a three-key en table as
+    // an incomplete dictionary.
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'All': all, 'China Edition': cn, 'Global Edition': global });
+  }
+  // The today card's five labels (Step 3, #852 / #2372): every language that has a PANEL table
+  // carries the words so the card reads naturally in the phone's UI language.
+  const WORKBUDDY_TODAY_PANEL = {
+    tr: ['Bugün', 'Görevler', 'Dosyalar', 'Eklendi', 'Kaldırıldı'],
+    de: ['Heute', 'Aufgaben', 'Dateien', 'Hinzugefügt', 'Entfernt'],
+    fr: ["Aujourd'hui", 'Tâches', 'Fichiers', 'Ajoutés', 'Supprimés'],
+    es: ['Hoy', 'Tareas', 'Archivos', 'Añadidos', 'Eliminados'],
+    it: ['Oggi', 'Attività', 'File', 'Aggiunte', 'Rimosse'],
+    pt: ['Hoje', 'Tarefas', 'Arquivos', 'Adicionadas', 'Removidas'],
+    'pt-BR': ['Hoje', 'Tarefas', 'Arquivos', 'Adicionadas', 'Removidas'],
+    ro: ['Astăzi', 'Sarcini', 'Fișiere', 'Adăugate', 'Eliminate'],
+    nl: ['Vandaag', 'Taken', 'Bestanden', 'Toegevoegd', 'Verwijderd'],
+    pl: ['Dzisiaj', 'Zadania', 'Pliki', 'Dodane', 'Usunięte'],
+    ru: ['Сегодня', 'Задачи', 'Файлы', 'Добавлено', 'Удалено'],
+    el: ['Σήμερα', 'Εργασίες', 'Αρχεία', 'Προστέθηκαν', 'Αφαιρέθηκαν'],
+    vi: ['Hôm nay', 'Nhiệm vụ', 'Tệp', 'Đã thêm', 'Đã xóa'],
+    zh: ['今天', '任务', '文件', '新增', '删除'],
+    ja: ['今日', 'タスク', 'ファイル', '追加', '削除'],
+    ko: ['오늘', '작업', '파일', '추가됨', '제거됨'],
+    id: ['Hari ini', 'Tugas', 'Berkas', 'Ditambahkan', 'Dihapus'],
+    th: ['วันนี้', 'งาน', 'ไฟล์', 'เพิ่ม', 'ลบ'],
+    uk: ['Сьогодні', 'Завдання', 'Файли', 'Додано', 'Видалено'],
+    hi: ['आज', 'कार्य', 'फ़ाइलें', 'जोड़े गए', 'हटाए गए'],
+    cs: ['Dnes', 'Úkoly', 'Soubory', 'Přidáno', 'Odebráno'],
+    ar: ['اليوم', 'المهام', 'الملفات', 'تمت الإضافة', 'تمت الإزالة'],
+    fa: ['امروز', 'وظایف', 'فایل‌ها', 'افزوده شده', 'حذف شده'],
+    'zh-Hant': ['今天', '任務', '檔案', '新增', '刪除'],
+  };
+  for (const [lang, [today, tasks, files, added, removed]] of Object.entries(WORKBUDDY_TODAY_PANEL)) {
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    Object.assign(PANEL[lang], { 'Today': today, 'Tasks': tasks, 'Files': files, 'Added': added, 'Removed': removed });
+  }
+  // The today card's aria-label (Step 3, #2372): every language gets its own so screen readers announce it
+  // in the phone's UI language. The English text is the literal the card uses as the tp() key.
+  const WORKBUDDY_TODAY_ARIA = {
+    tr: 'Bugünkü WorkBuddy etkinliği',
+    de: 'WorkBuddy-Aktivität heute',
+    fr: "Activité WorkBuddy aujourd'hui",
+    es: 'Actividad de WorkBuddy hoy',
+    it: 'Attività WorkBuddy di oggi',
+    pt: 'Atividade do WorkBuddy hoje',
+    'pt-BR': 'Atividade do WorkBuddy hoje',
+    ro: 'Activitatea WorkBuddy de azi',
+    nl: 'WorkBuddy-activiteit vandaag',
+    pl: 'Dzisiejsza aktywność WorkBuddy',
+    ru: 'Активность WorkBuddy сегодня',
+    el: 'Σημερινή δραστηριότητα WorkBuddy',
+    vi: 'Hoạt động WorkBuddy hôm nay',
+    zh: 'WorkBuddy 今日活动',
+    ja: '今日のWorkBuddyアクティビティ',
+    ko: '오늘의 WorkBuddy 활동',
+    id: 'Aktivitas WorkBuddy hari ini',
+    th: 'กิจกรรม WorkBuddy วันนี้',
+    uk: 'Активність WorkBuddy сьогодні',
+    hi: 'आज की WorkBuddy गतिविधि',
+    cs: 'Dnešní aktivita WorkBuddy',
+    ar: 'نشاط WorkBuddy اليوم',
+    fa: 'فعالیت امروز WorkBuddy',
+    'zh-Hant': 'WorkBuddy 今日活動',
+  };
+  for (const [lang, label] of Object.entries(WORKBUDDY_TODAY_ARIA)) {
+    if (lang === 'en') continue;
+    if (!PANEL[lang]) PANEL[lang] = {};
+    PANEL[lang]['WorkBuddy activity today'] = label;
   }
   const GUBA_CATALOG = {
     "en": {
@@ -17016,7 +17410,7 @@
     }
   };
   for (const [lang, entries] of Object.entries(GUBA_CATALOG)) {
-    CATALOG[lang] = { ...CATALOG[lang], ...entries };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, entries);
   }
   // The Slack widget and its settings (docs/SLACK.md), in every language. "Slack" is a name and stays as it is; "desc" and
   // "text" and "toast" are the widget's description and options in the catalog.
@@ -17263,7 +17657,7 @@
     },
     "ko": {
       "s.slack.enable": "Slack 연결 (Slack 위젯용)",
-      "s.slack.hint": "docs/SLACK.md의 매니페스트로 나만의 Slack 앱을 만들고 워크스페이스에 설치한 다음, 해당 앱의 User OAuth Token(xoxp-로 시작)을 여기에 붙여 넣으세요. 토큰은 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. 토큰은 이 컴퓨터에 남고 slack.com으로만 전송되며, 휴대폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/SLACK.md.",
+      "s.slack.hint": "docs/SLACK.md의 매니페스트로 나만의 Slack 앱을 만들고 워크스페이스에 설치한 다음, 해당 앱의 User OAuth Token(xoxp-로 시작)을 여기에 붙여 넣으세요. 토큰은 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. 토큰은 이 컴퓨터에 남고 slack.com으로만 전송되며, 핸드폰이나 로그로는 절대 전송되지 않습니다. 단계별 안내: docs/SLACK.md.",
       "s.slack.token": "사용자 토큰 (User OAuth Token)",
       "s.slack.removeToken": "저장된 토큰 삭제",
       "s.slack.extraScopes": "이 토큰에는 위젯에 필요 없는 범위가 있습니다: {scopes}. docs/SLACK.md의 매니페스트로 앱을 만드세요.",
@@ -17399,7 +17793,7 @@
   };
   for (const [lang, { desc, text, toast, ...strings }] of Object.entries(SLACK_I18N)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, strings, { 's.slack.title': 'Slack', 'w.slack.title': 'Slack' });
-    if (desc) CATALOG[lang] = { ...CATALOG[lang], Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast };
+    if (desc) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Slack: 'Slack', [SLACK_DESC]: desc, [SLACK_TEXT]: text, [SLACK_TOAST]: toast });
   }
   const reminderKeys = ['s.battery.reminders', 's.battery.reminderAutoDismiss',
     'battery.reminder.plug', 'battery.reminder.unplug', 'battery.reminder.snooze', 'battery.reminder.mute'];
@@ -17407,7 +17801,7 @@
     en: ['USB battery reminders', 'Dismiss reminders after three seconds', 'Plug in your device', 'Unplug your device', 'Snooze for 15 minutes', 'Mute until next USB connection'],
     tr: ['USB pil hatırlatmaları', 'Hatırlatmaları üç saniye sonra kapat', 'Cihazı şarja takın', 'Cihazı şarjdan çıkarın', '15 dakika ertele', 'Bir sonraki USB bağlantısına kadar sustur'],
     de: ['USB-Akkuerinnerungen', 'Erinnerungen nach drei Sekunden ausblenden', 'Gerät anschließen', 'Gerät vom Strom trennen', '15 Minuten später erinnern', 'Bis zur nächsten USB-Verbindung stummschalten'],
-    fr: ['Rappels de batterie USB', 'Fermer les rappels après trois secondes', 'Branchez votre appareil', 'Débranchez votre appareil', 'Rappeler dans 15 minutes', 'Couper jusqu’à la prochaine connexion USB'],
+    fr: ['Rappels de batterie USB', 'Fermer les rappels après trois secondes', 'Branchez votre appareil', 'Débranchez votre appareil', 'Rappeler dans 15 minutes', 'Ne plus rappeler avant la prochaine connexion USB'],
     es: ['Recordatorios de batería USB', 'Cerrar los recordatorios tras tres segundos', 'Conecta el dispositivo', 'Desconecta el dispositivo', 'Posponer 15 minutos', 'Silenciar hasta la próxima conexión USB'],
     it: ['Promemoria batteria USB', 'Chiudi i promemoria dopo tre secondi', 'Collega il dispositivo', 'Scollega il dispositivo', 'Rimanda di 15 minuti', 'Silenzia fino alla prossima connessione USB'],
     pt: ['Lembretes de bateria USB', 'Fechar os lembretes após três segundos', 'Ligue o dispositivo à alimentação', 'Desligue o dispositivo da alimentação', 'Adiar por 15 minutos', 'Silenciar até à próxima ligação USB'],
@@ -17487,7 +17881,7 @@
     vi: ['Ollama (tắt theo mặc định) cần một khóa API: tạo khóa tại ollama.com/settings/keys rồi dán vào bên dưới, hoặc đặt biến môi trường OLLAMA_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi ollama.com khi một trang đang bật hiển thị hạn mức Ollama, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API Ollama', 'Xóa khóa đã lưu'],
     zh: ['Ollama（默认关闭）需要 API 密钥：在 ollama.com/settings/keys 创建后粘贴到下方，或设置环境变量 OLLAMA_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 Ollama 配额时才查询 ollama.com，且从不把密钥发送到手机或写入日志。', 'Ollama API 密钥', '删除已保存的密钥'],
     ja: ['Ollama（既定ではオフ）には API キーが必要です。ollama.com/settings/keys で作成して下に貼り付けるか、環境変数 OLLAMA_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが Ollama のクォータを表示している間だけ ollama.com に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'Ollama API キー', '保存したキーを削除'],
-    ko: ['Ollama(기본값은 꺼짐)에는 API 키가 필요합니다. ollama.com/settings/keys에서 만든 뒤 아래에 붙여 넣거나 환경 변수 OLLAMA_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Ollama 할당량이 표시될 때만 ollama.com에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'Ollama API 키', '저장된 키 삭제'],
+    ko: ['Ollama(기본값은 꺼짐)에는 API 키가 필요합니다. ollama.com/settings/keys에서 만든 뒤 아래에 붙여 넣거나 환경 변수 OLLAMA_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Ollama 할당량이 표시될 때만 ollama.com에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'Ollama API 키', '저장된 키 삭제'],
     id: ['Ollama (nonaktif secara bawaan) memerlukan kunci API: buat di ollama.com/settings/keys lalu tempel di bawah, atau atur variabel lingkungan OLLAMA_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi ollama.com selama halaman aktif menampilkan kuota Ollama, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API Ollama', 'Hapus kunci tersimpan'],
     th: ['Ollama (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ ollama.com/settings/keys แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม OLLAMA_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม ollama.com เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Ollama เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ Ollama', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['Ollama (типово вимкнено) потребує API-ключа: створіть його на ollama.com/settings/keys і вставте нижче або задайте змінну середовища OLLAMA_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до ollama.com, лише поки активна сторінка показує ліміти Ollama, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ Ollama', 'Видалити збережений ключ'],
@@ -17499,7 +17893,7 @@
   };
   for (const [lang, [hint, key, removeKey]] of Object.entries(ollamaHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.ollamaHint': hint, 's.quotas.ollamaKey': key, 's.quotas.ollamaRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], Ollama: 'Ollama' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Ollama: 'Ollama' });
   }
   // Z.ai quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17520,7 +17914,7 @@
     vi: ['Z.ai (tắt theo mặc định) cần một khóa API: tạo khóa tại z.ai rồi dán vào bên dưới, hoặc đặt biến môi trường ZAI_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi api.z.ai khi một trang đang bật hiển thị hạn mức Z.ai, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API Z.ai', 'Xóa khóa đã lưu'],
     zh: ['Z.ai（默认关闭）需要 API 密钥：在 z.ai 创建后粘贴到下方，或设置环境变量 ZAI_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 Z.ai 配额时才查询 api.z.ai，且从不把密钥发送到手机或写入日志。', 'Z.ai API 密钥', '删除已保存的密钥'],
     ja: ['Z.ai（既定ではオフ）には API キーが必要です。z.ai で作成して下に貼り付けるか、環境変数 ZAI_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが Z.ai のクォータを表示している間だけ api.z.ai に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'Z.ai API キー', '保存したキーを削除'],
-    ko: ['Z.ai(기본값은 꺼짐)에는 API 키가 필요합니다. z.ai에서 만든 뒤 아래에 붙여 넣거나 환경 변수 ZAI_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Z.ai 할당량이 표시될 때만 api.z.ai에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'Z.ai API 키', '저장된 키 삭제'],
+    ko: ['Z.ai(기본값은 꺼짐)에는 API 키가 필요합니다. z.ai에서 만든 뒤 아래에 붙여 넣거나 환경 변수 ZAI_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 Z.ai 할당량이 표시될 때만 api.z.ai에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'Z.ai API 키', '저장된 키 삭제'],
     id: ['Z.ai (nonaktif secara bawaan) memerlukan kunci API: buat di z.ai lalu tempel di bawah, atau atur variabel lingkungan ZAI_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi api.z.ai selama halaman aktif menampilkan kuota Z.ai, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API Z.ai', 'Hapus kunci tersimpan'],
     th: ['Z.ai (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ z.ai แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม ZAI_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม api.z.ai เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา Z.ai เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ Z.ai', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['Z.ai (типово вимкнено) потребує API-ключа: створіть його на z.ai і вставте нижче або задайте змінну середовища ZAI_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до api.z.ai, лише поки активна сторінка показує ліміти Z.ai, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ Z.ai', 'Видалити збережений ключ'],
@@ -17532,10 +17926,12 @@
 
   for (const [lang, [hint, key, removeKey]] of Object.entries(zaiHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.zaiHint': hint, 's.quotas.zaiKey': key, 's.quotas.zaiRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], 'Z.ai': 'Z.ai' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Z.ai': 'Z.ai' });
   }
   // OpenCode in the widgets' Providers lists (#1613): a product name, the same in every language.
-  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = { ...CATALOG[lang], OpenCode: 'OpenCode' };
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { OpenCode: 'OpenCode' });
+  // Kilo in the widgets' Providers lists (#1964): a product name, the same in every language.
+  for (const lang of Object.keys(STRINGS)) CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Kilo: 'Kilo' });
 
   // MiniMax quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17543,7 +17939,7 @@
     en: ['MiniMax (off by default) needs a Token Plan subscription key (a pay-as-you-go API key is refused): create one at platform.minimax.io and paste it below, or set the MINIMAX_API_KEY environment variable (MINIMAX_CN_API_KEY for the China site). The key is write-only: this page never shows it again. PhoneBox asks minimax.io (minimaxi.com for a China key) only while an enabled page shows MiniMax quotas, and never sends the key to the phone or the log.', 'MiniMax API key', 'Remove the saved key'],
     tr: ['MiniMax (varsayılan olarak kapalı) bir Token Plan abonelik anahtarı gerektirir (kullandıkça öde API anahtarı reddedilir): platform.minimax.io adresinde oluşturup aşağıya yapıştırın veya MINIMAX_API_KEY ortam değişkenini ayarlayın (Çin sitesi için MINIMAX_CN_API_KEY). Anahtar yalnızca yazılabilir: bu sayfa onu bir daha göstermez. PhoneBox, minimax.io’ya (Çin anahtarıyla minimaxi.com’a) yalnızca etkin bir sayfa MiniMax kotalarını gösterirken sorar ve anahtarı asla telefona veya günlüğe göndermez.', 'MiniMax API anahtarı', 'Kayıtlı anahtarı kaldır'],
     de: ['MiniMax (standardmäßig aus) braucht einen API-Schlüssel: Erstelle einen unter platform.minimax.io (Token Plan) und füge ihn unten ein, oder setze die Umgebungsvariable MINIMAX_API_KEY. Der Schlüssel ist nur schreibbar: Diese Seite zeigt ihn nie wieder an. PhoneBox fragt minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) nur, solange eine aktive Seite MiniMax-Kontingente zeigt, und sendet den Schlüssel nie an das Telefon oder ins Protokoll.', 'MiniMax-API-Schlüssel', 'Gespeicherten Schlüssel entfernen'],
-    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé API : créez-en une sur platform.minimax.io (Token Plan) et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY. La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
+    fr: ['MiniMax (désactivé par défaut) a besoin d’une clé d’abonnement Token Plan (une clé API à l’usage est refusée) : créez-en une sur platform.minimax.io et collez-la ci-dessous, ou définissez la variable d’environnement MINIMAX_API_KEY (MINIMAX_CN_API_KEY pour le site chinois). La clé est en écriture seule : cette page ne l’affiche plus jamais. PhoneBox n’interroge minimax.io (minimaxi.com pour une clé chinoise) que lorsqu’une page active affiche les quotas MiniMax, et n’envoie jamais la clé au téléphone ni au journal.', 'Clé API MiniMax', 'Supprimer la clé enregistrée'],
     es: ['MiniMax (desactivado por defecto) necesita una clave de API: créala en platform.minimax.io (Token Plan) y pégala abajo, o define la variable de entorno MINIMAX_API_KEY. La clave es de solo escritura: esta página no vuelve a mostrarla. PhoneBox solo consulta minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) mientras una página activa muestra cuotas de MiniMax y nunca envía la clave al teléfono ni al registro.', 'Clave de API de MiniMax', 'Quitar la clave guardada'],
     it: ['MiniMax (disattivato per impostazione predefinita) richiede una chiave API: creala su platform.minimax.io (Token Plan) e incollala qui sotto, oppure imposta la variabile d’ambiente MINIMAX_API_KEY. La chiave è di sola scrittura: questa pagina non la mostra più. PhoneBox interroga minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) solo mentre una pagina attiva mostra le quote di MiniMax e non invia mai la chiave al telefono né al registro.', 'Chiave API di MiniMax', 'Rimuovi la chiave salvata'],
     pt: ['O MiniMax (desativado por predefinição) precisa de uma chave de API: crie uma em platform.minimax.io (Token Plan) e cole-a abaixo, ou defina a variável de ambiente MINIMAX_API_KEY. A chave é só de escrita: esta página nunca mais a mostra. O PhoneBox só consulta o minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) enquanto uma página ativa mostra quotas do MiniMax e nunca envia a chave para o telemóvel nem para o registo.', 'Chave de API do MiniMax', 'Remover a chave guardada'],
@@ -17556,7 +17952,7 @@
     vi: ['MiniMax (tắt theo mặc định) cần một khóa API: tạo khóa tại platform.minimax.io (Token Plan) rồi dán vào bên dưới, hoặc đặt biến môi trường MINIMAX_API_KEY. Khóa chỉ ghi được: trang này sẽ không bao giờ hiển thị lại. PhoneBox chỉ hỏi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) khi một trang đang bật hiển thị hạn mức MiniMax, và không bao giờ gửi khóa sang điện thoại hay ghi vào nhật ký.', 'Khóa API MiniMax', 'Xóa khóa đã lưu'],
     zh: ['MiniMax（默认关闭）需要 API 密钥：在 platform.minimax.io (Token Plan) 创建后粘贴到下方，或设置环境变量 MINIMAX_API_KEY。密钥只能写入：此页面不会再显示它。PhoneBox 只在已启用的页面显示 MiniMax 配额时才查询 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)，且从不把密钥发送到手机或写入日志。', 'MiniMax API 密钥', '删除已保存的密钥'],
     ja: ['MiniMax（既定ではオフ）には API キーが必要です。platform.minimax.io (Token Plan) で作成して下に貼り付けるか、環境変数 MINIMAX_API_KEY を設定してください。キーは書き込み専用で、このページに再表示されることはありません。PhoneBox は有効なページが MiniMax のクォータを表示している間だけ minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) に問い合わせ、キーをスマートフォンやログに送ることはありません。', 'MiniMax API キー', '保存したキーを削除'],
-    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 휴대폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
+    ko: ['MiniMax(기본값은 꺼짐)에는 API 키가 필요합니다. platform.minimax.io (Token Plan)에서 만든 뒤 아래에 붙여 넣거나 환경 변수 MINIMAX_API_KEY를 설정하세요. 키는 쓰기 전용이라 이 페이지에 다시 표시되지 않습니다. PhoneBox는 활성화된 페이지에 MiniMax 할당량이 표시될 때만 minimax.io (MINIMAX_CN_API_KEY: minimaxi.com)에 요청하며, 키를 핸드폰이나 로그로 보내지 않습니다.', 'MiniMax API 키', '저장된 키 삭제'],
     id: ['MiniMax (nonaktif secara bawaan) memerlukan kunci API: buat di platform.minimax.io (Token Plan) lalu tempel di bawah, atau atur variabel lingkungan MINIMAX_API_KEY. Kunci hanya bisa ditulis: halaman ini tidak akan menampilkannya lagi. PhoneBox hanya menghubungi minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) selama halaman aktif menampilkan kuota MiniMax, dan tidak pernah mengirim kunci ke ponsel atau log.', 'Kunci API MiniMax', 'Hapus kunci tersimpan'],
     th: ['MiniMax (ปิดอยู่โดยค่าเริ่มต้น) ต้องใช้คีย์ API: สร้างได้ที่ platform.minimax.io (Token Plan) แล้ววางด้านล่าง หรือตั้งค่าตัวแปรสภาพแวดล้อม MINIMAX_API_KEY คีย์นี้เขียนได้อย่างเดียว: หน้านี้จะไม่แสดงอีก PhoneBox จะสอบถาม minimax.io (MINIMAX_CN_API_KEY: minimaxi.com) เฉพาะเมื่อหน้าที่เปิดใช้งานแสดงโควตา MiniMax เท่านั้น และไม่ส่งคีย์ไปยังโทรศัพท์หรือบันทึก', 'คีย์ API ของ MiniMax', 'ลบคีย์ที่บันทึกไว้'],
     uk: ['MiniMax (типово вимкнено) потребує API-ключа: створіть його на platform.minimax.io (Token Plan) і вставте нижче або задайте змінну середовища MINIMAX_API_KEY. Ключ лише для запису: ця сторінка більше його не покаже. PhoneBox звертається до minimax.io (MINIMAX_CN_API_KEY: minimaxi.com), лише поки активна сторінка показує ліміти MiniMax, і ніколи не надсилає ключ на телефон чи в журнал.', 'API-ключ MiniMax', 'Видалити збережений ключ'],
@@ -17569,17 +17965,17 @@
 
   for (const [lang, [hint, key, removeKey]] of Object.entries(minimaxHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.minimaxHint': hint, 's.quotas.minimaxKey': key, 's.quotas.minimaxRemoveKey': removeKey });
-    CATALOG[lang] = { ...CATALOG[lang], MiniMax: 'MiniMax' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { MiniMax: 'MiniMax' });
   }
 
   // Command Code quotas: the provider's name in the widget catalog (a product name, the same in every language).
   for (const lang of Object.keys(STRINGS)) {
-    CATALOG[lang] = { ...CATALOG[lang], 'Command Code': 'Command Code' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { 'Command Code': 'Command Code' });
   }
   // The quota card's labels for Ollama's limits: a legacy plan's Session, and a current plan's Monthly credits
   // (Monthly is the label Grok's monthly credit window uses too), and a current plan's subtitle, the dollars left.
   const quotaLabels = {
-    tr: ['Oturum', 'Aylık', '${n} kaldı', 'Satın alınan ${n}'], de: ['Sitzung', 'Monatlich', '${n} übrig', 'Gekauft ${n}'], fr: ['Session', 'Mensuel', '${n} restants', 'Acheté ${n}'],
+    tr: ['Oturum', 'Aylık', '${n} kaldı', 'Satın alınan ${n}'], de: ['Sitzung', 'Monatlich', '${n} übrig', 'Gekauft ${n}'], fr: ['Session', 'Mensuel', '{n} $ restants', 'Achats : {n} $'],
     es: ['Sesión', 'Mensual', 'Quedan ${n}', 'Comprado ${n}'], it: ['Sessione', 'Mensile', '${n} rimanenti', 'Acquistato ${n}'], pt: ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'],
     'pt-BR': ['Sessão', 'Mensal', 'Restam ${n}', 'Comprado ${n}'], ro: ['Sesiune', 'Lunar', '${n} rămași', 'Cumpărat ${n}'], nl: ['Sessie', 'Maandelijks', '${n} over', 'Gekocht ${n}'],
     pl: ['Sesja', 'Miesięczny', 'Pozostało ${n}', 'Zakupione ${n}'], ru: ['Сессия', 'Ежемесячно', 'Осталось ${n}', 'Куплено ${n}'], el: ['Συνεδρία', 'Μηνιαίο', 'Απομένουν ${n}', 'Αγορασμένα ${n}'],
@@ -17589,7 +17985,7 @@
     ar: ['الجلسة', 'شهري', 'متبقٍ ${n}', 'تم الشراء ${n}'], fa: ['نشست', 'ماهانه', '${n} باقی‌مانده', '${n} خریداری‌شده'], 'zh-Hant': ['工作階段', '每月', '剩餘 ${n}', '已購買 ${n}'],
   };
   for (const [lang, [session, monthly, left, purchased]] of Object.entries(quotaLabels)) {
-    PANEL[lang] = { ...PANEL[lang], Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased };
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, { Session: session, Monthly: monthly, '${n} left': left, 'Purchased ${n}': purchased });
   }
 
   // Open on phone: the arrow that lists the connected phones, and the line under the list while none is ticked (#1320)
@@ -17610,7 +18006,7 @@
     vi: ['Chọn điện thoại', 'Nếu không chọn máy nào, trang sẽ mở trên mọi điện thoại đang kết nối.'],
     zh: ['选择手机', '未勾选任何手机时，将在所有已连接的手机上打开。'],
     ja: ['スマートフォンを選択', '何も選択しない場合は、接続中のすべてのスマートフォンで開きます。'],
-    ko: ['휴대폰 선택', '아무것도 선택하지 않으면 연결된 모든 휴대폰에서 열립니다.'],
+    ko: ['핸드폰 선택', '아무것도 선택하지 않으면 연결된 모든 핸드폰에서 열립니다.'],
     id: ['Pilih ponsel', 'Jika tidak ada yang dicentang, halaman dibuka di semua ponsel yang terhubung.'],
     th: ['เลือกโทรศัพท์', 'หากไม่ได้เลือกเครื่องใด จะเปิดบนโทรศัพท์ทุกเครื่องที่เชื่อมต่ออยู่'],
     uk: ['Вибрати телефони', 'Якщо нічого не позначено, сторінка відкриється на всіх під’єднаних телефонах.'],
@@ -17657,6 +18053,67 @@
     });
   }
 
+  const sensorUnits = {
+    en: ['Hardware temperature unit', 'Follow weather'],
+    tr: ['Donanım sıcaklık birimi', 'Hava durumuyla aynı'],
+    de: ['Temperatureinheit der Hardware', 'Wie beim Wetter'],
+    fr: ['Unité de température du matériel', 'Comme pour la météo'],
+    es: ['Unidad de temperatura del hardware', 'Igual que el tiempo'],
+    it: ['Unità di temperatura hardware', 'Come il meteo'],
+    pt: ['Unidade de temperatura do hardware', 'Igual à meteorologia'],
+    'pt-BR': ['Unidade de temperatura do hardware', 'Igual à previsão do tempo'],
+    ro: ['Unitate de temperatură hardware', 'La fel ca la meteo'],
+    nl: ['Temperatuureenheid voor hardware', 'Zelfde als het weer'],
+    pl: ['Jednostka temperatury sprzętu', 'Jak w pogodzie'],
+    ru: ['Единица температуры оборудования', 'Как для погоды'],
+    el: ['Μονάδα θερμοκρασίας υλικού', 'Όπως στον καιρό'],
+    vi: ['Đơn vị nhiệt độ phần cứng', 'Giống thời tiết'],
+    zh: ['硬件温度单位', '与天气相同'],
+    ja: ['ハードウェアの温度単位', '天気と同じ'],
+    ko: ['하드웨어 온도 단위', '날씨와 동일'],
+    id: ['Satuan suhu perangkat keras', 'Sama dengan cuaca'],
+    th: ['หน่วยอุณหภูมิฮาร์ดแวร์', 'เหมือนกับสภาพอากาศ'],
+    uk: ['Одиниця температури обладнання', 'Як для погоди'],
+    hi: ['हार्डवेयर के तापमान की इकाई', 'मौसम के समान'],
+    cs: ['Jednotka teploty hardwaru', 'Stejně jako počasí'],
+    ar: ['وحدة حرارة الأجهزة', 'مثل الطقس'],
+    fa: ['واحد دمای سخت‌افزار', 'مانند آب‌وهوا'],
+    'zh-Hant': ['硬體溫度單位', '與天氣相同'],
+  };
+  for (const [lang, [unit, follow]] of Object.entries(sensorUnits)) {
+    Object.assign(STRINGS[lang], { 's.sensor.unit': unit, 's.sensor.follow': follow });
+  }
+
+  // Offline config cache failures need to stay visible until the cache is repaired.
+  const configCacheMessages = {
+    "en": "Could not cache settings. Offline layout may be outdated.",
+    "tr": "Ayarlar önbelleğe alınamadı. Çevrimdışı düzen güncel olmayabilir.",
+    "de": "Einstellungen konnten nicht zwischengespeichert werden. Das Offline-Layout ist möglicherweise veraltet.",
+    "fr": "Impossible de mettre les réglages en cache. La disposition hors connexion peut être obsolète.",
+    "es": "No se pudieron guardar los ajustes en caché. El diseño sin conexión puede estar desactualizado.",
+    "it": "Impossibile memorizzare le impostazioni nella cache. Il layout offline potrebbe non essere aggiornato.",
+    "pt": "Não foi possível guardar as definições em cache. O esquema offline pode estar desatualizado.",
+    "pt-BR": "Não foi possível salvar as configurações no cache. O layout offline pode estar desatualizado.",
+    "ro": "Setările nu au putut fi salvate în cache. Aspectul offline poate fi învechit.",
+    "nl": "Instellingen konden niet in de cache worden opgeslagen. De offline-indeling kan verouderd zijn.",
+    "pl": "Nie udało się zapisać ustawień w pamięci podręcznej. Układ offline może być nieaktualny.",
+    "ru": "Не удалось сохранить настройки в кэше. Автономная раскладка может быть устаревшей.",
+    "el": "Δεν ήταν δυνατή η αποθήκευση των ρυθμίσεων στην κρυφή μνήμη. Η διάταξη εκτός σύνδεσης μπορεί να είναι παλιά.",
+    "vi": "Không thể lưu cài đặt vào bộ nhớ đệm. Bố cục ngoại tuyến có thể đã lỗi thời.",
+    "zh": "无法缓存设置。离线布局可能已过时。",
+    "ja": "設定をキャッシュできませんでした。オフラインのレイアウトが古い可能性があります。",
+    "ko": "설정을 캐시에 저장하지 못했습니다. 오프라인 레이아웃이 최신 상태가 아닐 수 있습니다.",
+    "id": "Pengaturan tidak dapat disimpan dalam cache. Tata letak offline mungkin sudah usang.",
+    "th": "ไม่สามารถบันทึกการตั้งค่าในแคชได้ เค้าโครงออฟไลน์อาจไม่เป็นปัจจุบัน",
+    "uk": "Не вдалося зберегти налаштування в кеші. Автономний макет може бути застарілим.",
+    "hi": "सेटिंग कैश नहीं हो सकीं। ऑफ़लाइन लेआउट पुराना हो सकता है।",
+    "cs": "Nastavení se nepodařilo uložit do mezipaměti. Rozložení offline může být zastaralé.",
+    "ar": "تعذر تخزين الإعدادات مؤقتًا. قد يكون التخطيط دون اتصال قديمًا.",
+    "fa": "ذخیره تنظیمات در حافظه پنهان ممکن نبود. چیدمان آفلاین ممکن است قدیمی باشد.",
+    "zh-Hant": "無法快取設定。離線版面配置可能已過時。",
+  };
+  for (const [lang, message] of Object.entries(configCacheMessages)) STRINGS[lang]["panel.configCacheFailed"] = message;
+
   // The panel's network rates in bits per second (fmtRate in main.js), in each language's usual spelling
   // (English has no PANEL table: its literals are the text)
   const networkBitUnits = {
@@ -17686,13 +18143,16 @@
     'zh-Hant': ['Kbps', 'Mbps', 'Gbps', 'bps'],
   };
   for (const [lang, [kilo, mega, giga, bit]] of Object.entries(networkBitUnits)) {
-    PANEL[lang] = { ...PANEL[lang], Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit };
+    PANEL[lang] = Object.assign(PANEL[lang] || {}, { Kbps: kilo, Mbps: mega, Gbps: giga, bps: bit });
   }
 
   delete window.PhoneBoxLocaleData;
 
   let pref = 'auto';
   let active = 'en';
+  // The user's corrections (Settings › System › Translations), by language and key: dictionary keys as they are, catalog
+  // and panel entries as "tc:" and "tp:" followed by their English text. Only those that pass overrideProblem are kept.
+  let OVERRIDES = {};
 
   try {
     const saved = localStorage.getItem('pb-lang');
@@ -17735,16 +18195,49 @@
     active = resolveLang(pref);
     try { localStorage.setItem('pb-lang', pref); } catch (_) {}
     applyLanguageAttributes();
+    // its texts were given back (keepActiveOnly): the page starts again, in the language saved just above
+    if (active !== prev && trimmed && !STRINGS[active]) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // that start needs the packs
+      location.reload();
+    }
     return active !== prev;
+  }
+
+  // The panel runs for days in one language, and the other 23 take two thirds of its memory. It gives them back once it
+  // has settled; Settings keeps them all, for its list of translations.
+  let trimmed = false;
+  let startTexts = null; // the packs' own texts for the language of this start and English
+  function keepActiveOnly() {
+    trimmed = true;
+    keepForNextStart();
+    for (const dict of [STRINGS, CATALOG, PANEL]) {
+      for (const lang of Object.keys(dict)) if (lang !== active && lang !== 'en') delete dict[lang];
+    }
+  }
+
+  // The phone app's next start takes these instead of the packs (index.html), for as long as the key is the same
+  function keepForNextStart() {
+    const texts = startTexts;
+    startTexts = null;
+    if (!texts || texts.lang !== active || window.__pbTextsKept || window.__pbTextsFailed || typeof window.__pbTextsKey !== 'function') return;
+    const key = window.__pbTextsKey();
+    if (!key) return;
+    try { localStorage.setItem('pb-texts', key + '\n' + JSON.stringify(texts.packs)); } catch (_) {
+      try { localStorage.removeItem('pb-texts'); } catch (_) {} // full: the layout and the settings need the room more
+    }
   }
 
   function getLang() { return active; }
   function getPref() { return pref; }
   function getLocale() { return BY_CODE.get(active).locale; }
 
-  function t(key, vars) {
+  function t(key, vars) { return translate(key, vars, true); }
+
+  // own: the user's correction first, if there is one; the shipped text otherwise
+  function translate(key, vars, own) {
     const dict = STRINGS[active] || STRINGS.en;
-    let s = dict[key];
+    let s = own ? overrideOf(key) : undefined;
+    if (s === undefined) s = dict[key];
     if (s === undefined) s = STRINGS.en[key];
     if (s === undefined) return key;
     if (vars) {
@@ -17760,6 +18253,8 @@
    *  English text. The catalog itself has no keys; anything missing stays English. */
   function tc(text) {
     if (!text) return text;
+    const own = overrideOf('tc:' + text);
+    if (own !== undefined) return own;
     const dict = CATALOG[active];
     // own entries only: text such as "constructor" must not pick up Object's inherited members
     if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
@@ -17799,13 +18294,160 @@
     PANEL[lang]['No rate data'] = noData;
   }
 
+  // Basalt engine: the settings card (STRINGS), the widget catalog entry (CATALOG — the name is the
+  // product name, the description a full sentence) and the widget's on-screen literals (panel — keyed by the
+  // English text, for PANEL). The address, refresh and remove-key labels carry the same text as llama-swap's
+  // server address and refresh and Ollama's remove-key. Their translations are materialized in BASALT_LABELS
+  // below instead of being read from STRINGS at runtime: the packs for a dozen languages merge into the
+  // dictionaries only after i18n.js has run (the kicker in index.html), so a live lookup would be
+  // empty for them on the panel page. English has no PANEL table
+  // (its literals are the text itself), so the panel entries skip it.
+  const BASALT_DESC = 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.';
+  const basaltI18n = {
+    en: { title: 'Basalt engine', hint: 'Show the local Basalt engine\'s status on a Basalt widget: the live decode speed, the expert map, the slot and cache pressure, the request totals and the models (off by default). The agent asks the engine over your usual PhoneBox link, USB and Wi-Fi alike, and only while a widget shows it. The API key stays on this computer.', key: 'API key (the engine\'s, for its /v1 and /metrics endpoints)', desc: 'The local Basalt engine\'s status: the live decode speed and its recent window, the expert map (where each expert lives and where the last request\'s lookups went), the slot and cache pressure, the request totals and the models. The address is set in Settings › General › Basalt.' },
+    tr: { title: 'Basalt motoru', hint: 'Yerel Basalt motorunun durumunu bir Basalt widget’ında gösterin: canlı decode hızı, uzman haritası, yuva ve önbellek yoğunluğu, istek toplamları ve modeller (varsayılan olarak kapalı). Aracı yazılım motoru her zaman kullandığınız PhoneBox bağlantısıyla, USB ve Wi-Fi fark etmez, ve yalnızca bir widget bunu gösterirken sorar. API anahtarı bu bilgisayarda kalır.', key: 'API anahtarı (motorun kendi, /v1 ve /metrics uç noktaları için)', desc: 'Yerel Basalt motorunun durumu: canlı decode hızı ve son penceresi, uzman haritası (her uzman nerede yaşıyor ve son isteğin başvuruları nereye yöneldi), yuva ve önbellek yoğunluğu, istek toplamları ve modeller. Adres Ayarlar › Genel › Basalt bölümünden ayarlanır.', setAddress: 'Sunucu adresini Ayarlar › Genel › Basalt bölümünde ayarlayın.', offline: 'Basalt çevrimdışı.', panel: { 'Decode': 'Kod çözme', 'Experts': 'Uzmanlar', 'In flight': 'İşlemde', 'KV cache': 'KV önbelleği', 'Cache hit': 'Önbellek isabeti', 'Requests': 'İstekler', 'Prompt tokens': 'İstem tokenları', 'VRAM': 'VRAM', 'Peer card': 'Eş kart', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'kuyruk', 'in VRAM': 'VRAM’de', 'Loading…': 'Yükleniyor…', 'Active': 'Etkin', 'Loaded': 'Yüklü', 'No model loaded': 'Model yüklü değil', 'loaded': 'yüklü', 'asleep': 'uykuda', 'unloaded': 'yüklenmedi' } },
+    de: { title: 'Basalt-Engine', hint: 'Zeigt den Status der lokalen Basalt-Engine auf einem Basalt-Widget an: die aktuelle Decode-Geschwindigkeit, die Experten-Karte, Slot- und Cache-Last, die Anfrage-Gesamtwerte und die Modelle (standardmäßig deaktiviert). Der Agent fragt die Engine über die gewohnte PhoneBox-Verbindung ab, per USB und Wi-Fi gleichermaßen, und nur solange ein Widget sie anzeigt. Der API-Schlüssel bleibt auf diesem Computer.', key: 'API-Schlüssel (der Engine, für ihre /v1- und /metrics-Endpunkte)', desc: 'Der Status der lokalen Basalt-Engine: die aktuelle Decode-Geschwindigkeit und ihr letztes Fenster, die Experten-Karte (wo jeder Experte lebt und wohin die Abrufe der letzten Anfrage gingen), Slot- und Cache-Last, die Anfrage-Gesamtwerte und die Modelle. Die Adresse wird in Einstellungen › Allgemein › Basalt festgelegt.', setAddress: 'Die Serveradresse in Einstellungen › Allgemein › Basalt festlegen.', offline: 'Basalt ist offline.', panel: { 'Decode': 'Decode', 'Experts': 'Experten', 'In flight': 'In Arbeit', 'KV cache': 'KV-Cache', 'Cache hit': 'Cache-Treffer', 'Requests': 'Anfragen', 'Prompt tokens': 'Prompt-Tokens', 'VRAM': 'VRAM', 'Peer card': 'Peer-Karte', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'Warteschlange', 'in VRAM': 'in VRAM', 'Loading…': 'Wird geladen…', 'Active': 'Aktiv', 'Loaded': 'Geladen', 'No model loaded': 'Kein Modell geladen', 'loaded': 'geladen', 'asleep': 'schläft', 'unloaded': 'entladen' } },
+    fr: { title: 'Moteur Basalt', hint: 'Affiche l’état du moteur Basalt local sur un widget Basalt : la vitesse de décodage en direct, la carte des experts, la charge des slots et du cache, les totaux des requêtes et les modèles (désactivé par défaut). L’agent interroge le moteur via votre connexion PhoneBox habituelle, par USB comme par Wi-Fi, et seulement qu’un widget l’affiche. La clé API reste sur cet ordinateur.', key: 'Clé API (celle du moteur, pour ses points de terminaison /v1 et /metrics)', desc: 'L’état du moteur Basalt local : la vitesse de décodage en direct et sa fenêtre récente, la carte des experts (où chaque expert se trouve et vers où ont été dirigées les recherches de la dernière requête), la charge des slots et du cache, les totaux des requêtes et les modèles. L’adresse se définit dans Paramètres › Général › Basalt.', setAddress: 'Définissez l’adresse du serveur dans Paramètres › Général › Basalt.', offline: 'Basalt est hors ligne.', panel: { 'Decode': 'Décodage', 'Experts': 'Experts', 'In flight': 'En cours', 'KV cache': 'Cache KV', 'Cache hit': 'Hits de cache', 'Requests': 'Requêtes', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Carte associée', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'file', 'in VRAM': 'en VRAM', 'Loading…': 'Chargement…', 'Active': 'Actif', 'Loaded': 'Chargé', 'No model loaded': 'Aucun modèle chargé', 'loaded': 'chargé', 'asleep': 'endormi', 'unloaded': 'déchargé' } },
+    es: { title: 'Motor Basalt', hint: 'Muestra el estado del motor Basalt local en un widget de Basalt: la velocidad de decodificación en vivo, el mapa de expertos, la presión de slots y caché, los totales de peticiones y los modelos (desactivado de forma predeterminada). El agente consulta al motor a través de la conexión habitual de PhoneBox, tanto por USB como por Wi-Fi, y solo mientras un widget lo muestra. La clave API permanece en este equipo.', key: 'Clave API (la del motor, para sus endpoints /v1 y /metrics)', desc: 'El estado del motor Basalt local: la velocidad de decodificación en vivo y su ventana reciente, el mapa de expertos (dónde vive cada experto y adónde fueron las búsquedas de la última petición), la presión de slots y caché, los totales de peticiones y los modelos. La dirección se configura en Configuración › General › Basalt.', setAddress: 'Establece la dirección del servidor en Configuración › General › Basalt.', offline: 'Basalt está desconectado.', panel: { 'Decode': 'Decodificación', 'Experts': 'Expertos', 'In flight': 'En curso', 'KV cache': 'Caché KV', 'Cache hit': 'Aciertos de caché', 'Requests': 'Peticiones', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Tarjeta par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'cola', 'in VRAM': 'en VRAM', 'Loading…': 'Cargando…', 'Active': 'Activo', 'Loaded': 'Cargado', 'No model loaded': 'Ningún modelo cargado', 'loaded': 'cargado', 'asleep': 'dormido', 'unloaded': 'descargado' } },
+    it: { title: 'Motore Basalt', hint: 'Mostra lo stato del motore Basalt locale su un widget Basalt: la velocità di decodifica in tempo reale, la mappa degli esperti, la pressione di slot e cache, i totali delle richieste e i modelli (disattivato per impostazione predefinita). L’agente interroga il motore tramite il consueto collegamento PhoneBox, sia via USB sia via Wi-Fi, e solo finché un widget lo mostra. La chiave API resta su questo computer.', key: 'Chiave API (del motore, per i suoi endpoint /v1 e /metrics)', desc: 'Lo stato del motore Basalt locale: la velocità di decodifica in tempo reale e la sua finestra recente, la mappa degli esperti (dove vive ogni esperto e dove sono andate le ricerche dell’ultima richiesta), la pressione di slot e cache, i totali delle richieste e i modelli. L’indirizzo si imposta in Impostazioni › Generali › Basalt.', setAddress: 'Imposta l’indirizzo del server in Impostazioni › Generali › Basalt.', offline: 'Basalt è offline.', panel: { 'Decode': 'Decodifica', 'Experts': 'Esperti', 'In flight': 'In corso', 'KV cache': 'Cache KV', 'Cache hit': 'Hit della cache', 'Requests': 'Richieste', 'Prompt tokens': 'Token di prompt', 'VRAM': 'VRAM', 'Peer card': 'Scheda peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'coda', 'in VRAM': 'in VRAM', 'Loading…': 'Caricamento…', 'Active': 'Attivo', 'Loaded': 'Caricato', 'No model loaded': 'Nessun modello caricato', 'loaded': 'caricato', 'asleep': 'in sonno', 'unloaded': 'scaricato' } },
+    pt: { title: 'Motor Basalt', hint: 'Mostra o estado do motor Basalt local num widget do Basalt: a velocidade de descodificação em direto, o mapa de peritos, a pressão de slots e cache, os totais de pedidos e os modelos (desativado por predefinição). O agente interroga o motor através da ligação PhoneBox habitual, tanto por USB como por Wi-Fi, e apenas enquanto um widget o mostra. A chave API permanece neste computador.', key: 'Chave API (a do motor, para os seus endpoints /v1 e /metrics)', desc: 'O estado do motor Basalt local: a velocidade de descodificação em direto e a sua janela recente, o mapa de peritos (onde cada perito vive e para onde foram as pesquisas do último pedido), a pressão de slots e cache, os totais de pedidos e os modelos. O endereço é definido em Definições › Geral › Basalt.', setAddress: 'Defina o endereço do servidor em Definições › Geral › Basalt.', offline: 'O Basalt está offline.', panel: { 'Decode': 'Descodificação', 'Experts': 'Peritos', 'In flight': 'Em curso', 'KV cache': 'Cache KV', 'Cache hit': 'Acertos de cache', 'Requests': 'Pedidos', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Placa par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fila', 'in VRAM': 'em VRAM', 'Loading…': 'A carregar…', 'Active': 'Ativo', 'Loaded': 'Carregado', 'No model loaded': 'Nenhum modelo carregado', 'loaded': 'carregado', 'asleep': 'adormecido', 'unloaded': 'descarregado' } },
+    'pt-BR': { title: 'Motor Basalt', hint: 'Mostra o status do motor Basalt local em um widget do Basalt: a velocidade de decodificação em tempo real, o mapa de especialistas, a pressão de slots e cache, os totais de requisições e os modelos (desativado por padrão). O agente consulta o motor pela conexão PhoneBox usual, tanto por USB quanto por Wi-Fi, e apenas enquanto um widget o mostra. A chave API permanece neste computador.', key: 'Chave API (a do motor, para os seus endpoints /v1 e /metrics)', desc: 'O status do motor Basalt local: a velocidade de decodificação em tempo real e sua janela recente, o mapa de especialistas (onde cada especialista vive e para onde foram as buscas da última requisição), a pressão de slots e cache, os totais de requisições e os modelos. O endereço é definido em Configurações › Geral › Basalt.', setAddress: 'Defina o endereço do servidor em Configurações › Geral › Basalt.', offline: 'O Basalt está offline.', panel: { 'Decode': 'Decodificação', 'Experts': 'Especialistas', 'In flight': 'Em andamento', 'KV cache': 'Cache KV', 'Cache hit': 'Acertos de cache', 'Requests': 'Requisições', 'Prompt tokens': 'Tokens de prompt', 'VRAM': 'VRAM', 'Peer card': 'Placa par', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fila', 'in VRAM': 'em VRAM', 'Loading…': 'Carregando…', 'Active': 'Ativo', 'Loaded': 'Carregado', 'No model loaded': 'Nenhum modelo carregado', 'loaded': 'carregado', 'asleep': 'adormecido', 'unloaded': 'descarregado' } },
+    ro: { title: 'Motor Basalt', hint: 'Afișează starea motorului Basalt local pe widgetul Basalt: viteza de decodificare în direct, harta experților, presiunea de sloturi și cache, totalurile cererilor și modelele (implicit dezactivat). Agentul interoghează motorul prin conexiunea PhoneBox obișnuită, fie prin USB, fie prin Wi-Fi, și doar cât timp un widget îl afișează. Cheia API rămâne pe acest computer.', key: 'Cheia API (motorului, pentru endpoint-urile /v1 și /metrics)', desc: 'Starea motorului Basalt local: viteza de decodificare în direct și fereastra sa recentă, harta experților (unde trăiește fiecare expert și unde au fost indreptate căutările ultimei cereri), presiunea de sloturi și cache, totalurile cererilor și modelele. Adresa se setează în Setări › General › Basalt.', setAddress: 'Setați adresa serverului în Setări › General › Basalt.', offline: 'Basalt este offline.', panel: { 'Decode': 'Decodificare', 'Experts': 'Experți', 'In flight': 'În lucru', 'KV cache': 'Cache KV', 'Cache hit': 'Hituri de cache', 'Requests': 'Cereri', 'Prompt tokens': 'Tokenuri de prompt', 'VRAM': 'VRAM', 'Peer card': 'Card pereche', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'coadă', 'in VRAM': 'în VRAM', 'Loading…': 'Se încarcă…', 'Active': 'Activ', 'Loaded': 'Încărcat', 'No model loaded': 'Niciun model încărcat', 'loaded': 'încărcat', 'asleep': 'în somn', 'unloaded': 'descărcat' } },
+    nl: { title: 'Basalt-engine', hint: 'Toont de status van de lokale Basalt-engine op een Basalt-widget: de live decode-snelheid, de expertenkaart, de slot- en cache-belasting, de totalen van verzoeken en de modellen (standaard uit). De agent vraagt de engine via je normale PhoneBox-verbinding, zowel via USB als via Wi-Fi, en alleen zolang een widget hem toont. De API-sleutel blijft op deze computer.', key: 'API-sleutel (van de engine, voor de /v1- en /metrics-endpoints)', desc: 'De status van de lokale Basalt-engine: de live decode-snelheid en het recente venster, de expertenkaart (waar elke expert woont en waar de lookups van het laatste verzoek naartoe gingen), de slot- en cache-belasting, de totalen van verzoeken en de modellen. Het adres stel je in bij Instellingen › Algemeen › Basalt.', setAddress: 'Stel het serveradres in bij Instellingen › Algemeen › Basalt.', offline: 'Basalt is niet online.', panel: { 'Decode': 'Decode', 'Experts': 'Experten', 'In flight': 'Bezig', 'KV cache': 'KV-cache', 'Cache hit': 'Cache-hits', 'Requests': 'Verzoeken', 'Prompt tokens': 'Prompt-tokens', 'VRAM': 'VRAM', 'Peer card': 'Peer-kaart', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'wachtrij', 'in VRAM': 'in VRAM', 'Loading…': 'Laden…', 'Active': 'Actief', 'Loaded': 'Geladen', 'No model loaded': 'Geen model geladen', 'loaded': 'geladen', 'asleep': 'slaapt', 'unloaded': 'ontladen' } },
+    pl: { title: 'Silnik Basalt', hint: 'Pokaż status lokalnego silnika Basalt w widżecie Basalt: żywą prędkość dekodowania, mapę ekspertów, obciążenie gniazd i pamięci podręcznej, sumy zapytań i modele (domyślnie wyłączone). Agent odpytuje silnik przez zwykłe połączenie PhoneBox — zarówno przez USB, jak i przez Wi-Fi — i tylko tak długo, jak widżet go pokazuje. Klucz API pozostaje na tym komputerze.', key: 'Klucz API (silnika, do jego endpointów /v1 i /metrics)', desc: 'Status lokalnego silnika Basalt: żywa prędkość dekodowania i jej ostatnie okno, mapa ekspertów (gdzie mieszka każdy ekspert i dokąd skierowano odwołania ostatniego zapytania), obciążenie gniazd i pamięci podręcznej, sumy zapytań i modele. Adres ustawisz w Ustawieniach › Ogólnych › Basalt.', setAddress: 'Ustaw adres serwera w Ustawieniach › Ogólnych › Basalt.', offline: 'Basalt jest offline.', panel: { 'Decode': 'Dekodowanie', 'Experts': 'Eksperti', 'In flight': 'W toku', 'KV cache': 'Cache KV', 'Cache hit': 'Trafienia cache', 'Requests': 'Zapytania', 'Prompt tokens': 'Tokeny promptu', 'VRAM': 'VRAM', 'Peer card': 'Karta peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'kolejka', 'in VRAM': 'w VRAM', 'Loading…': 'Ładowanie…', 'Active': 'Aktywny', 'Loaded': 'Załadowany', 'No model loaded': 'Nie załadowano modelu', 'loaded': 'załadowany', 'asleep': 'uśpiony', 'unloaded': 'wyładowany' } },
+    ru: { title: 'Движок Basalt', hint: 'Показывать состояние локального движка Basalt на виджете Basalt: живую скорость декода, карту экспертов, загрузку слотов и кеша, итоги запросов и модели (по умолчанию выключено). Агент спрашивает движок через обычное соединение PhoneBox — как по USB, так и по Wi-Fi, — и только пока виджет его показывает. Ключ API остаётся на этом компьютере.', key: 'Ключ API (движка, для его эндпоинтов /v1 и /metrics)', desc: 'Состояние локального движка Basalt: живая скорость декода и её последнее окно, карта экспертов (где живёт каждый эксперт и куда уходили обращения последнего запроса), загрузка слотов и кеша, итоги запросов и модели. Адрес задаётся в разделе Настройки › Основные › Basalt.', setAddress: 'Задайте адрес сервера в разделе Настройки › Основные › Basalt.', offline: 'Basalt не в сети.', panel: { 'Decode': 'Декод', 'Experts': 'Эксперты', 'In flight': 'В работе', 'KV cache': 'KV-кеш', 'Cache hit': 'Кеш-хит', 'Requests': 'Запросы', 'Prompt tokens': 'Промпт-токены', 'VRAM': 'VRAM', 'Peer card': 'Доп. карта', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'очередь', 'in VRAM': 'в VRAM', 'Loading…': 'Загрузка…', 'Active': 'Активна', 'Loaded': 'Загружена', 'No model loaded': 'Модель не загружена', 'loaded': 'загружена', 'asleep': 'спит', 'unloaded': 'выгружена' } },
+    el: { title: 'Μηχανή Basalt', hint: 'Εμφανίστε την κατάσταση της τοπικής μηχανής Basalt σε ένα widget Basalt: τη ζωντανή ταχύτητα αποκωδικοποίησης, τον χάρτη ειδικών, την πίεση θέσεων και κρυφής μνήμης, τα συνολικά αιτήματα και τα μοντέλα (απενεργοποιημένη από προεπιλογή). Ο πράκτορας ρωτά τη μηχανή μέσω της συνηθισμένης σύνδεσης PhoneBox, με USB ή Wi-Fi, και μόνο ενώ ένα widget την εμφανίζει. Το κλειδί API παραμένει σε αυτόν τον υπολογιστή.', key: 'Κλειδί API (της μηχανής, για τα /v1 και /metrics endpoints)', desc: 'Η κατάσταση της τοπικής μηχανής Basalt: η ζωντανή ταχύτητα αποκωδικοποίησης και το πρόσφατο παράθυρό της, ο χάρτης ειδικών (πού βρίσκεται κάθε ειδικός και πού κατευθύνθηκαν τα αναζητήματα της τελευταίας αίτησης), η πίεση θέσεων και κρυφής μνήμης, τα συνολικά αιτήματα και τα μοντέλα. Η διεύθυνση ορίζεται στις Ρυθμίσεις › Γενικά › Basalt.', setAddress: 'Ορίστε τη διεύθυνση του διακομιστή στις Ρυθμίσεις › Γενικά › Basalt.', offline: 'Το Basalt είναι εκτός σύνδεσης.', panel: { 'Decode': 'Αποκωδικοποίηση', 'Experts': 'Ειδικοί', 'In flight': 'Σε εκτέλεση', 'KV cache': 'KV cache', 'Cache hit': 'Επιτυχή cache', 'Requests': 'Αιτήματα', 'Prompt tokens': 'Tokens προτροπής', 'VRAM': 'VRAM', 'Peer card': 'Δευτερεύουσα κάρτα', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'ουρά', 'in VRAM': 'σε VRAM', 'Loading…': 'Φόρτωση…', 'Active': 'Ενεργό', 'Loaded': 'Φορτωμένο', 'No model loaded': 'Δεν φορτώθηκε μοντέλο', 'loaded': 'φορτωμένο', 'asleep': 'σε ύπνο', 'unloaded': 'εκφορτωμένο' } },
+    vi: { title: 'động cơ Basalt', hint: 'Hiển thị trạng thái của engine Basalt cục bộ trên một widget Basalt: tốc độ giải mã trực tiếp, bản đồ chuyên gia, mức tải slot và bộ nhớ đệm, tổng số yêu cầu và các mô hình (mặc định tắt). Agent hỏi engine qua liên kết PhoneBox bạn vẫn dùng, dù qua USB hay Wi-Fi, và chỉ khi một widget đang hiển thị nó. Khóa API được giữ trên máy tính này.', key: 'Khóa API (của engine, dùng cho các endpoint /v1 và /metrics)', desc: 'Trạng thái của engine Basalt cục bộ: tốc độ giải mã trực tiếp và cửa sổ gần đây, bản đồ chuyên gia (mỗi chuyên gia nằm ở đâu và các lượt tra cứu của yêu cầu cuối cùng đi đâu), mức tải slot và bộ nhớ đệm, tổng số yêu cầu và các mô hình. Địa chỉ được đặt trong Cài đặt › Chung › Basalt.', setAddress: 'Đặt địa chỉ máy chủ trong Cài đặt › Chung › Basalt.', offline: 'Basalt đang ngoại tuyến.', panel: { 'Decode': 'Giải mã', 'Experts': 'Chuyên gia', 'In flight': 'Đang chạy', 'KV cache': 'Bộ đệm KV', 'Cache hit': 'Trúng cache', 'Requests': 'Yêu cầu', 'Prompt tokens': 'Token prompt', 'VRAM': 'VRAM', 'Peer card': 'Card peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'hàng đợi', 'in VRAM': 'trong VRAM', 'Loading…': 'Đang tải…', 'Active': 'Hoạt động', 'Loaded': 'Đã tải', 'No model loaded': 'Chưa tải mô hình nào', 'loaded': 'đã tải', 'asleep': 'đang ngủ', 'unloaded': 'đã gỡ' } },
+    zh: { title: 'Basalt 引擎', hint: '在 Basalt 小组件上显示本地 Basalt 引擎的状态：实时解码速度、专家地图、插槽和缓存压力、请求总量以及模型列表（默认关闭）。代理程序通过你常用的 PhoneBox 连接询问引擎（USB 和 Wi-Fi 均可），并且只在小组件显示时询问。API 密钥保留在这台电脑上。', key: 'API 密钥（引擎的，供其 /v1 和 /metrics 端点使用）', desc: '本地 Basalt 引擎的状态：实时解码速度及其最近窗口、专家地图（每个专家住在哪里、最后一次请求的查找去了哪里）、插槽和缓存压力、请求总量以及模型列表。地址在 设置 › 通用 › Basalt 中设置。', setAddress: '在 设置 › 通用 › Basalt 中设置服务器地址。', offline: 'Basalt 处于离线状态。', panel: { 'Decode': '解码', 'Experts': '专家', 'In flight': '进行中', 'KV cache': 'KV 缓存', 'Cache hit': '缓存命中', 'Requests': '请求数', 'Prompt tokens': '提示词 Token', 'VRAM': 'VRAM', 'Peer card': '副显卡', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '队列', 'in VRAM': '在 VRAM 中', 'Loading…': '加载中…', 'Active': '活跃', 'Loaded': '已加载', 'No model loaded': '未加载模型', 'loaded': '已加载', 'asleep': '休眠', 'unloaded': '已卸载' } },
+    ja: { title: 'Basalt エンジン', hint: 'Basalt ウィジェットにローカル Basalt エンジンの状態を表示します：リアルタイムのデコード速度、エクスペクトマップ、スロットとキャッシュの負荷、リクエスト合計、モデル一覧（初期設定はオフ）。エージェントは USB でも Wi-Fi でも、いつもの PhoneBox 接続経由でエンジンに問い合わせます。しかもウィジェットが表示している間だけです。API キーはこのパソコンに残ります。', key: 'API キー（エンジン用、/v1 と /metrics エンドポイント用）', desc: 'ローカル Basalt エンジンの状態：リアルタイムのデコード速度とその直近の窓、エクスペクトマップ（各エクスペクトの居場所と、最後のリクエストのルックアップの行き先）、スロットとキャッシュの負荷、リクエスト合計、モデル一覧。アドレスは 設定 › 一般 › Basalt で設定します。', setAddress: 'サーバーのアドレスは 設定 › 一般 › Basalt で設定してください。', offline: 'Basalt はオフラインです。', panel: { 'Decode': 'デコード', 'Experts': 'エクスペクト', 'In flight': '処理中', 'KV cache': 'KV キャッシュ', 'Cache hit': 'キャッシュヒット', 'Requests': 'リクエスト数', 'Prompt tokens': 'プロンプトトークン', 'VRAM': 'VRAM', 'Peer card': 'ピアカード', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'キュー', 'in VRAM': 'VRAM 内', 'Loading…': '読み込み中…', 'Active': 'アクティブ', 'Loaded': '読み込み済み', 'No model loaded': 'モデル未読み込み', 'loaded': '読み込み済み', 'asleep': 'スリープ中', 'unloaded': 'アンロード済み' } },
+    ko: { title: 'Basalt 엔진', hint: 'Basalt 위젯에서 로컬 Basalt 엔진의 상태를 표시합니다: 실시간 디코드 속도, 전문가 맵, 슬롯 및 캐시 부하, 요청 합계, 모델 목록(기본값은 꺼짐). 에이전트가 USB든 Wi-Fi든 평소의 PhoneBox 연결을 통해 엔진을 폴링합니다(위젯이 표시되는 동안에만). API 키는 이 컴퓨터에 그대로 유지됩니다.', key: 'API 키 (엔진의 것, /v1 및 /metrics 엔드포인트용)', desc: '로컬 Basalt 엔진의 상태: 실시간 디코드 속도와 최근 창, 전문가 맵(각 전문가의 위치와 마지막 요청의 룩업이 간 곳), 슬롯 및 캐시 부하, 요청 합계, 모델 목록. 주소는 설정 › 일반 › Basalt에서 설정합니다.', setAddress: '설정 › 일반 › Basalt에서 서버 주소를 설정하세요.', offline: 'Basalt가 오프라인 상태입니다.', panel: { 'Decode': '디코드', 'Experts': '전문가', 'In flight': '진행 중', 'KV cache': 'KV 캐시', 'Cache hit': '캐시 적중', 'Requests': '요청 수', 'Prompt tokens': '프롬프트 토큰', 'VRAM': 'VRAM', 'Peer card': '피어 카드', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '대기열', 'in VRAM': 'VRAM 내', 'Loading…': '불러오는 중…', 'Active': '활성', 'Loaded': '불러옴', 'No model loaded': '불러온 모델 없음', 'loaded': '불러옴', 'asleep': '절전', 'unloaded': '언로드됨' } },
+    id: { title: 'Engine Basalt', hint: 'Menampilkan status engine Basalt lokal pada widget Basalt: kecepatan decode langsung, peta pakar, tekanan slot dan cache, total permintaan, dan model-model (secara default nonaktif). Agen menanyakan engine melalui tautan PhoneBox biasa Anda, baik lewat USB maupun Wi-Fi, dan hanya saat widget menampilkannya. Kunci API tetap berada di komputer ini.', key: 'Kunci API (milik engine, untuk endpoint /v1 dan /metrics)', desc: 'Status engine Basalt lokal: kecepatan decode langsung dan jendela barunya, peta pakar (tempat setiap pakar berada dan ke mana pencarian permintaan terakhir pergi), tekanan slot dan cache, total permintaan, dan model-model. Alamat diatur di Setelan › Umum › Basalt.', setAddress: 'Atur alamat server di Setelan › Umum › Basalt.', offline: 'Basalt sedang luring.', panel: { 'Decode': 'Decode', 'Experts': 'Pakar', 'In flight': 'Berjalan', 'KV cache': 'Cache KV', 'Cache hit': 'Hit cache', 'Requests': 'Permintaan', 'Prompt tokens': 'Token prompt', 'VRAM': 'VRAM', 'Peer card': 'Kartu peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'antrean', 'in VRAM': 'di VRAM', 'Loading…': 'Memuat…', 'Active': 'Aktif', 'Loaded': 'Dimuat', 'No model loaded': 'Tidak ada model dimuat', 'loaded': 'dimuat', 'asleep': 'tidur', 'unloaded': 'tidak dimuat' } },
+    th: { title: 'เอนจิน Basalt', hint: 'แสดงสถานะของเอนจิน Basalt ในเครื่องบนวิดเจ็ต Basalt: ความเร็วดีโค้ดแบบสด แผนที่ผู้เชี่ยวชาญ แรงกดดันของสล็อตและแคช ผลรวมคำขอ และโมเดล (ปิดไว้เป็นค่าเริ่มต้น) เอเจนต์จะสอบถามเอนจินผ่านลิงก์ PhoneBox ที่คุณใช้ปกติ ทั้งผ่าน USB และ Wi-Fi และเฉพาะเมื่อวิดเจ็ตกำลังแสดงอยู่เท่านั้น คีย์ API จะยังอยู่บนคอมพิวเตอร์เครื่องนี้', key: 'คีย์ API (ของเอนจิน สำหรับ endpoint /v1 และ /metrics)', desc: 'สถานะของเอนจิน Basalt ในเครื่อง: ความเร็วดีโค้ดแบบสดและหน้าต่างล่าสุด แผนที่ผู้เชี่ยวชาญ (ผู้เชี่ยวชาญแต่ละคนอยู่ที่ไหน และคำค้นหาของคำขอสุดท้ายไปยังที่ใด) แรงกดดันของสล็อตและแคช ผลรวมคำขอ และโมเดล ที่อยู่กำหนดไว้ที่ การตั้งค่า › ทั่วไป › Basalt', setAddress: 'ตั้งที่อยู่เซิร์ฟเวอร์ในการตั้งค่า › ทั่วไป › Basalt', offline: 'Basalt ออฟไลน์อยู่', panel: { 'Decode': 'ดีโค้ด', 'Experts': 'ผู้เชี่ยวชาญ', 'In flight': 'กำลังทำงาน', 'KV cache': 'แคช KV', 'Cache hit': 'hit จากแคช', 'Requests': 'คำขอ', 'Prompt tokens': 'โทเคน prompt', 'VRAM': 'VRAM', 'Peer card': 'การ์ด peer', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'คิว', 'in VRAM': 'ใน VRAM', 'Loading…': 'กำลังโหลด…', 'Active': 'ใช้งานอยู่', 'Loaded': 'โหลดแล้ว', 'No model loaded': 'ยังไม่ได้โหลดโมเดล', 'loaded': 'โหลดแล้ว', 'asleep': 'หลับ', 'unloaded': 'ถอดโหลดแล้ว' } },
+    uk: { title: 'Рушій Basalt', hint: 'Показувати стан локального рушія Basalt на віджеті Basalt: живу швидкість декодування, карту експертів, завантаження слотів і кешу, підсумки запитів і моделі (за замовчуванням вимкнено). Агент запитує рушій через звичне з’єднання PhoneBox — як через USB, так і через Wi-Fi, — і лише доки віджет його показує. Ключ API залишається на цьому комп’ютері.', key: 'Ключ API (рушія, для його ендпоінтів /v1 і /metrics)', desc: 'Стан локального рушія Basalt: жива швидкість декодування та її останнє вікно, карта експертів (де живе кожен експерт і куди йшли звернення останнього запиту), завантаження слотів і кешу, підсумки запитів і моделі. Адреса задається в Налаштування › Загальні › Basalt.', setAddress: 'Задайте адресу сервера в Налаштування › Загальні › Basalt.', offline: 'Basalt офлайн.', panel: { 'Decode': 'Декод', 'Experts': 'Експерти', 'In flight': 'У роботі', 'KV cache': 'KV-кеш', 'Cache hit': 'Кеш-хіт', 'Requests': 'Запити', 'Prompt tokens': 'Промпт-токени', 'VRAM': 'VRAM', 'Peer card': 'Доп. карта', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'черга', 'in VRAM': 'у VRAM', 'Loading…': 'Завантаження…', 'Active': 'Активна', 'Loaded': 'Завантажена', 'No model loaded': 'Модель не завантажена', 'loaded': 'завантажена', 'asleep': 'спить', 'unloaded': 'вивантажена' } },
+    hi: { title: 'Basalt इंजन', hint: 'Basalt विजेट पर लोकल Basalt इंजन की स्थिति दिखाएँ: लाइव डिकोड गति, विशेषज्ञ मानचित्र, स्लॉट और कैश दबाव, अनुरोध योगफल और मॉडल (डिफ़ॉल्ट रूप से बंद). एजेंट इंजन से आपके सामान्य PhoneBox लिंक के ज़रिए पूछता है, चाहे USB हो या Wi-Fi, और केवल तभी जब कोई विजेट इसे दिखा रहा हो. API कुंजी इसी कंप्यूटर पर रहती है.', key: 'API कुंजी (इंजन की, इसके /v1 और /metrics एंडपॉइंट्स के लिए)', desc: 'लोकल Basalt इंजन की स्थिति: लाइव डिकोड गति और इसकी हाल की विंडो, विशेषज्ञ मानचित्र (हर विशेषज्ञ कहाँ रहता है और पिछले अनुरोध की खोजें कहाँ गईं), स्लॉट और कैश दबाव, अनुरोध योगफल और मॉडल. पता सेटिंग्स › सामान्य › Basalt में सेट किया जाता है.', setAddress: 'सर्वर का पता सेटिंग्स › सामान्य › Basalt में सेट करें.', offline: 'Basalt ऑफ़लाइन है.', panel: { 'Decode': 'डिकोड', 'Experts': 'विशेषज्ञ', 'In flight': 'प्रगति पर', 'KV cache': 'KV कैश', 'Cache hit': 'कैश हिट', 'Requests': 'अनुरोध', 'Prompt tokens': 'प्रॉम्प्ट टोकन', 'VRAM': 'VRAM', 'Peer card': 'Peer कार्ड', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'कतार', 'in VRAM': 'VRAM में', 'Loading…': 'लोड हो रहा है…', 'Active': 'सक्रिय', 'Loaded': 'लोड हुआ', 'No model loaded': 'कोई मॉडल लोड नहीं', 'loaded': 'लोड हुआ', 'asleep': 'सुप्त', 'unloaded': 'अनलोड' } },
+    cs: { title: 'Motor Basalt', hint: 'Zobrazit stav lokálního motoru Basalt na widgetu Basalt: živou rychlost dekódování, mapu expertů, zatížení slotů a cache, celkové počty požadavků a modely (ve výchozím stavu vypnuto). Agent se motoru ptá přes běžné připojení PhoneBox — a to přes USB i Wi-Fi — a jen dokud ho widget zobrazuje. Klíč API zůstává v tomto počítači.', key: 'Klíč API (motoru, pro jeho koncové body /v1 a /metrics)', desc: 'Stav lokálního motoru Basalt: živá rychlost dekódování a její poslední okno, mapa expertů (kde každý expert žije a kam šly vyhledávání posledního požadavku), zatížení slotů a cache, celkové počty požadavků a modely. Adresa se nastavuje v Nastavení › Obecné › Basalt.', setAddress: 'Nastavte adresu serveru v Nastavení › Obecné › Basalt.', offline: 'Basalt je offline.', panel: { 'Decode': 'Dekódování', 'Experts': 'Experti', 'In flight': 'Probíhá', 'KV cache': 'KV cache', 'Cache hit': 'Trafení cache', 'Requests': 'Požadavky', 'Prompt tokens': 'Tokeny promptu', 'VRAM': 'VRAM', 'Peer card': 'Peer karta', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'fronta', 'in VRAM': 'v VRAM', 'Loading…': 'Načítání…', 'Active': 'Aktivní', 'Loaded': 'Načteno', 'No model loaded': 'Není načten žádný model', 'loaded': 'načteno', 'asleep': 'spí', 'unloaded': 'vyřazen' } },
+    ar: { title: 'محرك Basalt', hint: 'اعرض حالة محرك Basalt المحلي على أداة Basalt: سرعة فك الترميز الحية، وخريطة الخبراء، وضغط الفتحات والكاش، ومجموعات الطلبات، والنماذج (معطلة افتراضيًا). يستعلم الوكيل المحرك عبر اتصال PhoneBox المعتاد، سواء عبر USB أو Wi-Fi، وفقط طالما تعرضه أداة. يبقى مفتاح API على هذا الحاسوب.', key: 'مفتاح API (المخصص للمحرك، لنقاط النهاية /v1 و /metrics)', desc: 'حالة محرك Basalt المحلي: سرعة فك الترميز الحية ونافذتها الأخيرة، وخريطة الخبراء (أين يعيش كل خبير وإلى أين ذهبت عمليات البحث في الطلب الأخير)، وضغط الفتحات والكاش، ومجموعات الطلبات، والنماذج. يُضبط العنوان في الإعدادات › عام › Basalt.', setAddress: 'اضبط عنوان الخادم في الإعدادات › عام › Basalt.', offline: 'Basalt غير متصل.', panel: { 'Decode': 'فك الترميز', 'Experts': 'خبراء', 'In flight': 'قيد التنفيذ', 'KV cache': 'كاش KV', 'Cache hit': 'إصابات الكاش', 'Requests': 'الطلبات', 'Prompt tokens': 'رموز المطالبة', 'VRAM': 'VRAM', 'Peer card': 'بطاقة مرافقة', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'طابور', 'in VRAM': 'في VRAM', 'Loading…': 'جارٍ التحميل…', 'Active': 'نشط', 'Loaded': 'محمّل', 'No model loaded': 'لا يوجد نموذج محمّل', 'loaded': 'محمّل', 'asleep': 'نائم', 'unloaded': 'مُزال' } },
+    fa: { title: 'موتور Basalt', hint: 'نمایش وضعیت موتور محلی Basalt روی ویجت Basalt: سرعت رمزگشایی زنده، نقشه متخصصان، فشار اسلات‌ها و کاش، مجموع درخواست‌ها و مدل‌ها (به‌طور پیش‌فرض خاموش است). عامل از موتور از طریق اتصال معمول PhoneBox، چه با USB و چه با Wi-Fi، سؤال می‌پرسد و تنها هنگامی که ویجت آن را نشان می‌دهد. کلید API روی همین رایانه باقی می‌ماند.', key: 'کلید API (کلید موتور، برای اندپوینت‌های /v1 و /metrics)', desc: 'وضعیت موتور محلی Basalt: سرعت رمزگشایی زنده و پنجره اخیر آن، نقشه متخصصان (هر متخصص کجا زندگی می‌کند و جست‌وجوهای آخرین درخواست به کجا رفت)، فشار اسلات‌ها و کاش، مجموع درخواست‌ها و مدل‌ها. نشانی در تنظیمات › کلی › Basalt تعیین می‌شود.', setAddress: 'نشانی سرور را در تنظیمات › کلی › Basalt تنظیم کنید.', offline: 'Basalt آفلاین است.', panel: { 'Decode': 'رمزگشایی', 'Experts': 'متخصصان', 'In flight': 'در جریان', 'KV cache': 'کاش KV', 'Cache hit': 'هیت کاش', 'Requests': 'درخواست‌ها', 'Prompt tokens': 'توکن‌های پرامپت', 'VRAM': 'VRAM', 'Peer card': 'کارت همتا', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': 'صف', 'in VRAM': 'در VRAM', 'Loading…': 'بارگذاری…', 'Active': 'فعال', 'Loaded': 'بارگذاری‌شده', 'No model loaded': 'مدلی بارگذاری نشده', 'loaded': 'بارگذاری‌شده', 'asleep': 'خواب', 'unloaded': 'بارگیری‌نشده' } },
+    'zh-Hant': { title: 'Basalt 引擎', hint: '在 Basalt 小工具上顯示本地 Basalt 引擎的狀態：即時解碼速度、專家地圖、插槽與快取壓力、請求總量以及模型清單（預設關閉）。代理程式會透過常用的 PhoneBox 連線詢問引擎（USB 和 Wi-Fi 均可），並且只在小工具顯示時詢問。API 金鑰保留在這台電腦上。', key: 'API 金鑰（引擎的，供其 /v1 和 /metrics 端點使用）', desc: '本地 Basalt 引擎的狀態：即時解碼速度及其最近視窗、專家地圖（每個專家住在哪裡、最後一次請求的查找去了哪裡）、插槽與快取壓力、請求總量以及模型清單。地址在 設定 › 一般 › Basalt 中設定。', setAddress: '在 設定 › 一般 › Basalt 中設定伺服器位址。', offline: 'Basalt 處於離線狀態。', panel: { 'Decode': '解碼', 'Experts': '專家', 'In flight': '進行中', 'KV cache': 'KV 快取', 'Cache hit': '快取命中', 'Requests': '請求數', 'Prompt tokens': '提示詞 Token', 'VRAM': 'VRAM', 'Peer card': '副顯卡', 'CPU': 'CPU', 'SSD': 'SSD', 'queue': '佇列', 'in VRAM': '在 VRAM 中', 'Loading…': '載入中…', 'Active': '活躍', 'Loaded': '已載入', 'No model loaded': '未載入模型', 'loaded': '已載入', 'asleep': '休眠', 'unloaded': '已卸載' } },
+  };
+  // The llama-swap and Ollama translations of the three shared labels, materialized (see above).
+  const BASALT_LABELS = {
+    en: ['Server address (empty = off)', 'Refresh every (seconds)', 'Remove the saved key'],
+    tr: ['Sunucu adresi (boş = kapalı)', 'Yenileme aralığı (saniye)', 'Kayıtlı anahtarı kaldır'],
+    de: ['Serveradresse (leer = aus)', 'Aktualisieren alle (Sekunden)', 'Gespeicherten Schlüssel entfernen'],
+    fr: ['Adresse du serveur (vide = désactivé)', 'Actualiser toutes les (secondes)', 'Supprimer la clé enregistrée'],
+    es: ['Dirección del servidor (vacío = desactivado)', 'Actualizar cada (segundos)', 'Quitar la clave guardada'],
+    it: ['Indirizzo del server (vuoto = disattivato)', 'Aggiorna ogni (secondi)', 'Rimuovi la chiave salvata'],
+    pt: ['Endereço do servidor (vazio = desativado)', 'Atualizar a cada (segundos)', 'Remover a chave guardada'],
+    'pt-BR': ['Endereço do servidor (vazio = desativado)', 'Atualizar a cada (segundos)', 'Remover a chave salva'],
+    ro: ['Adresa serverului (gol = oprit)', 'Reîmprospătează la fiecare (secunde)', 'Elimină cheia salvată'],
+    nl: ['Serveradres (leeg = uit)', 'Verversen om de (seconden)', 'Opgeslagen sleutel verwijderen'],
+    pl: ['Adres serwera (puste = wyłączone)', 'Odświeżaj co (sekundy)', 'Usuń zapisany klucz'],
+    ru: ['Адрес сервера (пусто = выкл.)', 'Обновлять каждые (секунд)', 'Удалить сохранённый ключ'],
+    el: ['Διεύθυνση διακομιστή (κενή = απενεργοποίηση)', 'Ανανέωση κάθε (δευτερόλεπτα)', 'Αφαίρεση αποθηκευμένου κλειδιού'],
+    vi: ['Địa chỉ máy chủ (trống = tắt)', 'Làm mới mỗi (giây)', 'Xóa khóa đã lưu'],
+    zh: ['服务器地址（留空 = 关闭）', '刷新间隔（秒）', '删除已保存的密钥'],
+    ja: ['サーバーアドレス（空欄で無効）', '更新間隔（秒）', '保存したキーを削除'],
+    ko: ['서버 주소 (비어 있음 = 꺼짐)', '새로고침 주기(초)', '저장된 키 삭제'],
+    id: ['Alamat server (kosong = nonaktif)', 'Muat ulang setiap (detik)', 'Hapus kunci tersimpan'],
+    th: ['ที่อยู่เซิร์ฟเวอร์ (ว่าง = ปิด)', 'รีเฟรชทุก (วินาที)', 'ลบคีย์ที่บันทึกไว้'],
+    uk: ['Адреса сервера (порожньо = вимкнено)', 'Оновлювати кожні (секунд)', 'Видалити збережений ключ'],
+    hi: ['सर्वर पता (खाली = बंद)', 'हर (सेकंड) में रीफ़्रेश करें', 'सहेजी गई कुंजी हटाएँ'],
+    cs: ['Adresa serveru (prázdné = vypnuto)', 'Obnovovat každé (sekundy)', 'Odebrat uložený klíč'],
+    ar: ['عنوان الخادم (فارغ = إيقاف)', 'تحديث كل (ثوانٍ)', 'إزالة المفتاح المحفوظ'],
+    fa: ['نشانی سرور (خالی = خاموش)', 'تازه‌سازی هر (ثانیه)', 'حذف کلید ذخیره‌شده'],
+    'zh-Hant': ['伺服器位址（留空 = 關閉）', '重新整理間隔（秒）', '移除已儲存的金鑰'],
+  };
+  for (const [lang, s] of Object.entries(basaltI18n)) {
+    const [url, refresh, keyRemove] = BASALT_LABELS[lang];
+    STRINGS[lang] = Object.assign(STRINGS[lang] || {}, {
+      's.basalt.title': s.title, 's.basalt.hint': s.hint, 's.basalt.key': s.key,
+      's.basalt.url': url, 's.basalt.refresh': refresh, 's.basalt.keyRemove': keyRemove,
+    });
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Basalt: 'Basalt', [BASALT_DESC]: s.desc });
+    // Four of this card's literals are shared with other widgets (In flight, CPU, Loading…, Active) and keep
+    // the translation their first widget established; this card's own literals fill the gaps in place.
+    if (lang !== 'en') {
+      const panel = PANEL[lang] || (PANEL[lang] = {});
+      for (const [k, v] of Object.entries(s.panel))
+        if (!Object.prototype.hasOwnProperty.call(panel, k)) panel[k] = v;
+      panel.Basalt = 'Basalt';
+      panel['Set the server address in Settings › General › Basalt.'] = s.setAddress;
+      panel['Basalt is offline.'] = s.offline;
+    }
+  }
+
   /** Translate a panel literal by its English text (see PANEL); anything missing stays English. */
   function tp(text) {
     if (!text) return text;
+    const own = overrideOf('tp:' + text);
+    if (own !== undefined) return own;
     const dict = PANEL[active];
     // own entries only: text such as "constructor" must not pick up Object's inherited members
     if (!dict || !Object.prototype.hasOwnProperty.call(dict, text)) return text;
     return dict[text];
+  }
+
+  // ---- the user's corrections ------------------------------------------------------------------------------------
+  // A correction is text only, as the agent checks when it saves one (TranslationOverrides.cs): it holds exactly the
+  // placeholders ({n}) of the English text it replaces, in any order, and nothing that could open markup, and a text
+  // whose English holds a tag cannot be corrected. Checked again here against the English this bundle ships, which a
+  // hand-edited config.json cannot change: a correction that fails shows the shipped text instead.
+  const OVERRIDE_MAX = 1500; // TranslationOverrides.MaxText
+  const PLACEHOLDER = /\{\w+\}/g;
+  const TAG = /<\/?[A-Za-z][^<>]*>/;
+  const opensMarkup = (s) => /<(?:[A-Za-z/!?]|$)/.test(s);
+  const braces = (s) => (s.match(/[{}]/g) || []).length;
+
+  /** The English text a correction's key stands for, or undefined when the key is not one of the interface. */
+  function englishOf(key) {
+    if (typeof key !== 'string') return undefined;
+    if (key.startsWith('tc:') || key.startsWith('tp:')) return key.length > 3 ? key.slice(3) : undefined;
+    return Object.prototype.hasOwnProperty.call(STRINGS.en, key) ? STRINGS.en[key] : undefined;
+  }
+
+  /** Why `text` cannot stand for `english`: null when it can, or { kind, tokens } with kind html (the English holds a
+   *  tag), empty, long, keep (placeholders lost), remove (placeholders added), markup or unclosed. */
+  function overrideProblem(english, text) {
+    if (typeof english !== 'string' || typeof text !== 'string') return { kind: 'empty', tokens: [] };
+    if (TAG.test(english)) return { kind: 'html', tokens: [] };
+    if (!text) return { kind: 'empty', tokens: [] };
+    if (text.length > OVERRIDE_MAX) return { kind: 'long', tokens: [], max: OVERRIDE_MAX };
+    const count = (s) => (s.match(PLACEHOLDER) || []).reduce((m, p) => m.set(p, (m.get(p) || 0) + 1), new Map());
+    const want = count(english), have = count(text);
+    const lost = [...want].filter(([p, n]) => (have.get(p) || 0) < n).map(([p]) => p);
+    if (lost.length) return { kind: 'keep', tokens: lost };
+    const extra = [...have].filter(([p, n]) => (want.get(p) || 0) < n).map(([p]) => p);
+    if (extra.length) return { kind: 'remove', tokens: extra };
+    const rest = text.replace(PLACEHOLDER, '');
+    if (opensMarkup(rest)) return { kind: 'markup', tokens: [] };
+    // a brace of its own would make a placeholder the English text does not have
+    if (braces(rest) > braces(english.replace(PLACEHOLDER, ''))) return { kind: 'unclosed', tokens: [] };
+    return null;
+  }
+
+  /** Use the corrections in `all`: the settings' { lang: { key: { text } } }, or { lang: { key: text } }. Returns true
+   *  when what the active language shows changed. */
+  function setOverrides(all) {
+    const before = JSON.stringify(OVERRIDES[active] || {});
+    const next = {};
+    for (const [lang, map] of Object.entries(all && typeof all === 'object' ? all : {})) {
+      if (lang === 'en' || !BY_CODE.has(lang) || !map || typeof map !== 'object') continue;
+      const kept = {};
+      for (const [key, value] of Object.entries(map)) {
+        const text = typeof value === 'string' ? value : typeof value?.text === 'string' ? value.text : undefined;
+        const english = englishOf(key);
+        if (english !== undefined && text !== undefined && !overrideProblem(english, text)) kept[key] = text;
+      }
+      if (Object.keys(kept).length) next[lang] = kept;
+    }
+    OVERRIDES = next;
+    return JSON.stringify(OVERRIDES[active] || {}) !== before;
+  }
+
+  function overrideOf(key) {
+    const map = OVERRIDES[active];
+    return map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
   }
 
   function applyDom(root = document) {
@@ -17815,9 +18457,10 @@
     }
     // A paragraph that carries inline <b>, <i>, <code> or a <span id> cannot use data-i18n: textContent would drop the
     // markup. Those elements are marked data-i18n-html and their translation is the original markup (with the English
-    // replaced), so the installed copy is written as HTML. The source is a static file in this bundle, not input.
+    // replaced), so the installed copy is written as HTML. The source is a static file in this bundle, not input: never
+    // the user's correction, which is text only.
     for (const el of root.querySelectorAll('[data-i18n-html]')) {
-      const html = t(el.dataset.i18nHtml);
+      const html = translate(el.dataset.i18nHtml, undefined, false);
       if (html !== el.dataset.i18nHtml) el.innerHTML = html;
     }
     for (const el of root.querySelectorAll('[data-i18n-placeholder]')) {
@@ -17854,6 +18497,7 @@
 
   active = resolveLang(pref);
   applyLanguageAttributes();
+  startTexts = { lang: active, packs: { en: LOCALE_DATA.en, [active]: LOCALE_DATA[active] } };
 
   // Cline quotas: the hint under Settings > AI quotas & CodexBar, and the provider name in the widget catalog
   // (a product name, the same in every language).
@@ -17861,7 +18505,7 @@
     'en': 'Cline (off by default) uses the sign-in of the Cline CLI on this computer (cline auth). PhoneBox reads that token without refreshing it, and asks api.cline.bot only while an enabled page shows Cline quotas.',
     'tr': 'Cline (varsayılan olarak kapalı) bu bilgisayardaki Cline CLI oturumunu kullanır (cline auth). PhoneBox bu belirteci yenilemeden okur ve yalnızca etkin bir sayfa Cline kotalarını gösterirken api.cline.bot adresine sorar.',
     'de': 'Cline (standardmäßig aus) nutzt die Anmeldung der Cline CLI auf diesem Computer (cline auth). PhoneBox liest dieses Token, ohne es zu erneuern, und fragt api.cline.bot nur, solange eine aktive Seite Cline-Kontingente zeigt.',
-    'fr': 'Cline (désactivé par défaut) utilise la connexion du CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
+    'fr': 'Cline (désactivé par défaut) utilise la connexion de la CLI Cline sur cet ordinateur (cline auth). PhoneBox lit ce jeton sans le renouveler et interroge api.cline.bot uniquement lorsqu’une page active affiche les quotas Cline.',
     'es': 'Cline (desactivado por defecto) usa el inicio de sesión del CLI de Cline en este equipo (cline auth). PhoneBox lee ese token sin renovarlo y solo consulta api.cline.bot mientras una página activa muestra cuotas de Cline.',
     'it': 'Cline (disattivato per impostazione predefinita) usa l’accesso della CLI di Cline su questo computer (cline auth). PhoneBox legge quel token senza rinnovarlo e interroga api.cline.bot solo mentre una pagina attiva mostra le quote di Cline.',
     'pt': 'O Cline (desativado por predefinição) usa a sessão iniciada da CLI do Cline neste computador (cline auth). O PhoneBox lê esse token sem o renovar e só consulta api.cline.bot enquanto uma página ativa mostra quotas do Cline.',
@@ -17887,7 +18531,7 @@
 
   for (const [lang, hint] of Object.entries(clineHint)) {
     STRINGS[lang] = Object.assign(STRINGS[lang] || {}, { 's.quotas.clineHint': hint });
-    CATALOG[lang] = { ...CATALOG[lang], Cline: 'Cline' };
+    CATALOG[lang] = Object.assign(CATALOG[lang] || {}, { Cline: 'Cline' });
   }
 
   window.PhoneBoxI18n = Object.freeze({
@@ -17905,5 +18549,10 @@
     tp,
     applyDom,
     populateSelect,
+    setOverrides,
+    overrideProblem,
+    englishOf,
+    deriveStrings,
+    keepActiveOnly,
   });
 })();

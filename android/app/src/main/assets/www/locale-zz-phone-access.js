@@ -42,9 +42,9 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "fr": {
     "strings": {
-      "s.phones.usbBlockNotSaved": "Téléphone déconnecté, mais son blocage USB n’a pas pu être enregistré : après le redémarrage de l’agent, sa clé USB est de nouveau acceptée",
+      "s.phones.usbBlockNotSaved": "Téléphone déconnecté, mais son blocage USB n’a pas pu être enregistré : après le redémarrage de l’agent, sa clé de connexion USB est de nouveau acceptée",
       "s.phones.disconnect": "Déconnecter",
-      "s.phones.disconnectConfirm": "Déconnecter ce téléphone et l’empêcher de se reconnecter jusqu’à ce que vous l’autorisiez ?\n\nCela change aussi la clé Wi-Fi : tous les autres téléphones en Wi-Fi devront être appairés à nouveau.",
+      "s.phones.disconnectConfirm": "Déconnecter ce téléphone et l’empêcher de se reconnecter jusqu’à ce que vous l’autorisiez ?\n\nCela change aussi la clé Wi-Fi : tous les autres téléphones en Wi-Fi devront être jumelés à nouveau.",
       "s.phones.disconnected": "Téléphone déconnecté",
       "s.phones.allowed": "Téléphone autorisé à se reconnecter",
       "s.phones.actionFailed": "Échec de l’action",
@@ -211,13 +211,13 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
-      "s.phones.usbBlockNotSaved": "휴대폰 연결을 끊었지만 USB 차단을 저장하지 못했습니다. 에이전트를 다시 시작하면 USB 키가 다시 허용됩니다",
+      "s.phones.usbBlockNotSaved": "핸드폰 연결을 끊었지만 USB 차단을 저장하지 못했습니다. 에이전트를 다시 시작하면 USB 키가 다시 허용됩니다",
       "s.phones.disconnect": "연결 끊기",
-      "s.phones.disconnectConfirm": "이 휴대폰의 연결을 끊고 다시 허용할 때까지 연결을 차단할까요?\n\nWi-Fi 키도 바뀝니다. Wi-Fi로 연결된 다른 모든 휴대폰은 다시 페어링해야 합니다.",
-      "s.phones.disconnected": "휴대폰 연결을 끊었습니다",
-      "s.phones.allowed": "휴대폰의 재연결을 허용했습니다",
+      "s.phones.disconnectConfirm": "이 핸드폰의 연결을 끊고 다시 허용할 때까지 연결을 차단할까요?\n\nWi-Fi 키도 바뀝니다. Wi-Fi로 연결된 다른 모든 핸드폰은 다시 페어링해야 합니다.",
+      "s.phones.disconnected": "핸드폰 연결을 끊었습니다",
+      "s.phones.allowed": "핸드폰의 재연결을 허용했습니다",
       "s.phones.actionFailed": "작업에 실패했습니다",
-      "s.phones.blockedTitle": "연결을 끊은 휴대폰",
+      "s.phones.blockedTitle": "연결을 끊은 핸드폰",
       "s.phones.blockedHint": "다시 허용할 때까지 연결이 차단됩니다.",
       "s.phones.allow": "허용"
     }

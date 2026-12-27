@@ -1,18 +1,6 @@
 // PhoneBox interface translations for the Computer system notifications feature.
 // See docs/DEVELOPMENT.md for the locale checks. Merged deeply into the other packs like locale-zz-night.js.
-function pbComputerNotificationsMerge(prev, extra) {
-  const next = { ...prev };
-  for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-    };
-  }
-  return next;
-}
-window.PhoneBoxLocaleData = Object.assign(pbComputerNotificationsMerge(window.PhoneBoxLocaleData || {}, {
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
       "computerNotifications.more": "{n} more from {app}",
@@ -45,9 +33,9 @@ window.PhoneBoxLocaleData = Object.assign(pbComputerNotificationsMerge(window.Ph
   },
   "fr": {
     "strings": {
-      "computerNotifications.more": "{n} de plus de {app}",
+      "computerNotifications.more": "{app} : {n} de plus",
       "s.computerNotifications.title": "Notifications du système de l'ordinateur",
-      "s.computerNotifications.hint": "Reproduire les notifications de bureau Linux des applications de votre choix. Les notifications ne sont envoyées qu'à votre téléphone appairé via le lien PhoneBox, affichées pour la session et jamais stockées sur le téléphone. Activez l'interrupteur ci-dessous, puis ajoutez les applications souhaitées à la liste autorisée (un nom d'application par ligne, correspondance exacte, insensible à la casse).",
+      "s.computerNotifications.hint": "Reproduire les notifications de bureau Linux des applications de votre choix. Les notifications ne sont envoyées qu'à votre téléphone jumelé via le lien PhoneBox, affichées pour la session et jamais stockées sur le téléphone. Activez l'interrupteur ci-dessous, puis ajoutez les applications souhaitées à la liste autorisée (un nom d'application par ligne, correspondance exacte, insensible à la casse).",
       "s.computerNotifications.enable": "Reproduire les notifications de cet ordinateur",
       "s.computerNotifications.apps": "Liste autorisée (noms d'applications, un par ligne)",
       "s.computerNotifications.titleOnly": "Titre uniquement (sans corps du message)"
@@ -177,7 +165,7 @@ window.PhoneBoxLocaleData = Object.assign(pbComputerNotificationsMerge(window.Ph
     "strings": {
       "computerNotifications.more": "{app}에서 {n}개 더",
       "s.computerNotifications.title": "컴퓨터 시스템 알림",
-      "s.computerNotifications.hint": "선택한 애플리케이션의 Linux 데스크톱 알림을 미러링합니다. 알림은 PhoneBox 링크를 통해 페어링된 전화로만 전송되며 세션 동안 표시되며 전화에 저장되지 않습니다. 아래 스위치를 켜고 허용 목록에 원하는 애플리케이션을 추가하세요(한 줄에 한 애플리케이션 이름, 정확한 일치, 대소문자 구문 없음).",
+      "s.computerNotifications.hint": "선택한 앱의 Linux 데스크톱 알림을 표시합니다. PhoneBox를 통해 페어링한 핸드폰에만 알림을 보내며 세션 중에만 표시하고 핸드폰에는 저장하지 않습니다. 아래 옵션을 켜고 허용 목록에 앱 이름을 한 줄에 하나씩 정확히 입력하세요. 대소문자는 구분하지 않습니다.",
       "s.computerNotifications.enable": "이 컴퓨터의 알림 미러링",
       "s.computerNotifications.apps": "허용 목록(애플리케이션 이름, 한 줄에 하나)",
       "s.computerNotifications.titleOnly": "제목만(메시지 본문 없이)"

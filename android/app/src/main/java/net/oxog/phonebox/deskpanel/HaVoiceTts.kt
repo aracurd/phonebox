@@ -7,22 +7,27 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
-/** Native Android TTS for the optional Home Assistant voice widget response. */
-class HaVoiceTts(private val context: Context, private val speechChanged: (Boolean) -> Unit) {
+/** Native Android TTS for the optional Home Assistant voice widget response and for spoken notifications. */
+class HaVoiceTts(private val context: Context, private val onSpeechChanged: (Boolean) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var tts: TextToSpeech? = null
     @Volatile private var initialized = false
     @Volatile private var utteranceGeneration = 0L
     private var pendingText: String? = null
     private var pendingLang: String? = null
+    private var reports = true
 
-    fun speak(text: String, lang: String): Boolean {
+    /** Only the Home Assistant widget follows its speech: the end of a spoken notification must not end its next answer. */
+    private fun speechChanged(active: Boolean) { if (reports) onSpeechChanged(active) }
+
+    fun speak(text: String, lang: String, report: Boolean = true): Boolean {
         val clean = text.trim().take(MAX_CHARS)
         if (clean.isEmpty()) return false
         main.post {
             val generation = ++utteranceGeneration
             pendingText = clean
             pendingLang = lang.take(20)
+            reports = report
             val engine = tts
             if (initialized && engine != null) ready(engine, generation)
             else if (engine == null) {
@@ -84,6 +89,7 @@ class HaVoiceTts(private val context: Context, private val speechChanged: (Boole
             languageResult = engine.setLanguage(fallback)
         }
         if (languageResult < 0) {
+            engine.stop() // whatever it still says is what this text was to replace
             main.post { if (utteranceGeneration == generation) speechChanged(false) }
             return
         }

@@ -80,6 +80,19 @@ public class IcsTests
         Assert.Equal(TimeSpan.FromDays(1), Utc(e.End) - Utc(e.Start));
     }
 
+    [Theory] // some feeds end a one-day event on the day it starts, not on the day after
+    [InlineData("DTEND;VALUE=DATE:20261112")]
+    [InlineData("DURATION:P0D")]
+    public void AllDayEventWithoutLengthLastsItsDay(string end)
+    {
+        var ics = Cal($"UID:1\nDTSTART;VALUE=DATE:20261112\n{end}\nSUMMARY:Holiday");
+        var e = Ics.Parse(ics, From, To).Single();
+        Assert.True(e.AllDay);
+        Assert.Equal(TimeSpan.FromDays(1), Utc(e.End) - Utc(e.Start));
+        // still there for the rest of that day
+        Assert.Single(Ics.Parse(ics, new DateTime(2026, 11, 12, 9, 0, 0, DateTimeKind.Utc), To));
+    }
+
     [Fact]
     public void TimeZoneIsApplied()
     {
@@ -119,6 +132,16 @@ public class IcsTests
         Assert.Equal(3, counted.Count());
         var until = Ics.Parse(Cal("UID:u\nDTSTART:20261109T100000Z\nRRULE:FREQ=DAILY;UNTIL=20261111T235959Z\nSUMMARY:Until"), From, To);
         Assert.Equal(3, until.Count());
+    }
+
+    [Theory]
+    [InlineData("DTSTART:20261109T100000Z", 10)]
+    [InlineData("DTSTART;TZID=America/New_York:20261109T200000", 25)] // 20:00 in New York is already the next day in UTC
+    public void UntilAsADateIncludesThatDay(string start, int firstHour)
+    {
+        // Google Calendar writes some timed events with a plain date here: that day is the last one
+        var events = Ics.Parse(Cal($"UID:u\n{start}\nRRULE:FREQ=DAILY;UNTIL=20261111\nSUMMARY:Until"), From, To);
+        Assert.Equal([From.AddHours(firstHour), From.AddDays(1).AddHours(firstHour), From.AddDays(2).AddHours(firstHour)], events.Select(e => Utc(e.Start)));
     }
 
     [Theory]
@@ -344,6 +367,115 @@ public class IcsTests
         // a UTC series still repeats in UTC
         var utc = Ics.Parse(Cal("UID:u\nDTSTART:20260302T080000Z\nRRULE:FREQ=WEEKLY\nSUMMARY:Sync"), summer, summer.AddDays(7), berlin).Single();
         Assert.Equal(new DateTime(2026, 7, 6, 8, 0, 0), Utc(utc.Start));
+    }
+
+    /// <summary>A feed that defines the zone of its events itself, the way Outlook and Exchange write it.</summary>
+    private static string CalWithZone(string id, string standard, string daylight, params string[] events) =>
+        Cal(events).Replace("VERSION:2.0\r\n", "VERSION:2.0\r\n" + ("BEGIN:VTIMEZONE\nTZID:" + id
+            + "\nBEGIN:STANDARD\nDTSTART:16010101T" + standard + "\nEND:STANDARD\nBEGIN:DAYLIGHT\nDTSTART:16010101T" + daylight
+            + "\nEND:DAYLIGHT\nEND:VTIMEZONE\n").Replace("\n", "\r\n"));
+
+    [Theory]
+    [InlineData("tzone://Microsoft/Utc", "+0000", 9, 0)]
+    [InlineData("Customized Time Zone", "+0530", 3, 30)]
+    [InlineData("Customized Time Zone", "+053000", 3, 30)]
+    public void AZoneOnlyTheFeedKnowsKeepsItsOffset(string id, string offset, int hour, int minute)
+    {
+        var same = $"000000\nTZOFFSETFROM:{offset}\nTZOFFSETTO:{offset}";
+        var ics = CalWithZone(id, same, same, $"UID:z\nDTSTART;TZID=\"{id}\":20261110T090000\nDTEND;TZID=\"{id}\":20261110T100000\nSUMMARY:Call");
+        var e = Ics.Parse(ics, From, To, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Single();
+        Assert.Equal(new DateTime(2026, 11, 10, hour, minute, 0), Utc(e.Start));
+        Assert.Equal(TimeSpan.FromHours(1), Utc(e.End) - Utc(e.Start));
+    }
+
+    [Fact]
+    public void AZoneOnlyTheFeedKnowsFollowsItsDaylightSaving()
+    {
+        // Mondays at 09:00 in a zone with New York's rules, whose clocks go back on 1 November 2026
+        const string id = "Customized Time Zone";
+        var ics = CalWithZone(id,
+            "020000\nTZOFFSETFROM:-0400\nTZOFFSETTO:-0500\nRRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11",
+            "020000\nTZOFFSETFROM:-0500\nTZOFFSETTO:-0400\nRRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=2SU;BYMONTH=3",
+            $"UID:s\nDTSTART;TZID={id}:20260601T090000\nRRULE:FREQ=WEEKLY\nEXDATE;TZID={id}:20261109T090000\nSUMMARY:Sync",
+            $"UID:s\nRECURRENCE-ID;TZID={id}:20261116T090000\nDTSTART;TZID={id}:20261116T110000\nSUMMARY:Sync, moved");
+        var from = new DateTime(2026, 10, 26, 0, 0, 0, DateTimeKind.Utc);
+        var starts = Ics.Parse(ics, from, from.AddDays(28), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Select(e => Utc(e.Start)).Order();
+        Assert.Equal([new(2026, 10, 26, 13, 0, 0), new(2026, 11, 2, 14, 0, 0), new(2026, 11, 16, 16, 0, 0)], starts);
+    }
+
+    [Theory]
+    [InlineData("Europe/Berlin", "TZOFFSETTO:+0900", 8)] // a name this computer knows wins over the feed's definition
+    [InlineData("Customized Time Zone", "TZOFFSETTO:soon", 0)] // a definition that can't be read: the computer's zone, as without one
+    [InlineData("Customized Time Zone", "TZOFFSETTO:+0530garbage", 0)]
+    [InlineData("Customized Time Zone", "TZOFFSETTO:+053045", 0)] // seconds: no TimeZoneInfo can have them
+    public void OtherTimesAreReadAsWithoutTheDefinition(string id, string offset, int hour)
+    {
+        var ics = CalWithZone(id, "000000\n" + offset, "000000\n" + offset, $"UID:k\nDTSTART;TZID={id}:20261110T090000\nSUMMARY:Call");
+        Assert.Equal(new DateTime(2026, 11, 10, hour, 0, 0), Utc(Ics.Parse(ics, From, To, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Single().Start));
+    }
+
+    [Theory]
+    [InlineData("040000\nTZOFFSETTO:+0000\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10", "-1SU", 29)]
+    [InlineData("060000\nTZOFFSETTO:+0000\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3", "-1MO", 30)] // the change before it is less than a day earlier
+    public void ATimeSkippedByATwoHourChangeKeepsTheFeed(string standard, string daylightDay, int day)
+    {
+        const string id = "Customized Time Zone";
+        var ics = CalWithZone(id, standard, $"020000\nTZOFFSETTO:+0200\nRRULE:FREQ=YEARLY;BYDAY={daylightDay};BYMONTH=3",
+            $"UID:g\nDTSTART;TZID={id}:202603{day}T023000\nSUMMARY:Gap");
+        var from = new DateTime(2026, 3, 28, 0, 0, 0, DateTimeKind.Utc);
+        var e = Ics.Parse(ics, from, from.AddDays(3), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Single();
+        Assert.Equal(new DateTime(2026, 3, day, 2, 30, 0), Utc(e.Start));
+    }
+
+    [Fact]
+    public void ASeriesThatStartsInASkippedTimeKeepsItsClockAndExceptions()
+    {
+        const string id = "Customized Time Zone";
+        var ics = CalWithZone(id, "040000\nTZOFFSETTO:+0000\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10",
+            "020000\nTZOFFSETTO:+0200\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3",
+            $"UID:s\nDTSTART;TZID={id}:20260329T023000\nRRULE:FREQ=WEEKLY;COUNT=3\nEXDATE;TZID={id}:20260405T023000\nSUMMARY:Sync");
+        var from = new DateTime(2026, 3, 28, 0, 0, 0, DateTimeKind.Utc);
+        var starts = Ics.Parse(ics, from, from.AddDays(28), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Select(e => Utc(e.Start)).Order();
+        Assert.Equal([new(2026, 3, 29, 2, 30, 0), new(2026, 4, 12, 0, 30, 0)], starts);
+    }
+
+    [Theory]
+    [InlineData("+1000", "1MO;BYMONTH=6", "+1200", "1MO;BYMONTH=1", "00010101T013000")] // skipped, on the first day there is
+    [InlineData("+1000", "1MO;BYMONTH=1", "+1200", "1MO;BYMONTH=6", "00010101T003000")] // twice
+    [InlineData("-1200", "1MO;BYMONTH=6", "-1000", "-1FR;BYMONTH=12", "99991231T013000")] // skipped, on the last day
+    [InlineData("-1200", "-1FR;BYMONTH=12", "-1000", "1MO;BYMONTH=6", "99991231T233000")]
+    public void AnEventAtTheEndOfTimeCannotTakeDownTheFeed(string standard, string standardDay, string daylight, string daylightDay, string start)
+    {
+        const string id = "Customized Time Zone";
+        var ics = CalWithZone(id, $"010000\nTZOFFSETTO:{standard}\nRRULE:FREQ=YEARLY;BYDAY={standardDay}", $"010000\nTZOFFSETTO:{daylight}\nRRULE:FREQ=YEARLY;BYDAY={daylightDay}",
+            $"UID:end\nDTSTART;TZID={id}:{start}\nSUMMARY:End", "UID:ok\nDTSTART:20261110T090000Z\nSUMMARY:Call");
+        Assert.Equal("Call", Ics.Parse(ics, From, To, TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Single().Title);
+    }
+
+    [Fact]
+    public void ChangesListedByDateNextToTheYearlyOnesAreNotLeftOut()
+    {
+        // Morocco in 2017 stopped its summer time for Ramadan: 09:00 was 09:00 UTC, the yearly pair alone would say 08:00;
+        // read as without the definition instead, in the computer's zone
+        const string id = "Customized Time Zone";
+        var ics = CalWithZone(id, "030000\nTZOFFSETTO:+0000\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=10\nRDATE:20170521T030000",
+            "020000\nTZOFFSETTO:+0100\nRRULE:FREQ=YEARLY;BYDAY=-1SU;BYMONTH=3\nRDATE:20170702T020000", $"UID:r\nDTSTART;TZID={id}:20170605T090000\nSUMMARY:Call");
+        var from = new DateTime(2017, 6, 1, 0, 0, 0, DateTimeKind.Utc);
+        var e = Ics.Parse(ics, from, from.AddDays(7), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Single();
+        Assert.Equal(new DateTime(2017, 6, 5, 0, 0, 0), Utc(e.Start));
+    }
+
+    [Theory]
+    [InlineData("Customized Time Zone")]
+    [InlineData("Europe/Berlin")]
+    public void ExceptionsWithoutAZoneUseTheClockOfTheirSeries(string id)
+    {
+        const string same = "000000\nTZOFFSETTO:+0100";
+        var ics = CalWithZone(id, same, same, $"UID:x\nDTSTART;TZID={id}:20261109T090000\nRRULE:FREQ=DAILY;COUNT=3\nEXDATE:20261110T090000\nSUMMARY:Sync",
+            $"UID:x\nRECURRENCE-ID:20261111T090000\nDTSTART;TZID={id}:20261111T150000\nSUMMARY:Sync, moved");
+        var from = new DateTime(2026, 11, 9, 0, 0, 0, DateTimeKind.Utc);
+        var starts = Ics.Parse(ics, from, from.AddDays(7), TimeZoneInfo.FindSystemTimeZoneById("Asia/Tokyo")).Select(e => Utc(e.Start)).Order();
+        Assert.Equal([new(2026, 11, 9, 8, 0, 0), new(2026, 11, 11, 14, 0, 0)], starts);
     }
 
     [Fact]

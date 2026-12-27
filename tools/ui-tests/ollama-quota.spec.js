@@ -55,7 +55,7 @@ test('the dollars left in the Ollama subtitle follow the panel language', async 
     const { quotaText } = await import('/panel/main.js');
     window.PhoneBoxI18n.setLang('fr');
     return [quotaText('$14.50 left'), quotaText('Purchased $25.00'), quotaText('Max')];
-  })).toEqual(['$14.50 restants', 'Acheté $25.00', 'Max']);
+  })).toEqual(['14.50 $ restants', 'Achats : 25.00 $', 'Max']);
 });
 
 test('Settings: Ollama is unticked by default, and ticking it adds it to the shared list', async ({ page }) => {

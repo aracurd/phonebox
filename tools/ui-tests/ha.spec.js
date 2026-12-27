@@ -46,6 +46,15 @@ test('a widget\'s switching flag is the default for entities that do not set the
   await expect(page.locator('.ha-tile').nth(1)).toHaveClass(/can/);
 });
 
+test('an entity whose switching flag is written but is not true or false cannot be switched', async ({ page }) => {
+  // like the agent: such a value counts as off, not as the widget's
+  await open(page, '/panel/', { control: true, items: [{ id: 'light.desk', control: 'false' }, { id: 'light.ceiling', control: 1 }, { id: 'switch.coffee' }] });
+  await expect(page.locator('.ha-tile')).toHaveCount(3);
+  await expect(page.locator('.ha-tile').nth(0)).not.toHaveClass(/can/);
+  await expect(page.locator('.ha-tile').nth(1)).not.toHaveClass(/can/);
+  await expect(page.locator('.ha-tile').nth(2)).toHaveClass(/can/);
+});
+
 test('the settings editor lists, edits, reorders and removes entities', async ({ page }) => {
   const errors = []; page.on('pageerror', (e) => errors.push(String(e)));
   await page.setViewportSize({ width: 1280, height: 860 });
@@ -113,6 +122,19 @@ test('a row that follows the widget shows its flag when the widget\'s box change
   await page.locator('#save').click();
   const items = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.items);
   expect(items).toEqual([{ id: 'lock.front_door', name: 'Door', control: true }]);
+});
+
+test('a row whose switching flag is written but is not true or false shows off and stays off when saved', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await open(page, '/settings/#pages', { control: true, items: [{ id: 'lock.front_door', control: 'false' }, { id: 'light.desk' }] });
+  await page.locator('#canvas .wb').first().click();
+  const rows = page.locator('.ha-row');
+  await expect(rows.nth(0).getByLabel('Allow switching from the phone')).not.toBeChecked();
+  await expect(rows.nth(1).getByLabel('Allow switching from the phone')).toBeChecked();
+  await rows.nth(0).locator('input[placeholder="Display name (empty = from Home Assistant)"]').fill('Door');
+  await page.locator('#save').click();
+  const items = await page.evaluate(() => JSON.parse(localStorage.getItem('pb-demo-config')).pages[0].widgets[0].options.items);
+  expect(items).toEqual([{ id: 'lock.front_door', name: 'Door', control: false }, { id: 'light.desk', control: true }]);
 });
 
 test('every saved row keeps the switching state it showed, whatever the widget\'s box does later', async ({ page }) => {

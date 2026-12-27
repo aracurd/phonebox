@@ -26,7 +26,7 @@ public static class Catalog
 
     private static readonly JsonSerializerOptions Opts = new() { PropertyNameCaseInsensitive = true };
 
-    public static readonly string WidgetsJson = Read("widgets.json");
+    public static readonly string WidgetsJson = Assemble(Read("widgets.json"), folder => Read($"www/widgets/{folder}/widget.json"));
     public static readonly string TemplatesJson = Read("templates.json");
 
     public static readonly IReadOnlyList<TemplateDef> Templates =
@@ -48,6 +48,24 @@ public static class Catalog
         return doc.RootElement.EnumerateArray().ToDictionary(
             w => w.GetProperty("type").GetString()!,
             w => (w.GetProperty("minW").GetInt32(), w.GetProperty("minH").GetInt32()));
+    }
+
+    /// <summary>
+    /// The full catalog. A widget family with a folder of its own in the panel keeps its entries in that folder's
+    /// widget.json; widgets.json holds <c>{"type": "numpad", "folder": "numpad"}</c> in the entry's place, so the order
+    /// stays in one file. Entries are copied as written. tools/widget_catalog.py does the same for the Python tools.
+    /// </summary>
+    internal static string Assemble(string index, Func<string, string> readFolder)
+    {
+        using var doc = JsonDocument.Parse(index);
+        var entries = doc.RootElement.EnumerateArray().Select(entry =>
+        {
+            if (!entry.TryGetProperty("folder", out var folder)) return entry.GetRawText();
+            var type = entry.GetProperty("type").GetString();
+            using var family = JsonDocument.Parse(readFolder(folder.GetString()!));
+            return family.RootElement.EnumerateArray().Single(w => w.GetProperty("type").GetString() == type).GetRawText();
+        });
+        return "[\n  " + string.Join(",\n  ", entries) + "\n]\n";
     }
 
     private static string Read(string name)

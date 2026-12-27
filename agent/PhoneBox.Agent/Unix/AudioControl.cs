@@ -7,9 +7,24 @@ namespace PhoneBox.Agent;
 /// Master volume on Linux (PipeWire's wpctl, or PulseAudio's pactl) and the selected macOS output.
 /// macOS falls back to CoreAudio channels and, for a matching display, optional DDC/CI readback.
 /// </summary>
-public sealed partial class AudioControl
+public sealed partial class AudioControl : IDisposable
 {
     private const int MaxAgeMs = 900;
+    // Linux: while a panel looks, `pactl subscribe` (also under pipewire-pulse) says when an output or the default one
+    // changed, and only then is the volume read again: reading every 900 ms started about 86,000 wpctl or pactl a day
+    // (#1749). A slow re-read covers anything it did not report. Started and stopped like PulseMeters' captures.
+    internal const int WatchedMaxAgeMs = 30_000;
+    internal const long WatchIdleMs = 10_000;  // stopped once no panel has asked for this long
+    internal const long WatchRetryMs = 30_000; // one that could not start, or ended, is tried again after this
+    // pactl says nothing when it has subscribed, so a client is started beside it (pactl info), whose arrival it reports
+    // once it listens: until its first line the volume is still read every 900 ms, and once more then, so a change just
+    // before it subscribed is read too. A server that reports no clients counts after WatchSettleMs.
+    internal const long WatchSettleMs = 10_000;
+    internal const int ProbeTries = 20;
+    internal const int ProbeEveryMs = 250;
+    private readonly ChangeWatch? _watch;
+    private readonly Func<long> _now;
+    private bool _changed;             // a change was reported since the last read started; guarded by _lock
     // An output macOS cannot control in-process (a display's or soundbar's own volume over HDMI) is read by starting
     // osascript, and every start registers a new app with WindowServer. At one reading a second, WindowServer's Mach port
     // count grew until it hit its limit after a few days; WindowServer then exited and the user was logged out. Such an
@@ -38,12 +53,19 @@ public sealed partial class AudioControl
     // only macOS reads through osascript; on Linux a missing reading is a sink that is briefly gone and is retried at once
     private readonly bool _slowReadsForUncontrollable;
 
-    public AudioControl() : this(Read, null, null, OperatingSystem.IsMacOS(), OperatingSystem.IsMacOS() ? MacAudioProbe.SelectedOutputId : null) { }
+    public AudioControl() : this(Read, null, null, OperatingSystem.IsMacOS(), OperatingSystem.IsMacOS() ? MacAudioProbe.SelectedOutputId : null,
+        LinuxListen()) { }
 
     /// <summary>For tests: a fake reader (and optionally setter and mute toggle) instead of osascript / wpctl / pactl.</summary>
     internal AudioControl(Func<AudioSnapshot?> read, Func<int, int?>? set = null, Func<bool>? toggleMute = null, bool slowReadsForUncontrollable = false,
-        Func<uint?>? outputId = null)
-    { _read = read; _set = set; _toggleMute = toggleMute; _slowReadsForUncontrollable = slowReadsForUncontrollable; _outputId = outputId; }
+        Func<uint?>? outputId = null, Func<Action<string>, Action, IDisposable?>? listen = null, Func<long>? now = null)
+    {
+        _read = read; _set = set; _toggleMute = toggleMute; _slowReadsForUncontrollable = slowReadsForUncontrollable; _outputId = outputId;
+        _now = now ?? (() => Environment.TickCount64);
+        if (listen is not null)
+            _watch = new ChangeWatch(listen, line => { if (IsPactlChange(line)) lock (_lock) _changed = true; }, WatchIdleMs, WatchRetryMs,
+                WatchSettleMs, started: Missed, settled: Missed, now: _now, settleOnLine: true);
+    }
 
     /// <summary>How long an empty reading is kept after this many empty readings in a row: 10 s, 20 s, 40 s ... up to 5 minutes.</summary>
     internal static long FailedReadMaxAgeMs(int failures) =>
@@ -59,6 +81,7 @@ public sealed partial class AudioControl
     {
         long gen, ticket = 0; AudioSnapshot? cached; var start = false;
         var output = _outputId?.Invoke();
+        var watched = Watching();
         // the generation is read and its gate claimed in one hold of the lock: a caller that saw an older generation must
         // not take a newer read's gate (that would start a second helper for the same output)
         lock (_lock)
@@ -66,13 +89,16 @@ public sealed partial class AudioControl
             // another output was chosen: what the old one did says nothing about it, so read it now and drop reads in flight
             if (output != _lastOutput) { _lastOutput = output; _failures = 0; _at = 0; _gen++; }
             cached = _cached; gen = _gen;
-            var maxAge = !_slowReadsForUncontrollable || cached is { CanControl: true } ? MaxAgeMs
+            // a failed reading (wpctl timed out under load) is still retried at once, not kept until the next change
+            var maxAge = watched && cached is not null ? WatchedMaxAgeMs
+                : !_slowReadsForUncontrollable || cached is { CanControl: true } ? MaxAgeMs
                 : cached is null ? FailedReadMaxAgeMs(_failures)
                 : SlowReadMaxAgeMs;
             // _at == 0 is "never read or invalidated", not a time: soon after boot the uptime clock is below maxAge
-            if ((_at == 0 || Environment.TickCount64 - _at >= maxAge) && _refreshingGen != gen)
+            if ((_at == 0 || _now() - _at >= maxAge || (watched && _changed)) && _refreshingGen != gen)
             {
                 _refreshingGen = gen; ticket = ++_seq; start = true;
+                _changed = false; // a change reported from here on is read again
             }
         }
         if (start)
@@ -91,7 +117,7 @@ public sealed partial class AudioControl
     public AudioSnapshot? Current()
     {
         lock (_lock)
-            if (_at != 0 && Environment.TickCount64 - _at < MaxAgeMs) return _cached;
+            if (_at != 0 && _now() - _at < MaxAgeMs) return _cached;
         var (ticket, gen) = BeginRead();
         var s = _read();
         Store(ticket, gen, s);
@@ -108,7 +134,7 @@ public sealed partial class AudioControl
             if (_gen != gen || ticket <= _written) return;
             // the volume moved from outside (the keyboard's volume keys, another app): the phone should see it now
             changed = _cached is not null && s is not null && (_cached.Volume != s.Volume || _cached.Muted != s.Muted);
-            _written = ticket; _cached = s; _at = Environment.TickCount64;
+            _written = ticket; _cached = s; _at = _now();
             _failures = s is null ? _failures + 1 : 0;
         }
         if (changed) StateSignal.Poke();
@@ -126,13 +152,22 @@ public sealed partial class AudioControl
         {
             // the level the write reached: the request, unless the output could not get there (channels that cannot all go
             // as high), in which case it is what the output will report, not what was asked for
+            long landed;
+            lock (_lock) landed = _written;
             var reached = _set is not null ? _set(level) : SetOnThisSystem(level);
             // On success the new volume is what the next state shows: the old reading would make the slider snap back until
             // the background read (seconds, on a busy computer) catches up, which then looks like "nothing changed".
-            var before = KnownReading();
-            // a write that leaves mute alone with no earlier reading says nothing about mute: do not cache a guess, read it
-            if (reached is { } now && MutedAfterSet(_set is not null || ClearsMute(level), before) is { } muted) Remember(new AudioSnapshot(now, muted, true));
-            else Invalidate();
+            // The comparison and the publish are one hold of the lock, as in ToggleMute
+            lock (_lock)
+            {
+                var before = KnownReading();
+                // a reading that landed while the write ran may hold a newer change from elsewhere (or not even the write):
+                // it is not overwritten with the level written, the next frame reads again
+                // a write that leaves mute alone with no earlier reading says nothing about mute: do not cache a guess, read it
+                if (reached is { } now && _written == landed && MutedAfterSet(_set is not null || ClearsMute(level), before) is { } muted)
+                    Remember(new AudioSnapshot(now, muted, true));
+                else Invalidate();
+            }
             return reached is not null;
         }
     }
@@ -179,8 +214,11 @@ public sealed partial class AudioControl
     /// </summary>
     internal AudioSnapshot? KnownReading() { lock (_lock) return _at != 0 ? _cached : null; }
 
-    /// <summary>Takes a known volume as the current reading and drops any read that started before it.</summary>
-    private void Remember(AudioSnapshot s) { lock (_lock) { _cached = s; _at = Environment.TickCount64; _gen++; } }
+    /// <summary>
+    /// Takes a known volume as the current reading and drops any read that started before it. That read, or one that
+    /// landed while the action ran, may have carried a change from elsewhere, so the next frame reads again.
+    /// </summary>
+    private void Remember(AudioSnapshot s) { lock (_lock) { _changed = true; _cached = s; _at = _now(); _gen++; } }
 
     public bool Step(int delta) => Current() is { } s && SetVolume(s.Volume + delta);
 
@@ -214,6 +252,69 @@ public sealed partial class AudioControl
 
     private void Invalidate() { lock (_lock) { _at = 0; _gen++; } }
 
+    /// <summary>
+    /// Whether pactl subscribe reports changes now, starting it when none runs. Every caller is a panel asking, so this
+    /// also keeps it running until nobody asked for <see cref="WatchIdleMs"/>.
+    /// </summary>
+    private bool Watching() => _watch?.Ask() ?? false;
+
+    // before a start, what happened unwatched is unknown; once it has settled, so is what happened before pactl subscribed
+    private void Missed() { lock (_lock) _changed = true; }
+
+    internal void SweepWatch() => _watch?.Sweep(); // tests
+
+    /// <summary>Whether a watcher runs now (tests).</summary>
+    internal bool WatchRunning => _watch?.Running ?? false;
+
+    public void Dispose() => _watch?.Dispose();
+
+    /// <summary><c>pactl subscribe</c> when this is Linux with pactl, or null: then the volume is read every 900 ms.</summary>
+    private static Func<Action<string>, Action, IDisposable?>? LinuxListen() =>
+        OperatingSystem.IsLinux() && Sh.Which("pactl") is { } pactl
+            // pactl translates its event lines ("Ereignis »change« auf Ziel #52"), as PulseDeckAudio's listings
+            ? (line, ended) => WithProbe(heard => DesktopNotifications.WatchLines(pactl, ["subscribe"], l => { heard(); line(l); }, ended,
+                "PhoneBox volume watch", cLocale: true), () => Sh.RunWithTimeout(2000, pactl, "info"), ProbeTries, ProbeEveryMs)
+            : null;
+
+    /// <summary>
+    /// Starts a watcher and, beside it, a client every <paramref name="everyMs"/> until the watcher writes its first line
+    /// (the new client, reported once it listens), at most <paramref name="tries"/> times or until it is stopped.
+    /// </summary>
+    internal static IDisposable? WithProbe(Func<Action, IDisposable?> start, Action probe, int tries, int everyMs)
+    {
+        var stop = new CancellationTokenSource();
+        var watch = start(() => { try { stop.Cancel(); } catch (ObjectDisposedException) { } });
+        if (watch is null) { stop.Dispose(); return null; }
+        var token = stop.Token;
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                for (var i = 0; i < tries && !token.IsCancellationRequested; i++)
+                {
+                    probe();
+                    await Task.Delay(everyMs, token);
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception) { } // a probe that failed: the watcher still counts after WatchSettleMs
+        });
+        return new Probed(watch, stop);
+    }
+
+    private sealed class Probed(IDisposable watch, CancellationTokenSource stop) : IDisposable
+    {
+        public void Dispose()
+        {
+            try { stop.Cancel(); } catch (ObjectDisposedException) { }
+            watch.Dispose();
+        }
+    }
+
+    /// <summary>A line of <c>pactl subscribe</c> about an output or the server (its default output); not clients or streams.</summary>
+    internal static bool IsPactlChange(string line) =>
+        line.Contains(" on sink #", StringComparison.Ordinal) || line.Contains(" on server", StringComparison.Ordinal);
+
     private static AudioSnapshot? Read()
     {
         if (OperatingSystem.IsMacOS())
@@ -238,8 +339,9 @@ public sealed partial class AudioControl
         }
         var vol2 = PercentRe().Match(Sh.Run("pactl", "get-sink-volume", "@DEFAULT_SINK@") ?? "");
         if (!vol2.Success) return null;
-        var muted = (Sh.Run("pactl", "get-sink-mute", "@DEFAULT_SINK@") ?? "").Contains("yes");
-        return new AudioSnapshot(int.Parse(vol2.Groups[1].Value), muted);
+        // a mute query that failed is a failed reading (read again soon), not "unmuted" kept until the next change
+        if (Sh.Run("pactl", "get-sink-mute", "@DEFAULT_SINK@") is not { } mute) return null;
+        return new AudioSnapshot(int.Parse(vol2.Groups[1].Value), mute.Contains("yes"));
     }
 
     [GeneratedRegex(@"Volume:\s*([\d.]+)(\s*\[MUTED\])?")] private static partial Regex WpctlRe();

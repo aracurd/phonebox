@@ -3,7 +3,7 @@ using Windows.Media.Control;
 namespace PhoneBox.Agent;
 
 /// <summary>Watches and controls the current Windows media session (Spotify, browsers, ...).</summary>
-public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
+public sealed class MediaMonitor(ILogger<MediaMonitor> log, ConfigStore? config = null) : BackgroundService
 {
     private GlobalSystemMediaTransportControlsSessionManager? _mgr;
     private volatile MediaSnapshot? _snap;
@@ -17,6 +17,21 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private volatile string? _selected;
 
     public AlbumArt? Art => _art.Current;
+
+    // which apps count (Settings › Now playing, #1826): read on every reading, so a change applies within a second
+    private MediaAppsConfig? Apps => config?.Get().MediaApps;
+    private static (string Key, string Name) Of(GlobalSystemMediaTransportControlsSession s) =>
+        (s.SourceAppUserModelId, MediaAppName.Friendly(s.SourceAppUserModelId));
+
+    /// <summary>Whether an app (its media session's id) counts for Now playing.</summary>
+    internal bool Counts(string id) => MediaApps.Counts(Apps, id, MediaAppName.Friendly(id));
+
+    /// <summary>The apps with a media session now, for Settings to offer (GET /api/media/apps, local only).</summary>
+    public IReadOnlyList<(string Key, string Name)> Players()
+    {
+        try { return _mgr?.GetSessions().Select(Of).DistinctBy(p => p.Key).ToList() ?? []; }
+        catch (Exception ex) { log.LogDebug("media players: {Msg}", ex.Message); return []; }
+    }
     public MediaSnapshot? Snapshot() => _snap;
     /// <summary>The same as Snapshot here: Windows hears about changes, it does not poll (see Unix/MediaMonitor).</summary>
     public MediaSnapshot? Peek() => _snap;
@@ -80,13 +95,25 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
     private GlobalSystemMediaTransportControlsSession? Shown()
     {
         if (_mgr is null) return null;
-        if (_selected is { } id)
-        {
-            var picked = _mgr.GetSessions().FirstOrDefault(x => x.SourceAppUserModelId == id);
-            if (picked is not null) return picked;
-            _selected = null; // the picked player closed: back to Windows' choice
-        }
-        return _mgr.GetCurrentSession();
+        var apps = Apps;
+        var current = _mgr.GetCurrentSession();
+        // every app counts and nothing is swiped: Windows' current session itself, the same path as before #1826
+        if (!MediaApps.Filters(apps) && _selected is null) return current;
+        var all = _mgr.GetSessions().ToList();
+        // the current session is the one returned where it is the pick: two sessions can share an app id, and Observe
+        // compares by reference
+        var i = MediaApps.Pick(apps, all.Select(Of).ToList(), _selected, current is null ? null : Of(current));
+        var picked = i == MediaApps.CurrentOne ? current : i >= 0 ? all[i] : null;
+        // the picked player closed, or no longer counts: back to Windows' choice among the ones that do
+        if (_selected is { } id && picked?.SourceAppUserModelId != id) _selected = null;
+        return picked; // null while only apps that don't count play: as if nothing played
+    }
+
+    /// <summary>The media sessions of the apps that count, in Windows' order.</summary>
+    private List<GlobalSystemMediaTransportControlsSession> Counted()
+    {
+        var apps = Apps;
+        return _mgr?.GetSessions().Where(x => MediaApps.Counts(apps, x.SourceAppUserModelId, MediaAppName.Friendly(x.SourceAppUserModelId))).ToList() ?? [];
     }
 
     /// <summary>Shows the next (step 1) or previous (step -1) player that has a media session, in Windows' order.</summary>
@@ -97,7 +124,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         string? previous;
         lock (_selectGate)
         {
-            var all = _mgr.GetSessions().ToList();
+            var all = Counted(); // a swipe steps over the apps that don't count
             if (all.Count < 2) return false;
             var now = Shown();
             var i = Math.Max(0, all.FindIndex(x => x.SourceAppUserModelId == now?.SourceAppUserModelId));
@@ -134,6 +161,16 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         var tl = s.GetTimelineProperties();
         var playing = pb.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
 
+        // the title and the timeline are read together, before the artwork can take a while
+        var sampledAt = System.Diagnostics.Stopwatch.GetTimestamp();
+        var rate = MediaTimeline.NormalizePlaybackRate(pb.PlaybackRate);
+        var elapsedMs = tl.LastUpdatedTime.Year > 2000
+            ? (DateTimeOffset.Now - tl.LastUpdatedTime).TotalMilliseconds
+            : 0;
+        var durMs = (long)Math.Max(0, (tl.EndTime - tl.StartTime).TotalMilliseconds);
+        var posMs = MediaTimeline.AdvancePositionMs((long)tl.Position.TotalMilliseconds, elapsedMs, playing, rate, durMs);
+        var timeline = StreamTimelines.Shared.Read(s.SourceAppUserModelId, props.Title, props.Artist, posMs, durMs, playing);
+
         var key = $"{s.SourceAppUserModelId}|{props.Title}|{props.Artist}";
         // Refresh after metadata events and while a new track's thumbnail is still settling.
         try
@@ -150,14 +187,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
         catch (Exception ex) { log.LogDebug("cover art: {Msg}", ex.Message); }
 
-        var players = _mgr!.GetSessions().ToList(); // for the "1 / 2" on Now playing and its swipe
-        var sampledAt = System.Diagnostics.Stopwatch.GetTimestamp();
-        var rate = MediaTimeline.NormalizePlaybackRate(pb.PlaybackRate);
-        var elapsedMs = tl.LastUpdatedTime.Year > 2000
-            ? (DateTimeOffset.Now - tl.LastUpdatedTime).TotalMilliseconds
-            : 0;
-        var durMs = (long)Math.Max(0, (tl.EndTime - tl.StartTime).TotalMilliseconds);
-        var posMs = MediaTimeline.AdvancePositionMs((long)tl.Position.TotalMilliseconds, elapsedMs, playing, rate, durMs);
+        var players = Counted(); // for the "1 / 2" on Now playing and its swipe: the apps that count
 
         _control = s; // the session Control/PauseAsync use is published with the snapshot that describes it
         _snap = new MediaSnapshot(
@@ -166,12 +196,13 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             Artist: props.Artist ?? "",
             Album: props.AlbumTitle ?? "",
             Playing: playing,
-            PosMs: posMs,
-            DurMs: durMs,
+            PosMs: timeline.PosMs,
+            DurMs: timeline.DurMs,
             ArtId: Art is null ? 0 : _art.Id,
             CanSeek: pb.Controls.IsPlaybackPositionEnabled,
             PlaybackRate: rate)
         {
+            PosKnown = timeline.PositionKnown,
             SampledAt = sampledAt, SourceId = s.SourceAppUserModelId,
             Players = players.Count, PlayerIndex = Math.Max(0, players.FindIndex(x => x.SourceAppUserModelId == s.SourceAppUserModelId)),
         };
@@ -182,8 +213,9 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
         var s = _control;
         if (s is null)
         {
-            // No session: send the media key instead (wakes up Spotify, for example).
-            if (action == "playpause") { Keys.Tap(Keys.VK_MEDIA_PLAY_PAUSE); return true; }
+            // No session: send the media key instead (wakes up Spotify, for example). Not while only apps that don't count
+            // have one: Windows would hand the key to one of them.
+            if (action == "playpause" && MediaApps.MediaKeyAllowed(Apps, Players())) { Keys.Tap(Keys.VK_MEDIA_PLAY_PAUSE); return true; }
             return false;
         }
         var ok = action switch
@@ -191,7 +223,7 @@ public sealed class MediaMonitor(ILogger<MediaMonitor> log) : BackgroundService
             "playpause" => await s.TryTogglePlayPauseAsync(),
             "next" => await s.TrySkipNextAsync(),
             "prev" => await s.TrySkipPreviousAsync(),
-            "seek" when ms is { } m => await s.TryChangePlaybackPositionAsync(TimeSpan.FromMilliseconds(m).Ticks),
+            "seek" when ms is { } m => await s.TryChangePlaybackPositionAsync(TimeSpan.FromMilliseconds(m + StreamTimelines.Shared.StartOf(s.SourceAppUserModelId)).Ticks),
             _ => false,
         };
         try { await Poll(); } catch { }

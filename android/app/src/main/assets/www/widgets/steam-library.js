@@ -221,6 +221,6 @@ W['steam-library'] = {
       return ok;
     }, 5000);
     const slow = every(30_000, () => tick(), 5000);
-    return { update: () => { (fast || !data ? tick : slow)(); render(); }, destroy: () => clearTimeout(armTimer) };
+    return { update: (kind) => { (fast || !data ? tick : slow)(); if (kind !== 'fast' || fast) render(); }, destroy: () => clearTimeout(armTimer) };
   },
 };

@@ -43,8 +43,11 @@ public sealed class MonitorAuditTests : IDisposable
         });
 
         // "Add calendar" in the settings creates entries with an empty name, so two unnamed feeds are the normal case
-        var cfg = Config(new { calendars = new[] { new { name = "", url = url + "work" }, new { name = "", url = url + "home" } } });
-        var monitor = new CalendarMonitor(cfg, NullLogger<CalendarMonitor>.Instance);
+        // the calendars are named by a public-looking host and sent on to the test server here: the real fetch refuses
+        // this computer, both as a literal address and in its handlers
+        var named = url.Replace("127.0.0.1", "calendar.test");
+        var cfg = Config(new { calendars = new[] { new { name = "", url = named + "work" }, new { name = "", url = named + "home" } } });
+        using var monitor = new CalendarMonitor(cfg, NullLogger<CalendarMonitor>.Instance) { Handler = new ToThisComputer() };
         var refresh = typeof(CalendarMonitor).GetMethod("Refresh", BindingFlags.Instance | BindingFlags.NonPublic)!;
         Task Refresh() => (Task)refresh.Invoke(monitor, [cfg.Get().Calendars, CancellationToken.None])!;
 
@@ -58,6 +61,16 @@ public sealed class MonitorAuditTests : IDisposable
         Assert.Equal(2, monitor.Snapshot().Errors.Count);
         Assert.Equal(2, monitor.Snapshot().Events.Count);
         Assert.Equal(["home", "work"], monitor.Snapshot().Events.Select(e => e.Title).Order());
+    }
+
+    /// <summary>Sends every request to 127.0.0.1, where the test server listens.</summary>
+    private sealed class ToThisComputer() : DelegatingHandler(new SocketsHttpHandler())
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            request.RequestUri = new UriBuilder(request.RequestUri!) { Host = "127.0.0.1" }.Uri;
+            return base.SendAsync(request, ct);
+        }
     }
 
     // ------------------------------------------------------------------ 2. charge guard

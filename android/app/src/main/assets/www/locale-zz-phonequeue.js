@@ -52,16 +52,16 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "pq.needsApp": "Ouvrez cette page dans l’application PhoneBox sur un téléphone Android pour voir sa file de lecture",
       "pq.updateApp": "Mettez à jour l’application PhoneBox sur ce téléphone pour voir sa file de lecture",
       "pq.off": "Activez « Afficher la musique du téléphone dans Lecture en cours » pour voir la file de lecture du téléphone",
-      "pq.nothing": "Rien ne joue sur le téléphone",
+      "pq.nothing": "Aucune lecture en cours sur le téléphone",
       "pq.noQueue": "L’application de musique du téléphone ne partage pas de file de lecture",
       "pq.queue": "File d’attente",
       "pq.failed": "L’application de musique du téléphone n’a pas lu ce titre"
     },
     "catalog": {
-      "Phone queue": "File du téléphone",
+      "Phone queue": "File d'attente du téléphone",
       "The play queue of the music app on this Android phone, such as Symfonium; tap a track to play it. Uses Show the phone's music in Now playing.": "La file de lecture de l’application de musique de ce téléphone Android, comme Symfonium ; touchez un titre pour le lire. Utilise Afficher la musique du téléphone dans Lecture en cours."
     },
-    "panel": {"Phone queue": "File du téléphone"}
+    "panel": {"Phone queue": "File d'attente du téléphone"}
   },
   "es": {
     "strings": {
@@ -257,19 +257,19 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
   },
   "ko": {
     "strings": {
-      "pq.needsApp": "재생 대기열을 보려면 Android 휴대전화의 PhoneBox 앱에서 이 페이지를 여세요",
-      "pq.updateApp": "재생 대기열을 보려면 이 휴대전화의 PhoneBox 앱을 업데이트하세요",
-      "pq.off": "휴대전화의 재생 대기열을 보려면 ‘휴대전화 음악을 ‘재생 중’에 표시’를 켜세요",
-      "pq.nothing": "휴대전화에서 재생 중인 것이 없습니다",
-      "pq.noQueue": "휴대전화의 음악 앱이 재생 대기열을 공유하지 않습니다",
+      "pq.needsApp": "재생 대기열을 보려면 Android 핸드폰의 PhoneBox 앱에서 이 페이지를 여세요",
+      "pq.updateApp": "재생 대기열을 보려면 이 핸드폰의 PhoneBox 앱을 업데이트하세요",
+      "pq.off": "핸드폰의 재생 대기열을 보려면 “휴대전화 음악을 ‘재생 중’에 표시”를 켜세요",
+      "pq.nothing": "핸드폰에서 재생 중인 것이 없습니다",
+      "pq.noQueue": "핸드폰의 음악 앱이 재생 대기열을 공유하지 않습니다",
       "pq.queue": "대기열",
-      "pq.failed": "휴대전화의 음악 앱이 그 곡을 재생하지 않았습니다"
+      "pq.failed": "핸드폰의 음악 앱이 그 곡을 재생하지 않았습니다"
     },
     "catalog": {
-      "Phone queue": "휴대전화 대기열",
-      "The play queue of the music app on this Android phone, such as Symfonium; tap a track to play it. Uses Show the phone's music in Now playing.": "이 Android 휴대전화의 음악 앱(예: Symfonium) 재생 대기열입니다. 곡을 탭하면 재생합니다. ‘휴대전화 음악을 ‘재생 중’에 표시’를 사용합니다."
+      "Phone queue": "핸드폰 대기열",
+      "The play queue of the music app on this Android phone, such as Symfonium; tap a track to play it. Uses Show the phone's music in Now playing.": "이 Android 핸드폰의 음악 앱(예: Symfonium) 재생 대기열입니다. 곡을 탭하면 재생합니다. “휴대전화 음악을 ‘재생 중’에 표시”를 사용합니다."
     },
-    "panel": {"Phone queue": "휴대전화 대기열"}
+    "panel": {"Phone queue": "핸드폰 대기열"}
   },
   "id": {
     "strings": {

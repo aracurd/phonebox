@@ -29,7 +29,7 @@ public sealed class TabCameraTests : IDisposable
     }
 
     private CameraFeeds Make(ConfigStore store, List<CameraSource>? started = null, bool supported = true) =>
-        new(store, NullLogger<CameraFeeds>.Instance, (_, source, _) =>
+        new(store, NullLogger<CameraFeeds>.Instance, (_, source, _, _) =>
         {
             started?.Add(source);
             throw new InvalidOperationException("a tab never starts ffmpeg");
@@ -253,7 +253,7 @@ public sealed class TabCameraTests : IDisposable
     {
         // config.json edited by hand: the same id was an RTSP camera a widget was showing
         var store = Store(desktop: true, kind: "rtsp");
-        using var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, _, _) => new Running(), () => _now, () => "ffmpeg",
+        using var feeds = new CameraFeeds(store, NullLogger<CameraFeeds>.Instance, (_, _, _, _) => new Running(), () => _now, () => "ffmpeg",
             timer: false, desktopSupported: true);
         var rtsp = File.ReadAllText(_path);
         Assert.Equal("starting", feeds.Frame(null, "p/t").State); // the RTSP feed runs, and holds the widget's request
@@ -295,7 +295,7 @@ public sealed class TabCameraTests : IDisposable
         var widgets = string.Join(",", rtsp.Concat(tabs).Select(id => $$$"""{"id":"{{{id}}}","type":"camera","x":0,"y":0,"w":4,"h":3,"options":{"camera":"{{{id}}}"}}"""));
         File.WriteAllText(_path, $$$"""{"cameras":{"desktop":true,"sources":[{{{sources}}}]},"pages":[{"id":"p","title":"P","widgets":[{{{widgets}}}]}]}""");
         var started = new List<CameraSource>();
-        using var feeds = new CameraFeeds(new ConfigStore(_path), NullLogger<CameraFeeds>.Instance, (_, source, _) =>
+        using var feeds = new CameraFeeds(new ConfigStore(_path), NullLogger<CameraFeeds>.Instance, (_, source, _, _) =>
         {
             started.Add(source);
             return new Running();

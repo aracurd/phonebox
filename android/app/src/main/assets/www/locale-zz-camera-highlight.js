@@ -1,0 +1,28 @@
+// Camera widget editor label: Highlight while a pushed value is on (#2480).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Highlight while a pushed value is on (empty = none)"} },
+  "tr": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Gönderilen bir değer açıkken vurgula (boş = yok)"} },
+  "de": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Hervorheben, während ein Push-Wert eingeschaltet ist (leer = keine)"} },
+  "fr": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Mettre en évidence tant qu’une valeur poussée est active (vide = aucune)"} },
+  "es": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Resaltar mientras un valor empujado está activado (vacío = ninguno)"} },
+  "it": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Evidenzia mentre un valore push è attivo (vuoto = nessuno)"} },
+  "pt": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Realçar enquanto um valor pushed estiver ligado (vazio = nenhum)"} },
+  "pt-BR": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Destacar enquanto um valor pushed estiver ligado (vazio = nenhum)"} },
+  "ro": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Evidențiază cât timp o valoare trimisă e activă (gol = niciuna)"} },
+  "nl": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Markeren terwijl een pushwaarde aan staat (leeg = geen)"} },
+  "pl": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Wyróżnij, gdy przesłana wartość jest włączona (pusta = brak)"} },
+  "ru": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Выделять, пока включено переданное значение (пусто = нет)"} },
+  "el": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Επισήμανση όσο μια τιμή που στάλθηκε είναι ενεργή (κενό = καμία)"} },
+  "vi": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Làm nổi bật khi một giá trị được đẩy đang bật (để trống = không)"} },
+  "zh": { "catalog": {"Highlight while a pushed value is on (empty = none)": "当某个推送值为开时高亮显示（留空 = 无）"} },
+  "ja": { "catalog": {"Highlight while a pushed value is on (empty = none)": "プッシュされた値がオンの間は強調表示 (空白 = なし)"} },
+  "ko": { "catalog": {"Highlight while a pushed value is on (empty = none)": "전송된 값이 켜져 있는 동안 강조 표시(비워 두면 사용 안 함)"} },
+  "id": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Sorot saat nilai yang didorong aktif (kosong = tidak ada)"} },
+  "th": { "catalog": {"Highlight while a pushed value is on (empty = none)": "เน้นขณะที่ค่าที่พุชเปิดอยู่ (ว่าง = ไม่ใช้)"} },
+  "uk": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Виділяти, поки надіслане значення увімкнене (порожнє = немає)"} },
+  "hi": { "catalog": {"Highlight while a pushed value is on (empty = none)": "जब तक कोई पुश मान चालू है, हाइलाइट करें (खाली = कोई नहीं)"} },
+  "cs": { "catalog": {"Highlight while a pushed value is on (empty = none)": "Zvýraznit, dokud je odeslaná hodnota zapnutá (prázdné = žádná)"} },
+  "ar": { "catalog": {"Highlight while a pushed value is on (empty = none)": "تمييز أثناء تشغيل قيمة مدفوعة (فارغ = لا شيء)"} },
+  "fa": { "catalog": {"Highlight while a pushed value is on (empty = none)": "برجسته کردن تا زمانی که یک مقدار ارسالی روشن است (خالی = هیچ‌کدام)"} },
+  "zh-Hant": { "catalog": {"Highlight while a pushed value is on (empty = none)": "當某個推送值為開啟時醒目顯示 (空=沒有)"} }
+}));

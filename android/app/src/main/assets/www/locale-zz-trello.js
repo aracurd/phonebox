@@ -38,7 +38,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Görev panosu",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Son tarihe göre Trello kartlarınız: gecikmiş, bugün ve sıradakiler; panosu, listesi ve etiketleriyle (salt okunur; bir Trello API anahtarı ve token gerekir, bkz. docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Gösterilecek panolar, ada göre, virgülle ayrılmış (boş = tümü)",
       "Show cards marked done": "Tamamlandı olarak işaretli kartları göster",
       "Show cards without a due date": "Son tarihi olmayan kartları göster",
@@ -65,7 +64,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Aufgabenboard",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Deine Trello-Karten nach Fälligkeit: überfällig, heute und demnächst, mit Board, Liste und Labels (nur lesend; braucht einen Trello-API-Schlüssel und ein Token, siehe docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Anzuzeigende Boards, nach Name, durch Kommas getrennt (leer = alle)",
       "Show cards marked done": "Als erledigt markierte Karten anzeigen",
       "Show cards without a due date": "Karten ohne Fälligkeitsdatum anzeigen",
@@ -84,7 +82,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.trello.removeKey": "Supprimer la clé enregistrée",
       "s.trello.removeToken": "Supprimer le jeton enregistré",
       "w.trello.title": "Tableau de tâches",
-      "w.trello.turnOn": "Activez Trello dans Réglages › Général",
+      "w.trello.turnOn": "Activez Trello dans Paramètres › Général",
       "w.trello.none": "Aucune carte à afficher",
       "w.trello.overdue": "{n} en retard",
       "w.trello.opening": "Ouverture sur le PC…",
@@ -92,11 +90,10 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Tableau de tâches",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Vos cartes Trello par échéance : en retard, aujourd'hui et à venir, avec leur tableau, leur liste et leurs étiquettes (lecture seule ; nécessite une clé d'API et un jeton Trello, voir docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Tableaux à afficher, par nom, séparés par des virgules (vide = tous)",
       "Show cards marked done": "Afficher les cartes marquées comme terminées",
       "Show cards without a due date": "Afficher les cartes sans échéance",
-      "Open cards on the PC (a tap opens the card in the computer's browser)": "Ouvrir les cartes sur le PC (un appui ouvre la carte dans le navigateur de l'ordinateur)",
+      "Open cards on the PC (a tap opens the card in the computer's browser)": "Ouvrir les cartes sur le PC (un toucher ouvre la carte dans le navigateur de l'ordinateur)",
       "a Trello card is due (today or overdue)": "une carte Trello arrive à échéance (aujourd'hui ou en retard)",
       "any board (or: work|home)": "n'importe quel tableau (ou : travail|maison)"
     }
@@ -119,7 +116,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Tablero de tareas",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Tus tarjetas de Trello por fecha de vencimiento: vencidas, de hoy y próximas, con su tablero, lista y etiquetas (solo lectura; necesita una clave de API y un token de Trello, ver docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Tableros a mostrar, por nombre, separados por comas (vacío = todos)",
       "Show cards marked done": "Mostrar las tarjetas marcadas como hechas",
       "Show cards without a due date": "Mostrar las tarjetas sin fecha de vencimiento",
@@ -146,7 +142,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Bacheca attività",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Le tue schede Trello per scadenza: scadute, di oggi e prossime, con bacheca, lista ed etichette (sola lettura; servono una chiave API e un token di Trello, vedi docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Bacheche da mostrare, per nome, separate da virgole (vuoto = tutte)",
       "Show cards marked done": "Mostra le schede segnate come completate",
       "Show cards without a due date": "Mostra le schede senza scadenza",
@@ -173,7 +168,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Quadro de tarefas",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Os seus cartões do Trello por data limite: em atraso, de hoje e próximos, com o quadro, a lista e as etiquetas (só leitura; precisa de uma chave de API e de um token do Trello, ver docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Quadros a mostrar, por nome, separados por vírgulas (vazio = todos)",
       "Show cards marked done": "Mostrar os cartões marcados como concluídos",
       "Show cards without a due date": "Mostrar os cartões sem data limite",
@@ -200,7 +194,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Quadro de tarefas",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Seus cartões do Trello por data de entrega: atrasados, de hoje e próximos, com quadro, lista e etiquetas (somente leitura; precisa de uma chave de API e de um token do Trello, veja docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Quadros a mostrar, por nome, separados por vírgulas (vazio = todos)",
       "Show cards marked done": "Mostrar os cartões marcados como concluídos",
       "Show cards without a due date": "Mostrar os cartões sem data de entrega",
@@ -227,7 +220,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Panou de sarcini",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Cardurile tale Trello după termen: întârziate, de azi și următoarele, cu panoul, lista și etichetele lor (doar citire; necesită o cheie API și un token Trello, vezi docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Panouri de afișat, după nume, separate prin virgule (gol = toate)",
       "Show cards marked done": "Afișează cardurile marcate ca finalizate",
       "Show cards without a due date": "Afișează cardurile fără termen",
@@ -254,7 +246,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Takenbord",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Je Trello-kaarten op vervaldatum: te laat, vandaag en binnenkort, met hun bord, lijst en labels (alleen lezen; vraagt een Trello-API-sleutel en -token, zie docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Te tonen borden, op naam, gescheiden door komma's (leeg = alle)",
       "Show cards marked done": "Kaarten tonen die als klaar zijn gemarkeerd",
       "Show cards without a due date": "Kaarten zonder vervaldatum tonen",
@@ -281,7 +272,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Tablica zadań",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Twoje karty z Trello według terminu: po terminie, na dziś i najbliższe, z tablicą, listą i etykietami (tylko odczyt; wymaga klucza API i tokenu Trello, zob. docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Tablice do pokazania, po nazwie, oddzielone przecinkami (puste = wszystkie)",
       "Show cards marked done": "Pokazuj karty oznaczone jako ukończone",
       "Show cards without a due date": "Pokazuj karty bez terminu",
@@ -308,7 +298,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Доска задач",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Ваши карточки Trello по сроку: просроченные, на сегодня и ближайшие, с доской, списком и метками (только чтение; нужны API-ключ и токен Trello, см. docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Какие доски показывать, по названию, через запятую (пусто = все)",
       "Show cards marked done": "Показывать карточки, отмеченные как выполненные",
       "Show cards without a due date": "Показывать карточки без срока",
@@ -335,7 +324,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Πίνακας εργασιών",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Οι κάρτες σας στο Trello κατά προθεσμία: εκπρόθεσμες, σήμερα και επόμενες, με πίνακα, λίστα και ετικέτες (μόνο ανάγνωση· χρειάζεται κλειδί API και token του Trello, δείτε docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Πίνακες προς εμφάνιση, κατά όνομα, χωρισμένοι με κόμμα (κενό = όλοι)",
       "Show cards marked done": "Εμφάνιση καρτών που έχουν σημειωθεί ως ολοκληρωμένες",
       "Show cards without a due date": "Εμφάνιση καρτών χωρίς προθεσμία",
@@ -362,7 +350,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Bảng công việc",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Các thẻ Trello của bạn theo hạn: quá hạn, hôm nay và sắp tới, kèm bảng, danh sách và nhãn (chỉ đọc; cần khóa API và mã thông báo Trello, xem docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Các bảng cần hiển thị, theo tên, cách nhau bằng dấu phẩy (để trống = tất cả)",
       "Show cards marked done": "Hiển thị thẻ đã đánh dấu hoàn thành",
       "Show cards without a due date": "Hiển thị thẻ không có hạn",
@@ -389,7 +376,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "任务看板",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "按截止日期列出你的 Trello 卡片：逾期、今天和即将到期，附带所在看板、列表和标签（只读；需要 Trello API 密钥和令牌，见 docs/TRELLO.md）。",
       "Boards to show, by name, separated by commas (empty = all)": "要显示的看板，按名称，用逗号分隔（留空 = 全部）",
       "Show cards marked done": "显示已标记为完成的卡片",
       "Show cards without a due date": "显示没有截止日期的卡片",
@@ -416,7 +402,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "タスクボード",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "期限順の Trello カード：期限切れ、今日、近日中のものを、ボード・リスト・ラベル付きで表示（読み取り専用。Trello の API キーとトークンが必要。docs/TRELLO.md を参照）。",
       "Boards to show, by name, separated by commas (empty = all)": "表示するボード（名前をカンマ区切り、空 = すべて）",
       "Show cards marked done": "完了済みのカードを表示",
       "Show cards without a due date": "期限のないカードを表示",
@@ -429,7 +414,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.trello.title": "Trello",
       "s.trello.enable": "Trello 연결 (작업 보드 위젯과 \"Trello 카드 마감\" 규칙용)",
-      "s.trello.hint": "읽기 전용: 에이전트는 작업 보드 위젯이나 켜진 규칙이 사용하는 동안에만 5분마다 나에게 배정된 열린 카드를 읽으며, Trello에서 아무것도 바꾸지 않습니다. 직접 만든 Power-Up의 API 키와 읽기 전용 토큰을 붙여 넣으세요. 이 값들은 쓰기 전용입니다: 이 페이지에 다시 표시되지 않으며, api.trello.com으로만 전송되고 휴대폰이나 로그로는 절대 가지 않습니다. 단계별 안내: docs/TRELLO.md.",
+      "s.trello.hint": "읽기 전용: 에이전트는 작업 보드 위젯이나 켜진 규칙이 사용하는 동안에만 5분마다 나에게 배정된 열린 카드를 읽으며, Trello에서 아무것도 바꾸지 않습니다. 직접 만든 Power-Up의 API 키와 읽기 전용 토큰을 붙여 넣으세요. 이 값들은 쓰기 전용입니다: 이 페이지에 다시 표시되지 않으며, api.trello.com으로만 전송되고 핸드폰이나 로그로는 절대 가지 않습니다. 단계별 안내: docs/TRELLO.md.",
       "s.trello.key": "API 키",
       "s.trello.token": "토큰",
       "s.trello.removeKey": "저장된 키 제거",
@@ -443,7 +428,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "작업 보드",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "마감일순 Trello 카드: 기한 지남, 오늘, 다가오는 카드를 보드·목록·라벨과 함께 표시 (읽기 전용, Trello API 키와 토큰 필요, docs/TRELLO.md 참고).",
       "Boards to show, by name, separated by commas (empty = all)": "표시할 보드, 이름으로, 쉼표로 구분 (비우면 전체)",
       "Show cards marked done": "완료로 표시된 카드 표시",
       "Show cards without a due date": "마감일 없는 카드 표시",
@@ -470,7 +454,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Papan tugas",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Kartu Trello Anda menurut tenggat: terlambat, hari ini, dan berikutnya, dengan papan, daftar, dan labelnya (hanya baca; perlu kunci API dan token Trello, lihat docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Papan yang ditampilkan, menurut nama, dipisahkan koma (kosong = semua)",
       "Show cards marked done": "Tampilkan kartu yang ditandai selesai",
       "Show cards without a due date": "Tampilkan kartu tanpa tenggat",
@@ -497,7 +480,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "บอร์ดงาน",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "การ์ด Trello ของคุณตามวันครบกำหนด: เลยกำหนด วันนี้ และถัดไป พร้อมบอร์ด รายการ และป้ายกำกับ (อ่านอย่างเดียว ต้องมีคีย์ API และโทเค็นของ Trello ดู docs/TRELLO.md)",
       "Boards to show, by name, separated by commas (empty = all)": "บอร์ดที่จะแสดง ตามชื่อ คั่นด้วยจุลภาค (ว่าง = ทั้งหมด)",
       "Show cards marked done": "แสดงการ์ดที่ทำเครื่องหมายว่าเสร็จแล้ว",
       "Show cards without a due date": "แสดงการ์ดที่ไม่มีวันครบกำหนด",
@@ -524,7 +506,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Дошка завдань",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Ваші картки Trello за строком: прострочені, на сьогодні й найближчі, з дошкою, списком і мітками (лише читання; потрібні API-ключ і токен Trello, див. docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Які дошки показувати, за назвою, через кому (порожньо = усі)",
       "Show cards marked done": "Показувати картки, позначені як виконані",
       "Show cards without a due date": "Показувати картки без строку",
@@ -551,7 +532,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "कार्य बोर्ड",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "नियत तारीख़ के अनुसार आपके Trello कार्ड: समय से पीछे, आज और आगे के, उनके बोर्ड, सूची और लेबल के साथ (केवल पढ़ना; Trello API कुंजी और टोकन चाहिए, देखें docs/TRELLO.md)।",
       "Boards to show, by name, separated by commas (empty = all)": "दिखाने वाले बोर्ड, नाम से, अल्पविराम से अलग (खाली = सभी)",
       "Show cards marked done": "पूरे किए गए कार्ड दिखाएँ",
       "Show cards without a due date": "बिना नियत तारीख़ वाले कार्ड दिखाएँ",
@@ -578,7 +558,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "Nástěnka úkolů",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "Vaše karty z Trella podle termínu: po termínu, dnes a brzy, s nástěnkou, seznamem a štítky (jen pro čtení; vyžaduje klíč API a token Trella, viz docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "Nástěnky k zobrazení, podle názvu, oddělené čárkami (prázdné = všechny)",
       "Show cards marked done": "Zobrazit karty označené jako hotové",
       "Show cards without a due date": "Zobrazit karty bez termínu",
@@ -605,7 +584,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "لوحة المهام",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "بطاقات Trello الخاصة بك حسب الموعد: المتأخرة واليوم والقادمة، مع لوحتها وقائمتها وتسمياتها (للقراءة فقط؛ تحتاج إلى مفتاح API ورمز من Trello، راجع docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "اللوحات المعروضة، بالاسم، مفصولة بفواصل (فارغ = الكل)",
       "Show cards marked done": "عرض البطاقات المعلَّمة كمنجزة",
       "Show cards without a due date": "عرض البطاقات بلا موعد",
@@ -632,7 +610,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "任務看板",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "依截止日期列出你的 Trello 卡片：逾期、今天和即將到期，附上所在看板、清單和標籤（唯讀；需要 Trello API 金鑰和權杖，請參閱 docs/TRELLO.md）。",
       "Boards to show, by name, separated by commas (empty = all)": "要顯示的看板，依名稱，以逗號分隔（留空 = 全部）",
       "Show cards marked done": "顯示已標記為完成的卡片",
       "Show cards without a due date": "顯示沒有截止日期的卡片",
@@ -659,7 +636,6 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     },
     "catalog": {
       "Task board": "تابلو کارها",
-      "Your Trello cards by due date: overdue, today and next, with their board, list and labels (read-only; needs a Trello API key and token, see docs/TRELLO.md).": "کارت‌های Trello شما به ترتیب سررسید: عقب‌افتاده، امروز و بعدی، همراه با تابلو، فهرست و برچسب‌هایشان (فقط خواندنی؛ نیازمند کلید API و توکن Trello، ببینید docs/TRELLO.md).",
       "Boards to show, by name, separated by commas (empty = all)": "تابلوهای نمایشی، با نام و جداشده با کاما (خالی = همه)",
       "Show cards marked done": "نمایش کارت‌های انجام‌شده",
       "Show cards without a due date": "نمایش کارت‌های بدون سررسید",

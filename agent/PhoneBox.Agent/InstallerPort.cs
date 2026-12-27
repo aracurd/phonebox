@@ -83,7 +83,7 @@ internal static class InstallerPort
     {
         if (!AgentEndpoint.Valid(port)) return "The local port must be " + AgentEndpoint.Rule;
         JsonObject settings;
-        AgentConfig current;
+        AgentConfig read, current;
         try
         {
             settings = File.Exists(configPath)
@@ -92,20 +92,35 @@ internal static class InstallerPort
                     CommentHandling = JsonCommentHandling.Skip,
                     AllowTrailingCommas = true,
                 }) as JsonObject ?? throw new JsonException("the settings are not a JSON object")
-                : [];
+                // a new file, as the defaults have it: a file without the trusted USB phones is taken for one an earlier
+                // version wrote (UsbTrust.Migrate)
+                : new JsonObject { ["trustedUsbSerials"] = new JsonArray() };
             // a name in another case would be read in place of the new one (case-insensitive, the last one wins)
             foreach (var key in settings.Select(p => p.Key).Where(k => k.Equals("port", StringComparison.OrdinalIgnoreCase)).ToList())
                 settings.Remove(key);
-            // as the agent reads them: a "lan": null or a Wi-Fi port out of range is put back first, as ConfigStore does
-            current = ConfigStore.Normalize(settings.Deserialize<AgentConfig>(ConfigStore.ReadOpts) ?? new());
+            // as the agent reads them, leaving out a value of the wrong type; the save gets them as read, so its own
+            // checks (two quota accounts with one label) see what the file holds rather than what normalizing keeps
+            read = ConfigLoad.Read(settings.ToJsonString()).Config;
+            // the Wi-Fi port the agent would use: a "lan": null or a port out of range is put back first, as ConfigStore does
+            current = ConfigStore.Normalize(ConfigLoad.Read(settings.ToJsonString()).Config);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or InvalidOperationException)
         {
             return $"Could not read the settings ({configPath}): {ex.Message}";
         }
         if (port == current.Lan.Port) return $"Port {port} is the Wi-Fi port (Settings › Wi-Fi): choose another one";
-        settings["port"] = port;
-        return new ConfigStore(configPath).Save(settings.ToJsonString());
+        // the settings as the agent read them, not the file's text: a hand-written value of the wrong type that the
+        // agent leaves out would fail the save's own check, and the save keeps the file as written first
+        // (config.json.unreadable) when it left something out
+        read.Port = port;
+        string json;
+        // a number the reader takes and the writer does not (1e400 is infinity): an error for setup, as any other
+        try { json = JsonSerializer.Serialize(read, ConfigStore.WriteOpts); }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or JsonException)
+        {
+            return $"Could not save the settings ({configPath}): {ex.Message}";
+        }
+        return new ConfigStore(configPath).Save(json);
     }
 
     private static bool TryPort(string text, out int port) =>

@@ -22,6 +22,24 @@ public static partial class UnixSystem
         return (f[3] + f[4], f.Sum());
     }
 
+    /// <summary>The same ticks for each logical processor, by its number from 0; empty when the system gives none.</summary>
+    internal static Dictionary<int, (long Idle, long Total)> CpuCoreTimes()
+    {
+        if (!OperatingSystem.IsMacOS()) return CpuCoreLoads.ParseProcStat(File.ReadLines("/proc/stat"));
+        var all = new Dictionary<int, (long, long)>();
+        if (host_processor_info(MacHost, 2 /* PROCESSOR_CPU_LOAD_INFO */, out var count, out var info, out var length) != 0) return all;
+        try
+        {
+            for (var i = 0; i < count && (i + 1) * 4 <= length; i++)
+            {
+                long At(int n) => unchecked((uint)Marshal.ReadInt32(info, (i * 4 + n) * sizeof(int))); // user, system, idle, nice
+                all[i] = (At(2), At(0) + At(1) + At(2) + At(3));
+            }
+        }
+        finally { _ = vm_deallocate(mach_task_self(), info, length * sizeof(int)); } // the kernel mapped it into this process
+        return all;
+    }
+
     private static (double Used, double Total) _mem;
     private static long _memAt;
     private static ulong _macMemTotal;
@@ -166,7 +184,8 @@ public static partial class UnixSystem
         return "CPU";
     }
 
-    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…); null on macOS.</summary>
+    /// <summary>CPU package temperature in °C from Linux hwmon (k10temp, zenpower, coretemp…) or the hottest core of
+    /// an older Intel processor whose coretemp has no package sensor; null on macOS.</summary>
     public static double? CpuTemp()
     {
         if (!OperatingSystem.IsLinux() || !Directory.Exists("/sys/class/hwmon")) return null;
@@ -176,9 +195,35 @@ public static partial class UnixSystem
             .Where(s => preferred.Contains(s.Name))
             .OrderBy(s => Array.IndexOf(preferred, s.Name));
         foreach (var (dir, _) in sensors)
-            if (double.TryParse(Sh.ReadFile(Path.Combine(dir, "temp1_input"))?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli))
-                return Math.Round(milli / 1000, 1);
+            if (ReadHwmonTemp(dir) is { } temp)
+                return temp;
         return null;
+    }
+
+    /// <summary>
+    /// One hwmon temperature in °C: the package reading when the driver has temp1_input (Intel Package id, AMD
+    /// Tctl/Tdie, acpitz), otherwise the hottest temp*_input. Older Xeons report no package sensor at all: coretemp
+    /// starts at temp2_input and labels each reading "Core N", the same case the LibreHardwareMonitor reader falls
+    /// back for on Windows.
+    /// </summary>
+    internal static double? ReadHwmonTemp(string dir)
+    {
+        static double? Celsius(string file) =>
+            double.TryParse(Sh.ReadFile(file)?.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var milli)
+                ? Math.Round(milli / 1000, 1) : null;
+
+        if (Celsius(Path.Combine(dir, "temp1_input")) is { } package) return package;
+        double? hottest = null;
+        try
+        {
+            // EnumerateFiles is lazy, so the whole loop is guarded: a hwmon folder that vanishes (a module reload, a hot-unplug)
+            // must give "no reading", not end the temperature loop, which has no restart.
+            foreach (var file in Directory.EnumerateFiles(dir, "temp*_input"))
+                if (Celsius(file) is { } temp && (hottest is null || temp > hottest))
+                    hottest = temp;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { } // DirectoryNotFoundException is an IOException
+        return hottest;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -194,6 +239,10 @@ public static partial class UnixSystem
     private static readonly uint MacHost = OperatingSystem.IsMacOS() ? mach_host_self() : 0;
 
     [DllImport("/usr/lib/libSystem.dylib")] private static extern uint mach_host_self();
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern uint mach_task_self();
+    [DllImport("/usr/lib/libSystem.dylib")] private static extern int vm_deallocate(uint task, nint address, nuint size);
+    [DllImport("/usr/lib/libSystem.dylib")]
+    private static extern int host_processor_info(uint host, int flavor, out uint processors, out nint info, out uint infoCount);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_statistics(uint host, int flavor, [In, Out] int[] info, ref int count);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_page_size(uint host, out nuint pageSize);
     [DllImport("/usr/lib/libSystem.dylib")] private static extern int host_statistics64(uint host, int flavor, [In, Out] int[] info, ref int count);
@@ -216,6 +265,37 @@ public static partial class UnixSystem
 internal sealed class RaplPower(string zone = "/sys/class/powercap/intel-rapl:0")
 {
     private (long Microjoules, long Timestamp)? _last;
+
+    /// <summary>
+    /// Linux RAPL energy counter accessibility: "available" when readable, "permission" when the file or directory
+    /// cannot be accessed by this user (CVE-2020-8694), or "unavailable" when no RAPL zone exists; null off Linux.
+    /// </summary>
+    public static string? Status(string zone = "/sys/class/powercap/intel-rapl:0")
+    {
+        if (!OperatingSystem.IsLinux()) return null;
+        return CheckStatus(zone);
+    }
+
+    public static bool HasTmpfilesRule(string path = "/etc/tmpfiles.d/phonebox-rapl.conf") =>
+        OperatingSystem.IsLinux() && File.Exists(path);
+
+    internal static string CheckStatus(string zone)
+    {
+        var path = Path.Combine(zone, "energy_uj");
+        try
+        {
+            using var _ = File.OpenRead(path);
+            return "available";
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return "permission";
+        }
+        catch (IOException)
+        {
+            return "unavailable";
+        }
+    }
 
     /// <summary>The watts since the previous read; null on the first read or when the counter can't be read.</summary>
     public double? Read(long timestamp)

@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox kan niet starten: poort {0} is door Windows gereserveerd. Een herstart van de computer maakt hem meestal vrij. Voer dit uit om de gereserveerde poorten te zien: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} is via USB aangesloten en wacht tot je hem vertrouwt. Klik om de instellingen te openen.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox kon het paneel op de telefoon niet openen. Controleer of de telefoon nog verbonden is en probeer het opnieuw.</value>
+    </data>
 </root>

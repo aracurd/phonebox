@@ -1,0 +1,30 @@
+// PhoneBox interface translations for Settings › Display › Finished message and its full-screen card (#2076). See
+// docs/DEVELOPMENT.md for the locale checks. Loads after locale-zz-night.js and uses its deep merge (check-release.py
+// parses the literal below).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"strings":{"s.display.finishStyle":"Finished message","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Full-screen card","panel.card.finished":"Finished","panel.card.needsInput":"Needs your input"}},
+  "tr": {"strings":{"s.display.finishStyle":"Bitti mesajı","s.display.finishStyle.banner":"Şerit","s.display.finishStyle.card":"Tam ekran kart","panel.card.finished":"Bitti","panel.card.needsInput":"Girdi bekliyor"}},
+  "de": {"strings":{"s.display.finishStyle":"Fertig-Meldung","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Vollbildkarte","panel.card.finished":"Fertig","panel.card.needsInput":"Wartet auf deine Eingabe"}},
+  "fr": {"strings":{"s.display.finishStyle":"Message de fin","s.display.finishStyle.banner":"Bannière","s.display.finishStyle.card":"Carte plein écran","panel.card.finished":"Terminé","panel.card.needsInput":"Attend votre réponse"}},
+  "es": {"strings":{"s.display.finishStyle":"Mensaje de fin","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Tarjeta a pantalla completa","panel.card.finished":"Terminado","panel.card.needsInput":"Necesita tu respuesta"}},
+  "it": {"strings":{"s.display.finishStyle":"Messaggio di fine","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Scheda a schermo intero","panel.card.finished":"Finito","panel.card.needsInput":"Serve una tua risposta"}},
+  "pt": {"strings":{"s.display.finishStyle":"Mensagem de fim","s.display.finishStyle.banner":"Faixa","s.display.finishStyle.card":"Cartão em ecrã inteiro","panel.card.finished":"Terminado","panel.card.needsInput":"Precisa da sua resposta"}},
+  "pt-BR": {"strings":{"s.display.finishStyle":"Mensagem de término","s.display.finishStyle.banner":"Faixa","s.display.finishStyle.card":"Cartão em tela cheia","panel.card.finished":"Concluído","panel.card.needsInput":"Precisa da sua resposta"}},
+  "ro": {"strings":{"s.display.finishStyle":"Mesajul de încheiere","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Card pe tot ecranul","panel.card.finished":"Gata","panel.card.needsInput":"Așteaptă răspunsul tău"}},
+  "nl": {"strings":{"s.display.finishStyle":"Klaar-melding","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Kaart op volledig scherm","panel.card.finished":"Klaar","panel.card.needsInput":"Wacht op je invoer"}},
+  "pl": {"strings":{"s.display.finishStyle":"Komunikat o zakończeniu","s.display.finishStyle.banner":"Baner","s.display.finishStyle.card":"Karta na cały ekran","panel.card.finished":"Zakończono","panel.card.needsInput":"Czeka na Twoją odpowiedź"}},
+  "ru": {"strings":{"s.display.finishStyle":"Сообщение о завершении","s.display.finishStyle.banner":"Баннер","s.display.finishStyle.card":"Карточка на весь экран","panel.card.finished":"Готово","panel.card.needsInput":"Ждёт вашего ответа"}},
+  "el": {"strings":{"s.display.finishStyle":"Μήνυμα ολοκλήρωσης","s.display.finishStyle.banner":"Λωρίδα","s.display.finishStyle.card":"Κάρτα πλήρους οθόνης","panel.card.finished":"Ολοκληρώθηκε","panel.card.needsInput":"Περιμένει την απάντησή σας"}},
+  "vi": {"strings":{"s.display.finishStyle":"Thông báo kết thúc","s.display.finishStyle.banner":"Biểu ngữ","s.display.finishStyle.card":"Thẻ toàn màn hình","panel.card.finished":"Đã xong","panel.card.needsInput":"Cần bạn phản hồi"}},
+  "zh": {"strings":{"s.display.finishStyle":"结束提示","s.display.finishStyle.banner":"横幅","s.display.finishStyle.card":"全屏卡片","panel.card.finished":"已完成","panel.card.needsInput":"需要你的输入"}},
+  "ja": {"strings":{"s.display.finishStyle":"終了メッセージ","s.display.finishStyle.banner":"バナー","s.display.finishStyle.card":"全画面カード","panel.card.finished":"完了","panel.card.needsInput":"入力が必要です"}},
+  "ko": {"strings":{"s.display.finishStyle":"완료 메시지","s.display.finishStyle.banner":"배너","s.display.finishStyle.card":"전체 화면 카드","panel.card.finished":"완료","panel.card.needsInput":"입력이 필요합니다"}},
+  "id": {"strings":{"s.display.finishStyle":"Pesan selesai","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Kartu layar penuh","panel.card.finished":"Selesai","panel.card.needsInput":"Perlu masukan Anda"}},
+  "th": {"strings":{"s.display.finishStyle":"ข้อความเสร็จสิ้น","s.display.finishStyle.banner":"แบนเนอร์","s.display.finishStyle.card":"การ์ดเต็มหน้าจอ","panel.card.finished":"เสร็จสิ้น","panel.card.needsInput":"ต้องการข้อมูลจากคุณ"}},
+  "uk": {"strings":{"s.display.finishStyle":"Повідомлення про завершення","s.display.finishStyle.banner":"Банер","s.display.finishStyle.card":"Картка на весь екран","panel.card.finished":"Готово","panel.card.needsInput":"Чекає на вашу відповідь"}},
+  "hi": {"strings":{"s.display.finishStyle":"समाप्ति संदेश","s.display.finishStyle.banner":"बैनर","s.display.finishStyle.card":"पूरी स्क्रीन वाला कार्ड","panel.card.finished":"पूरा हुआ","panel.card.needsInput":"आपके इनपुट की ज़रूरत है"}},
+  "cs": {"strings":{"s.display.finishStyle":"Zpráva o dokončení","s.display.finishStyle.banner":"Banner","s.display.finishStyle.card":"Karta na celou obrazovku","panel.card.finished":"Hotovo","panel.card.needsInput":"Čeká na váš vstup"}},
+  "ar": {"strings":{"s.display.finishStyle":"رسالة الانتهاء","s.display.finishStyle.banner":"شريط","s.display.finishStyle.card":"بطاقة بملء الشاشة","panel.card.finished":"انتهى","panel.card.needsInput":"بحاجة إلى ردك"}},
+  "zh-Hant": {"strings":{"s.display.finishStyle":"結束提示","s.display.finishStyle.banner":"橫幅","s.display.finishStyle.card":"全螢幕卡片","panel.card.finished":"已完成","panel.card.needsInput":"需要你的輸入"}},
+  "fa": {"strings":{"s.display.finishStyle":"پیام پایان","s.display.finishStyle.banner":"نوار","s.display.finishStyle.card":"کارت تمام‌صفحه","panel.card.finished":"تمام شد","panel.card.needsInput":"منتظر پاسخ شماست"}}
+}));

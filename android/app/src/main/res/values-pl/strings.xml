@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s nie zaakceptował kodu: działa on tylko raz i przez 5 minut. Rozpocznij ponownie parowanie na komputerze.</string>
     <string name="pair_failed_answer">%1$s odpowiedział %2$d .</string>
     <string name="pair_failed_certificate">Komputer ma inny certyfikat niż kod QR. Rozpocznij parowanie ponownie.</string>
+    <string name="pair_paste">Wklej link do parowania</string>
+    <string name="pair_paste_empty">W schowku nie ma linku do parowania. Na komputerze wybierz “Skopiuj link do parowania”, wyślij link na ten telefon, skopiuj go tutaj i spróbuj ponownie.</string>
+    <string name="pair_paste_invalid">Schowek nie zawiera pełnego linku do parowania PhoneBox. Skopiuj cały link jeszcze raz i spróbuj ponownie.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Panel nie może działać na tym telefonie: Android nie zdołał uruchomić WebView. Niektóre telefony z Androidem 5 nie obsługują wersji WebView, których potrzebuje PhoneBox.</string>
     <string name="bridge_title">Most telefonu</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Połączenia, wiadomości i powiadomienia aplikacji pojawiają się na Macu wraz z tekstem. Wybierz poszczególne aplikacje lub włącz Wszystkie aplikacje. Włącz też powiadomienia z telefonu w ustawieniach mostu na Macu.</string>
     <string name="bridge_media_switch">Pokazuj muzykę z telefonu w Teraz odtwarzane</string>
     <string name="bridge_media_help">Utwór odtwarzany na tym telefonie pojawia się w widżecie Teraz odtwarzane, gdy komputer nic nie gra, a przyciski widżetu nim sterują. Nigdy nie opuszcza telefonu. Wymaga dostępu do powiadomień.</string>
+    <string name="bridge_badges_switch">Pokazuj plakietki powiadomień w widżecie Aplikacje</string>
+    <string name="bridge_badges_help">Każda aplikacja w widżecie Aplikacje pokazuje oczekujące powiadomienia jako kropkę lub liczbę, która znika, gdy je przeczytasz lub usuniesz. Są tylko liczone: ich treść nie jest zapisywana, a liczby nigdy nie opuszczają telefonu. Wymaga dostępu do powiadomień. Następnie wybierz Kropka lub Liczba w opcji Plakietki powiadomień widżetu.</string>
     <string name="bridge_access_missing">Dostęp do powiadomień nie jest jeszcze dozwolony. PhoneBox potrzebuje go, aby widzieć Twoje powiadomienia.</string>
     <string name="bridge_access_granted">Dostęp do powiadomień jest dozwolony.</string>
     <string name="bridge_access_button">Zezwól na dostęp do powiadomień</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">Ostatnie powiadomienie nie dotarło na Maca; jest przechowywane przez dwie minuty</string>
     <string name="bridge_access_idle">Dostęp do powiadomień jest dozwolony, ale Android nie uruchomił jeszcze nasłuchu. Otwórz ten ekran ponownie lub sprawdź ustawienie baterii PhoneBox.</string>
     <string name="no_clock_app">Nie znaleziono aplikacji zegara</string>
+    <string name="safe_graphics_on">PhoneBox zawiesił się dwa razy w ciągu 15 minut, prawdopodobnie przez sterownik grafiki tego telefonu. Teraz używa bezpiecznej grafiki (bez rozmycia i efektów szkła). Możesz to zmienić w sekcji Grafika w przeglądzie stron.</string>
+    <string name="safe_graphics_software">PhoneBox teraz rysuje panel programowo, co może być wolniejsze: zawiesił się ponownie z wyłączonymi efektami, prawdopodobnie przez sterownik grafiki tego telefonu. Możesz to zmienić w sekcji Grafika w przeglądzie stron.</string>
+    <string name="conn_direct_wifi_standby">Zezwalaj na uśpienie ekranu, gdy agent przestanie odpowiadać przez Wi-Fi</string>
+    <string name="bridge_players_title">Kolejność odtwarzaczy</string>
+    <string name="bridge_players_help">Wybierz kolejność ikon odtwarzaczy w Teraz odtwarzane. Możesz też przytrzymać i przeciągnąć ikonę bezpośrednio na panelu.</string>
+    <string name="bridge_players_empty">Nie znaleziono odtwarzaczy multimediów na tym telefonie.</string>
+    <string name="bridge_players_reset">Przywróć kolejność</string>
+    <string name="bridge_players_up">Przesuń %1$s w górę</string>
+    <string name="bridge_players_down">Przesuń %1$s w dół</string>
+    <string name="conn_local_weather">Pogoda według lokalizacji telefonu</string>
+    <string name="conn_local_weather_hint">Gdy panel jest otwarty, przybliżona lokalizacja trafia do Open-Meteo. Jeśli jest niedostępna, używane jest zapisane miasto.</string>
+    <string name="weather_here">Bieżąca lokalizacja</string>
 </resources>

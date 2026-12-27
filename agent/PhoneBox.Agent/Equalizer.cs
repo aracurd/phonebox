@@ -406,12 +406,16 @@ public sealed class AudioEqualizer
         try
         {
             using var doc = JsonDocument.Parse(pwDump);
+            if (doc.RootElement.ValueKind != JsonValueKind.Array) return null;
             foreach (var item in doc.RootElement.EnumerateArray())
             {
-                if (item.TryGetProperty("type", out var type) && type.GetString() == "PipeWire:Interface:Node"
-                    && item.TryGetProperty("info", out var info) && info.TryGetProperty("props", out var props)
-                    && props.TryGetProperty("node.name", out var name) && name.GetString() == SinkName)
-                    return item.GetProperty("id").GetInt32();
+                if (item.ValueKind == JsonValueKind.Object
+                    && item.TryGetProperty("type", out var type) && type.ValueKind == JsonValueKind.String && type.GetString() == "PipeWire:Interface:Node"
+                    && item.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object
+                    && info.TryGetProperty("props", out var props) && props.ValueKind == JsonValueKind.Object
+                    && props.TryGetProperty("node.name", out var name) && name.ValueKind == JsonValueKind.String && name.GetString() == SinkName
+                    && item.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number && id.TryGetInt32(out var nodeId))
+                    return nodeId;
             }
         }
         catch { }
@@ -447,7 +451,7 @@ public sealed class AudioEqualizer
                     $"{{ type = builtin name = eq{side}{i} label = bq_peaking control = {{ \"Freq\" = {Freqs[i]} \"Q\" = {Q:0.00} \"Gain\" = {gains[i]:0.0} }} }}"));
                 if (i > 0) links.Add($"{{ output = \"eq{side}{i - 1}:Out\" input = \"eq{side}{i}:In\" }}");
             }
-        var tgt = target is null ? "" : $" target.object = \"{target.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
+        var tgt = target is null || target.Any(char.IsControl) ? "" : $" target.object = \"{target.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
         return $$"""
             # Written by PhoneBox for its Equalizer widget; it is rewritten whenever the equalizer starts.
             context.properties = { log.level = 0 }

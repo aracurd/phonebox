@@ -133,6 +133,30 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             UpdateService.AssetName("https://github.com/ersinkoc/phonebox/releases/download/v0.9.9/PhoneBoxAgent-0.9.9-win-x64.zip"));
     }
 
+    [Theory]
+    [InlineData("linux-x64")]
+    [InlineData("linux-arm64")]
+    public void TheLinuxTarballIsNotTakenForTheZipTheAgentUpdatesFrom(string rid)
+    {
+        // releases carry a .tar.gz next to each Linux zip (#1936), listed before it here; the updater unpacks only zips
+        using var doc = JsonDocument.Parse($$"""
+            { "tag_name": "v1.0.0", "html_url": "https://example.invalid", "assets": [
+              { "name": "PhoneBoxAgent-1.0.0-{{rid}}.tar.gz", "browser_download_url": "https://example.invalid/PhoneBoxAgent-1.0.0-{{rid}}.tar.gz" },
+              { "name": "PhoneBoxAgent-1.0.0-{{rid}}.zip", "browser_download_url": "https://example.invalid/PhoneBoxAgent-1.0.0-{{rid}}.zip" } ] }
+            """);
+        Assert.Equal($"PhoneBoxAgent-1.0.0-{rid}.zip", UpdateService.AssetName(UpdateService.SelectAssets(doc.RootElement, rid).AgentZip!));
+    }
+
+    [Fact]
+    public void AReleaseWithOnlyATarballHasNoAgentUpdate()
+    {
+        using var doc = JsonDocument.Parse("""
+            { "tag_name": "v1.0.0", "html_url": "https://example.invalid", "assets": [
+              { "name": "PhoneBoxAgent-1.0.0-linux-x64.tar.gz", "browser_download_url": "https://example.invalid/PhoneBoxAgent-1.0.0-linux-x64.tar.gz" } ] }
+            """);
+        Assert.Null(UpdateService.SelectAssets(doc.RootElement, "linux-x64").AgentZip);
+    }
+
     [Fact]
     public void AReleaseWithoutAChecksumFileHasNoSums()
     {
@@ -669,6 +693,83 @@ b47da3d09583268d7bacef2d4375555313bf455af8a3ab16fd4d7ee95082826e  PhoneBoxAgent-
             Assert.False(File.Exists(Path.Combine(dir, "PhoneBoxAgent-1.0.0.zip")));
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Fact]
+    public async Task AReleaseWithoutAChecksumFileInstallsNothing()
+    {
+        var dir = Directory.CreateTempSubdirectory("phonebox-upd-nosums-").FullName;
+        try
+        {
+            var cfg = new ConfigStore(Path.Combine(dir, "cfg.json"));
+            var adb = new AdbReverse(cfg, NullLogger<AdbReverse>.Instance);
+            var svc = new UpdateService(cfg, adb, new NoopLifetime(), NullLogger<UpdateService>.Instance) { DownloadsDir = dir };
+            var requests = new CountingHandler();
+            typeof(UpdateService).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(svc, new HttpClient(requests));
+            using var doc = JsonDocument.Parse("""
+                { "tag_name": "v99.0.0", "html_url": "https://example.invalid", "assets": [
+                  { "name": "PhoneBoxAgent-99.0.0-win-x64.zip", "browser_download_url": "https://example.invalid/PhoneBoxAgent-99.0.0-win-x64.zip" },
+                  { "name": "PhoneBox-99.0.0.apk", "browser_download_url": "https://example.invalid/PhoneBox-99.0.0.apk" } ] }
+                """);
+            var release = UpdateService.SelectAssets(doc.RootElement, "win-x64");
+            Assert.NotNull(release.AgentZip);
+            Assert.Null(release.Sums);
+            typeof(UpdateService).GetField("_latest", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(svc, release);
+            var download = typeof(UpdateService).GetMethod("VerifiedDownloadAsync", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            // the agent itself and the phone app alike: refused before anything is downloaded
+            foreach (var (url, name) in new[] { (release.AgentZip!, "PhoneBoxAgent-99.0.0.zip"), (release.Apk!, "PhoneBox-99.0.0.apk") })
+            {
+                var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => (Task<string>)download.Invoke(svc, [url, name, CancellationToken.None])!);
+                Assert.Contains("SHA256SUMS", ex.Message);
+                Assert.False(File.Exists(Path.Combine(dir, name)));
+            }
+            Assert.Equal(0, requests.Count);
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    [Theory]
+    [InlineData("https://github.com/a/b/releases/download/v1/..%2Fescaped.txt")]
+    [InlineData("https://github.com/a/b/releases/download/v1/..%5Cescaped.txt")]
+    [InlineData("https://github.com/a/b/releases/download/v1/..")]
+    public void AssetNameRefusesPathTraversal(string url) =>
+        Assert.Throws<InvalidOperationException>(() => UpdateService.AssetName(url));
+
+    [Theory]
+    [InlineData("../escaped.txt")]
+    [InlineData("..\\escaped.txt")]
+    [InlineData("sub/file.apk")]
+    [InlineData("..")]
+    [InlineData("")]
+    public async Task DownloadAsyncRefusesTraversalFileNames(string name)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "pb-upd-trav-" + Guid.NewGuid().ToString("N"));
+        var downloads = Path.Combine(dir, "updates");
+        Directory.CreateDirectory(downloads);
+        try
+        {
+            var cfg = new ConfigStore(Path.Combine(dir, "config.json"));
+            var svc = new UpdateService(cfg, new AdbReverse(cfg, NullLogger<AdbReverse>.Instance),
+                new NoopLifetime(), NullLogger<UpdateService>.Instance) { DownloadsDir = downloads };
+            var requests = new CountingHandler();
+            typeof(UpdateService).GetField("_http", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(svc, new HttpClient(requests));
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.DownloadAsync("https://example.com/PhoneBox-1.0.0.apk", name, CancellationToken.None));
+            Assert.Equal(0, requests.Count);
+            Assert.False(File.Exists(Path.Combine(dir, "escaped.txt")));
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    private sealed class CountingHandler : HttpMessageHandler
+    {
+        public int Count;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Interlocked.Increment(ref Count);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent("not checked"u8.ToArray()) });
+        }
     }
 
     private sealed class StallingHandler : HttpMessageHandler

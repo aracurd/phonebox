@@ -42,6 +42,89 @@ public sealed class ShTests
         }
     }
 
+    [Fact]
+    public void ARunCancelledBeforeItStartsDoesNotStartTheTool()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "phonebox-sh-" + Guid.NewGuid().ToString("N"));
+        var (tool, args) = Touching(path);
+        try
+        {
+            Assert.Null(Sh.RunWithTimeout(8000, new CancellationToken(canceled: true), tool, args));
+            Assert.False(File.Exists(path));
+            Assert.NotNull(Sh.RunWithTimeout(8000, CancellationToken.None, tool, args));
+            Assert.True(File.Exists(path));
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
+    public async Task ARunningToolIsStoppedWhenItsRunIsCancelled()
+    {
+        var path = Path.Combine(Path.GetTempPath(), "phonebox-sh-" + Guid.NewGuid().ToString("N"));
+        using var cancel = new CancellationTokenSource();
+        var (tool, args) = Sleeping(path);
+        var run = Task.Run(() => Sh.RunWithTimeout(20000, cancel.Token, tool, args));
+        try
+        {
+            var pid = await ReadPid(path + ".ready"); // the tool is running
+            cancel.Cancel();
+            // well before its own 20 s limit
+            Assert.Same(run, await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(8))));
+            Assert.Null(await run);
+            Assert.True(Gone(pid));
+        }
+        finally
+        {
+            cancel.Cancel();
+            try { await run.WaitAsync(TimeSpan.FromSeconds(25)); } catch (TimeoutException) { }
+            File.Delete(path + ".ready");
+        }
+    }
+
+    // writes its process id once it runs, then sleeps for 30 s
+    private static (string Tool, string[] Args) Sleeping(string path)
+    {
+        if (!OsWindows) return ("/bin/sh", ["-c", "echo $$ > \"$1.ready\"; exec /bin/sleep 30", "phonebox-test", path]);
+        var script = $"[IO.File]::WriteAllText('{path.Replace("'", "''")}.ready', [string]$PID); Start-Sleep -Seconds 30";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        return (Cmd, ["/d", "/c", "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]);
+    }
+
+    private static async Task<int> ReadPid(string path)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            try
+            {
+                if (File.Exists(path) && int.TryParse(File.ReadAllText(path).Trim(), out var pid) && pid > 0) return pid;
+            }
+            catch (IOException) { } // still being written
+            await Task.Delay(25, limit.Token);
+        }
+    }
+
+    private static bool Gone(int pid)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(pid);
+            return process.WaitForExit(5000);
+        }
+        catch (ArgumentException) { return true; } // no such process
+    }
+
+    private static bool OsWindows => OperatingSystem.IsWindows();
+    private static string Cmd => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "cmd.exe");
+
+    private static (string Tool, string[] Args) Touching(string path)
+    {
+        if (!OsWindows) return ("/bin/sh", ["-c", ": > \"$1\"", "phonebox-test", path]);
+        var script = $"[IO.File]::WriteAllText('{path.Replace("'", "''")}', '')";
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+        return (Cmd, ["/d", "/c", "powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]);
+    }
+
     private static (string Tool, string[] Args) HoldingProcess(string path)
     {
         if (OperatingSystem.IsWindows())

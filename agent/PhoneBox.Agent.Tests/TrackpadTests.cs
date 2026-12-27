@@ -14,6 +14,7 @@ using Xunit;
 
 namespace PhoneBox.Agent.Tests;
 
+[Collection("Mouse sink")] // shares KeySender.TestMouseSink with ScreenControlTests
 public class TrackpadTests : IDisposable
 {
     private readonly List<KeySender.MouseCall> _calls = [];
@@ -123,23 +124,23 @@ public class TrackpadTests : IDisposable
     {
         var opts = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         var emptyConfig = new AgentConfig();
-        Assert.False(TrackpadHandler.IsAllowed(emptyConfig));
+        Assert.False(TrackpadHandler.IsAllowed(emptyConfig, CameraRoute.Local));
 
         var disabledPageConfig = JsonSerializer.Deserialize<AgentConfig>(
             """{"pages":[{"enabled":false,"widgets":[{"type":"trackpad","options":{"control":true}}]}]}""", opts)!;
-        Assert.False(TrackpadHandler.IsAllowed(disabledPageConfig));
+        Assert.False(TrackpadHandler.IsAllowed(disabledPageConfig, CameraRoute.Local));
 
         var controlOffConfig = JsonSerializer.Deserialize<AgentConfig>(
             """{"pages":[{"enabled":true,"widgets":[{"type":"trackpad","options":{"control":false}}]}]}""", opts)!;
-        Assert.False(TrackpadHandler.IsAllowed(controlOffConfig));
+        Assert.False(TrackpadHandler.IsAllowed(controlOffConfig, CameraRoute.Local));
 
         var controlMissingConfig = JsonSerializer.Deserialize<AgentConfig>(
             """{"pages":[{"enabled":true,"widgets":[{"type":"trackpad"}]}]}""", opts)!;
-        Assert.False(TrackpadHandler.IsAllowed(controlMissingConfig));
+        Assert.False(TrackpadHandler.IsAllowed(controlMissingConfig, CameraRoute.Local));
 
         var allowedConfig = JsonSerializer.Deserialize<AgentConfig>(
             """{"pages":[{"enabled":true,"widgets":[{"type":"trackpad","options":{"control":true}}]}]}""", opts)!;
-        Assert.True(TrackpadHandler.IsAllowed(allowedConfig));
+        Assert.True(TrackpadHandler.IsAllowed(allowedConfig, CameraRoute.Local));
     }
 
     [Fact]

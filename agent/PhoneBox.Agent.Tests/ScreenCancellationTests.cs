@@ -39,7 +39,7 @@ public static class ScreenCancellationFixture
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
-        var sync = new ScreenSynchronizer(() => true, async (_, _, ct) =>
+        var sync = new ScreenSynchronizer(_ => true, async (_, _, ct) =>
         {
             if (++calls == 1) { entered.TrySetResult(); await release.Task.WaitAsync(ct); }
         });
@@ -72,7 +72,7 @@ public static class ScreenCancellationFixture
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var held = false;
-        var sync = new ScreenSynchronizer(() => locked, async (device, state, ct) =>
+        var sync = new ScreenSynchronizer(_ => locked, async (device, state, ct) =>
         {
             calls.Add(device + ":" + state);
             if (device != "second" || !state || held) return;
@@ -105,7 +105,7 @@ public static class ScreenCancellationFixture
         var calls = 0;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sync = new ScreenSynchronizer(() => false, async (_, _, ct) =>
+        var sync = new ScreenSynchronizer(_ => false, async (_, _, ct) =>
         {
             calls++;
             if (calls != 2) return;
@@ -143,7 +143,7 @@ public static class ScreenCancellationFixture
         var calls = 0;
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var sync = new ScreenSynchronizer(() => locked, async (_, state, ct) =>
+        var sync = new ScreenSynchronizer(_ => locked, async (_, state, ct) =>
         {
             calls++;
             phone = state;

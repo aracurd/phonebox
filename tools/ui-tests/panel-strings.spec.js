@@ -5,7 +5,10 @@ const fs = require('fs');
 const path = require('path');
 
 const WWW = path.join(__dirname, '..', '..', 'android', 'app', 'src', 'main', 'assets', 'www');
-const FILES = ['main.js', ...fs.readdirSync(path.join(WWW, 'widgets')).filter((f) => f.endsWith('.js')).map((f) => `widgets/${f}`)];
+// a widget file, or a widget family's folder with its own scripts
+const scripts = (dir) => fs.readdirSync(path.join(WWW, dir), { withFileTypes: true }).flatMap((e) =>
+  e.isDirectory() ? scripts(`${dir}/${e.name}`) : e.name.endsWith('.js') ? [`${dir}/${e.name}`] : []);
+const FILES = ['main.js', ...scripts('widgets')];
 const LIT = String.raw`'((?:[^'\\\n]|\\.)*)'`;
 const unquote = (s) => s.replace(/\\'/g, "'");
 

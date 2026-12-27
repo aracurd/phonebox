@@ -1,0 +1,419 @@
+{
+  "_about": "Answers of an Unraid 7.4.1 server (API 4.37.15) to a Viewer key, recorded on 2026-12-19 with every name changed. That server keeps all its storage in two pools (one SSD, one HDD) and has no array disk; \"made\" holds answers built from the API schema and source for what it has not: array and parity disks, a spun-down disk, a disabled disk, a pool of two devices, a parity check under way, warnings and alerts.",
+  "recorded": {
+    "info": {
+      "data": {
+        "info": {
+          "os": {
+            "hostname": "Tower",
+            "uptime": "2026-12-17T17:14:53.285Z"
+          },
+          "versions": {
+            "core": {
+              "unraid": "7.4.1"
+            }
+          }
+        }
+      }
+    },
+    "array": {
+      "data": {
+        "array": {
+          "state": "STARTED",
+          "capacity": {
+            "kilobytes": {
+              "free": "0",
+              "used": "0",
+              "total": "0"
+            },
+            "disks": {
+              "free": "30",
+              "used": "0",
+              "total": "30"
+            }
+          },
+          "parityCheckStatus": {
+            "status": "NEVER_RUN",
+            "progress": 0,
+            "errors": null,
+            "date": null,
+            "duration": null,
+            "speed": "0",
+            "running": null,
+            "paused": null,
+            "correcting": null
+          },
+          "parities": [],
+          "disks": [],
+          "caches": [
+            {
+              "name": "cache",
+              "idx": 30,
+              "type": "CACHE",
+              "status": "DISK_OK",
+              "temp": 32,
+              "numErrors": 0,
+              "size": 976761560,
+              "fsSize": 999715369,
+              "fsUsed": 264523686,
+              "fsFree": 735191683,
+              "isSpinning": true,
+              "rotational": false
+            },
+            {
+              "name": "storage",
+              "idx": 31,
+              "type": "CACHE",
+              "status": "DISK_OK",
+              "temp": 32,
+              "numErrors": 0,
+              "size": 9766436812,
+              "fsSize": 10000831295,
+              "fsUsed": 4866655683,
+              "fsFree": 5133256458,
+              "isSpinning": true,
+              "rotational": true
+            }
+          ]
+        }
+      }
+    },
+    "notifications": {
+      "data": {
+        "notifications": {
+          "overview": {
+            "unread": {
+              "info": 0,
+              "warning": 0,
+              "alert": 0,
+              "total": 0
+            }
+          },
+          "warningsAndAlerts": []
+        }
+      }
+    },
+    "docker": {
+      "data": {
+        "docker": {
+          "containers": [
+            {
+              "names": [
+                "/app-01"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": false
+            },
+            {
+              "names": [
+                "/app-02"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-03"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-04"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-05"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-06"
+              ],
+              "state": "RUNNING",
+              "status": "Up 47 hours",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-07"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-08"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (unhealthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-09"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-10"
+              ],
+              "state": "EXITED",
+              "status": "Exited (137) 9 days ago",
+              "autoStart": false
+            },
+            {
+              "names": [
+                "/app-11"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-12"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-13"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-14"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-15"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (unhealthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-16"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-17"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-18"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days (healthy)",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-19"
+              ],
+              "state": "RUNNING",
+              "status": "Up 2 days",
+              "autoStart": true
+            },
+            {
+              "names": [
+                "/app-20"
+              ],
+              "state": "RUNNING",
+              "status": "Up 47 hours",
+              "autoStart": false
+            },
+            {
+              "names": [
+                "/app-21"
+              ],
+              "state": "RUNNING",
+              "status": "Up 47 hours",
+              "autoStart": false
+            }
+          ]
+        }
+      }
+    }
+  },
+  "made": {
+    "array": {
+      "data": {
+        "array": {
+          "state": "STARTED",
+          "parityCheckStatus": {
+            "status": "RUNNING",
+            "progress": 42,
+            "errors": null,
+            "date": "2026-12-20T02:00:00.000Z",
+            "duration": 15120
+          },
+          "parities": [
+            {
+              "name": "parity",
+              "status": "DISK_OK",
+              "temp": 34,
+              "numErrors": 0,
+              "size": 3907018532,
+              "fsSize": null,
+              "fsUsed": null,
+              "isSpinning": true,
+              "rotational": true
+            }
+          ],
+          "disks": [
+            {
+              "name": "disk1",
+              "status": "DISK_OK",
+              "temp": 36,
+              "numErrors": 0,
+              "size": 3907018532,
+              "fsSize": 3998639460,
+              "fsUsed": 2100000000,
+              "isSpinning": true,
+              "rotational": true
+            },
+            {
+              "name": "disk2",
+              "status": "DISK_OK",
+              "temp": null,
+              "numErrors": 0,
+              "size": 3907018532,
+              "fsSize": 3998639460,
+              "fsUsed": 3700000000,
+              "isSpinning": false,
+              "rotational": true
+            },
+            {
+              "name": "disk3",
+              "status": "DISK_DSBL",
+              "temp": null,
+              "numErrors": 12,
+              "size": 3907018532,
+              "fsSize": 3998639460,
+              "fsUsed": 1000000000,
+              "isSpinning": false,
+              "rotational": true
+            },
+            {
+              "name": "disk4",
+              "status": "DISK_NP",
+              "temp": null,
+              "numErrors": null,
+              "size": null,
+              "fsSize": null,
+              "fsUsed": null,
+              "isSpinning": null,
+              "rotational": null
+            }
+          ],
+          "caches": [
+            {
+              "name": "cache",
+              "status": "DISK_OK",
+              "temp": 41,
+              "numErrors": 0,
+              "size": 976762584,
+              "fsSize": 1000203000,
+              "fsUsed": 450000000,
+              "isSpinning": true,
+              "rotational": false
+            },
+            {
+              "name": "cache2",
+              "status": "DISK_OK",
+              "temp": 43,
+              "numErrors": 0,
+              "size": 976762584,
+              "fsSize": null,
+              "fsUsed": null,
+              "isSpinning": true,
+              "rotational": false
+            },
+            {
+              "name": "vms",
+              "status": "DISK_OK",
+              "temp": 38,
+              "numErrors": 0,
+              "size": 488386584,
+              "fsSize": 500107000,
+              "fsUsed": 120000000,
+              "isSpinning": true,
+              "rotational": false
+            }
+          ]
+        }
+      }
+    },
+    "notifications": {
+      "data": {
+        "notifications": {
+          "overview": {
+            "unread": {
+              "info": 3,
+              "warning": 1,
+              "alert": 1
+            }
+          },
+          "warningsAndAlerts": [
+            {
+              "subject": "Warning [TOWER] - Disk 2 is high on usage (93%)",
+              "title": "Unraid Disk 2 disk utilization",
+              "description": "WDC_WD40EFRX (sdc)",
+              "importance": "WARNING",
+              "timestamp": "2026-12-20T07:12:00.000Z"
+            },
+            {
+              "subject": "Alert [TOWER] - Disk 3 in error state (disk dsbl)",
+              "title": "Unraid Disk 3 error",
+              "description": "WDC_WD40EFRX (sdd)",
+              "importance": "ALERT",
+              "timestamp": "2026-12-19T22:40:00.000Z"
+            },
+            {
+              "subject": null,
+              "title": "Unraid Status",
+              "description": "Array health report [PASS]",
+              "importance": "INFO",
+              "timestamp": "2026-12-20T00:20:00.000Z"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

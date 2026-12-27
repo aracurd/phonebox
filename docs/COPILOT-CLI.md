@@ -193,6 +193,8 @@ The tool's name, its main argument (the command, or the file path with the start
 Copilot CLI works in and the session id. Secrets are hidden before they leave the script: values of `password`,
 `token`, `secret`, `api key` and similar names, bearer tokens, passwords in URLs and the usual access-key formats, and
 your home folder shows as `~`. `PHONEBOX_APPROVAL_REDACT` takes one more regular expression whose matches are hidden.
+A command is sent whole. One longer than 12,000 characters gets no card: Copilot CLI asks in its own window. PhoneBox
+doesn't update your copy of the script, so after an update of PhoneBox copy it again, as in [step 1](#1-install-the-script).
 Your prompts, the conversation, environment variables, credentials and tool output are never sent. A request lives in
 the agent's memory only while it waits, and the agent keeps a short history of finished ones (tool, session, answer, time;
 no arguments or paths) for an hour, at `GET /api/hooks/copilot/permission/history`.

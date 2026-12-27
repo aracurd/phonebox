@@ -58,6 +58,31 @@ test('with the setting off the dialog says so and shows no text', async ({ page 
   await expect(dialog.locator('.conv-msg, .conv-step')).toHaveCount(0);
 });
 
+test('OpenCode shows the conversation under its own name', async ({ page }) => {
+  await open(page, [session({ id: 'opencode:ses_1', tool: 'opencode' })]);
+  await page.locator('button.sess').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.locator('.conv-msg.assistant .conv-who')).toHaveText('OpenCode');
+  await dialog.getByRole('button', { name: /Show the conversation/ }).click();
+  await expect(dialog.locator('.conv-list .conv-msg').first()).toContainText('Add a retry');
+});
+
+test('DSH names both switches in its conversation-off note', async ({ page }) => {
+  await open(page, [session({ id: 'dsh:session-a1b2', tool: 'dsh', name: 'phonebox-a1b2', project: 'phonebox' })]);
+  await page.evaluate(() => {
+    const real = window.fetch;
+    window.fetch = async (...args) => String(args[0]).includes('/work/conversation')
+      ? new Response('{"enabled":false}', { headers: { 'Content-Type': 'application/json' } }) : real(...args);
+  });
+  await page.locator('button.sess').click();
+  const dialog = page.getByRole('dialog');
+  const note = dialog.locator('.session-conv');
+  await expect(note).toContainText('Show DSH sessions');
+  await expect(note).toContainText('Show the conversation on the phone');
+  await expect(note).toContainText('DeepSeek Harness');
+  await expect(dialog.locator('.conv-msg, .conv-step')).toHaveCount(0);
+});
+
 test('Codex sessions have no conversation section', async ({ page }) => {
   await open(page, [session({ id: 'codex:t1', tool: 'codex' })]);
   await page.locator('button.sess').click();

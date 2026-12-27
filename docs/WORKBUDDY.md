@@ -13,10 +13,19 @@ step's subject, the names of the files a turn changed and the title WorkBuddy ga
 go out and each chat is named by its workspace's display name or folder. **Steps on the session
 row itself** chooses how much of a chat's step list the row draws: *Off* (the default: the count and the running step),
 *Compact* (a bar with one segment per step in its state) or *Full* (every step with its state and, with the names
-switch on, its name, under the row); with either of the last two the details panel lists the steps too. **Show token
-and credit totals in the session details (today, this month, busiest models)** adds a usage card to a WorkBuddy chat's
+switch on, its name, under the row); with either of the last two the details panel lists the steps too. **Show this
+task's token and credit totals in its details (today, this month, models used)** adds a usage card to a WorkBuddy chat's
 details panel; it needs **Show WorkBuddy sessions** on too, since the card lives there. The PRIVACY row for WorkBuddy in
 [PRIVACY.md](../PRIVACY.md) lists what the agent reads and what it does not.
+
+A **today card** above the session list shows, for the computer's local day, how many tasks reached *completed*, how
+many files turns changed, and the added and removed line totals — four figures and a live count of working
+WorkBuddy chats. It needs **both** *Show WorkBuddy sessions* and *Show today's totals* on, and reads the same two
+folders as the per-chat answers (`~/.workbuddy/tasks` and `~/.workbuddy/changes-index`, plus the international
+edition's folders under `~/.workbuddy-ai`). A file last written before midnight is skipped with one stat, a file
+over 4 MB is skipped unread, and one pass reads at most 300 files — past that the counts carry a "+" and the next
+pass finishes the walk over the files not yet parsed. Only the five numbers reach the
+phone: no task subject, no file path or name, and no folder is ever carried.
 
 ## What it sends, and when
 
@@ -41,21 +50,54 @@ the tool's own summary sentence are parsed but not kept or sent, and the recorde
 own name leaves. The status row on the card turns from idle to busy while WorkBuddy is doing something the agent
 can see, and back when it stops.
 
-With the usage switch on, the agent reads the per-day and per-model aggregates in
-`~/.workbuddy/model-usage-transcripts.json` and sends today's and this month's calls, tokens and credit, and the three
-most-called models by name with their own totals. "Today" and "this month" follow the computer's local date. The
-per-model totals are the file's own, which are not split by day, so the card labels them *all time*. Credit is shown as
-the bare figure WorkBuddy writes, with the word *credits* as its unit. The file's per-project section names folders on
-the computer and nothing from it is sent; a model name that looks like a local path is cut to its last part. The file
-is parsed again only when its write time or size changes or the date turns, and a file over 4 MB is skipped unread.
-With the switch off the file is not opened and the card is not drawn.
+With the usage switch on, the agent reads the task's own transcript — the `.jsonl` whose name is
+the chat's session id, the same file the row itself is built from — and groups its assistant turns
+by the model that answered them and by the day they happened. Only three numbers leave a turn: its
+total tokens, its credit and the model's name; no prompt, reply or tool output is copied. The panel
+shows today's and this month's calls, tokens and credit for this task, and the models that answered
+it, busiest by tokens first. "Today" and "this month" follow the computer's local date. Whole-home
+aggregates (`~/.workbuddy/model-usage-transcripts.json`) are not read by this card — the
+transcript is the only place the machine records which model a task used. Reading is streamed line
+by line so a long task's transcript (tens of megabytes) costs a flat memory, and a file over
+256 MB is skipped unread as a guard against a stall. Totals are as counted in the transcript: a
+line WorkBuddy wrote twice (an amended turn re-appended) is counted twice, because the file
+carries no turn id to dedupe by. With the switch off the transcript is not opened for usage and
+the card is not drawn.
+
+## Context window monitoring
+
+Each WorkBuddy session row carries the token count from the newest `context-usage` record in that
+chat's own transcript tail — the same 64 KiB window the row already reads to name the chat. The
+count is shown as **Context** in the row's details, the same field Pi fills; no window size,
+percentage or warning is invented, and the record's other fields are not kept. The number rides
+**Show token and credit totals in the session details**: with that switch off it is not put on
+the row. It also needs **Show WorkBuddy sessions** on, because the number is drawn in a WorkBuddy
+row's details — without rows the transcript is not opened.
 
 A row that is busy or unknown — for example, a chat whose status file does not say it has finished — does **not**
-show a finish or failed toast. The toast only fires when the WorkBuddy file carries a `status` or `outcome` of
-`completed`, `stopped` or `failed`. With WorkBuddy 5.11.3's files those fields are not written, so the rows say
-honestly that they are busy or unknown, and reliable finish detection has its own line on the
-[roadmap](ROADMAP.md#contributions-in-progress). When WorkBuddy writes such a state, the toast can fire from it without
-a second source of truth.
+show a finish or failed toast. The toast only fires when WorkBuddy itself wrote down how the turn ended: a `status`
+or `outcome` in the status file, or in the transcript an `acp-terminal-state` record (its `stopReason` *error* reads as
+failed, anything else as completed) or an assistant message marked `incomplete` (failed). A file that merely stopped
+changing never counts as finished.
+
+## The chat history fold-out
+
+Every AI sessions widget that shows WorkBuddy sessions also carries a **WorkBuddy history**
+toggle above its live list, shown whenever **Show WorkBuddy sessions** is on. The toggle
+defaults to on; a widget option, `workBuddyHistory: false`, drops the fold-out for that one
+widget, so no history toggle appears even when **Show WorkBuddy sessions** is on. Expanding
+it lists the recent past chats of the computer: the seven days the agent keeps, in WorkBuddy's
+own order, with Load more reading page by page. A chat that is still live is drawn once, in
+the live list, and its row returns to the history the moment it ends.
+
+What a row shows follows the same privacy switches as the live list: a chat's title appears
+only while **Show step, file and chat names (they are read from your chat)** is on, and
+otherwise the row falls back to **Untitled session**. A row marked
+*Not marked ended* means the saved `sessions.status` in WorkBuddy's database was
+`active`, `working`, `pending` or `in_progress` (the agent maps these to `unfinished`,
+ignoring case, so `Active` and `active` mean the same thing).
+It does not establish that the chat is still running; the agent reports the saved status,
+not a live running state or the transcript's last turn.
 
 ## What it does not do
 
@@ -65,7 +107,9 @@ runs.
 
 Permission prompts are a separate, opt-in feature: with **Ask on the phone** and **Allow WorkBuddy approvals on the
 phone** on, the phone can allow or deny them, and the installer adds a `PermissionRequest` hook to
-`~/.workbuddy/settings.json`. See [AI agent permission prompts](GUIDE.md#ai-agent-permission-prompts).
+each edition's settings file — the 中国版's `~/.workbuddy/settings.json`, and the 国际版's
+`~/.workbuddy-ai/settings.json` when that edition's folder is there. See
+[AI agent permission prompts](GUIDE.md#ai-agent-permission-prompts).
 
 **Always allow** is a further opt-in on top of those (Settings › General › WorkBuddy › *Offer Always allow on the
 phone for requests that only read files on this computer*, off by default). With it on, the card of a request that
@@ -82,7 +126,9 @@ file. Turning the switch off stops applying the list and remembering anything ne
 While you are away, a chat may put up a form or a question (WorkBuddy's Elicitation) that just hangs the chat
 until someone answers it. PhoneBox can show such a form on the phone: turn on **Answer WorkBuddy's forms on the
 phone** (Settings › General › WorkBuddy, next to **Ask on the phone**; both switches must be on) and add the hook
-to `~/.workbuddy/settings.json` by hand — a `command` hook under the event name `"Elicitation"` that posts to
+by hand to the edition's settings file the chat runs in — the 中国版's `~/.workbuddy/settings.json`, or the
+国际版's `~/.workbuddy-ai/settings.json` for a Global-edition chat — as a `command` hook under the event name
+`"Elicitation"` that posts to
 `http://127.0.0.1:<agent port>/api/hooks/workbuddy/elicitation`. The hook is not installed for you: the shape of an
 Elicitation entry in the settings file has no documented sample, so PhoneBox does not write one. For the same
 reason it does not move that hook when the local port changes (Settings › System › Local port): change the port in
@@ -103,6 +149,10 @@ What the phone sees is the question text and the labels of up to six choices —
 context, no prompt text, and no schema descriptions or the hook's other fields (the session id, the working
 directory, the transcript path) ever leave the computer; the labels are also capped (80 characters). The answer
 itself is never logged.
+
+**Quick replies**: one list of short answer texts (one per line) edited in Settings › General › WorkBuddy; up to
+six texts, each at most 80 characters. On a form expecting a typed answer the phone offers them beside the text
+field; an empty list turns the feature off. Forms with fixed choices are unchanged.
 
 If no phone is there, the time runs out (the same **time to answer** as the permission prompts) or the form's
 shape is not one PhoneBox reads, the hook prints no output: the engine treats an empty output as a malformed

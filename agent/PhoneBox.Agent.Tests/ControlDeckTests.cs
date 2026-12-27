@@ -117,6 +117,15 @@ public sealed class ControlDeckTests
             Assert.Empty(native.PlayingRadios);
             Assert.Equal(idleSys, deck.EffectiveMedia(idleSys));
             Assert.Null(await deck.TryControlRadioMediaAsync("playpause", idleSys, default));
+
+            // Kodi (#1278) stands behind whatever plays here, and before what is only paused here
+            var kodi = new MediaSnapshot("Kodi", "Film", "", "2019", true, 0, 1000, 0, false) { ReadOnly = true };
+            deck.OtherPlayer = () => kodi;
+            Assert.Equal(kodi, deck.EffectiveMedia(idleSys));
+            Assert.Equal("Spotify", deck.EffectiveMedia(idleSys with { Playing = true })!.App);
+            kodi = kodi with { Playing = false };
+            Assert.Equal(idleSys, deck.EffectiveMedia(idleSys));
+            Assert.Equal(kodi, deck.EffectiveMedia(null));
         }
         finally
         {

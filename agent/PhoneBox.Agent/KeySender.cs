@@ -110,13 +110,17 @@ public static class KeySender
         ["numpaddecimal"] = (0x6E, "KP_Decimal", 65), ["numpaddivide"] = (0x6F, "KP_Divide", 75),
         // Windows has no key code of its own for the keypad's Enter: it is VK_RETURN with the extended flag (WinExtended)
         ["numpadenter"] = (0x0D, "KP_Enter", 76),
+        // the keypad's Num Lock (the Numpad widget, #909). A Mac keyboard has none: Clear sits in its place and does
+        // something else, so it is refused there rather than pressed as another key
+        ["numlock"] = (0x90, "Num_Lock", -1),
     };
 
     /// <summary>
     /// Keys that Windows tells apart from another key only by the "extended" flag: the keypad's Enter (VK_RETURN, like the
-    /// main Enter) and its / (whose scan code is the main / key's).
+    /// main Enter) and its / (whose scan code is the main / key's). Num Lock is sent with the flag too, as Windows' own
+    /// keyboard sends it: its scan code without the flag is Pause's.
     /// </summary>
-    internal static bool WinExtended(string k) => k is "numpadenter" or "numpaddivide";
+    internal static bool WinExtended(string k) => k is "numpadenter" or "numpaddivide" or "numlock";
 
     public static void SendKeys(string spec)
     {
@@ -140,6 +144,75 @@ public static class KeySender
         _ => (byte)char.ToUpperInvariant(k[0]),
     };
 
+    // SendInput's KEYBDINPUT.dwFlags
+    internal const uint KeyEventExtended = 0x1, KeyEventUp = 0x2, KeyEventScanCode = 0x8;
+
+    /// <summary>
+    /// How long a combo's keys stay down. A game that polls the keyboard once per frame never sees a key that went down
+    /// and up in the same SendInput batch (#1647); 40 ms spans a few frames at 60 Hz and is still unnoticeable in an app.
+    /// It is per combo, not per key, so a long combo stays short.
+    /// </summary>
+    internal const int KeyHoldMs = 40;
+
+    /// <summary>One keyboard event for SendInput: virtual key (0 for a scan-code event), scan code and the flags above.</summary>
+    internal readonly record struct WinKeyEvent(ushort Vk, ushort Scan, uint Flags);
+
+    // arrows, Home/End, Insert/Delete, PageUp/PageDown and the left Windows key need the "extended" flag
+    private static bool Extended(byte vk) => vk is >= 0x21 and <= 0x2E or 0x5B;
+
+    /// <summary>
+    /// The event for one key. The scan code is always filled in: raw-input apps tell keys apart (and left from right) by
+    /// it, and 0 is no key at all. <paramref name="scanOf"/> is MapVirtualKeyW(vk, MAPVK_VK_TO_VSC_EX), which marks the
+    /// media keys and the right-hand Ctrl / Alt with E0; the arrows and the Home/End block share their codes with the
+    /// keypad, so they still come from the list above. With <paramref name="scanCodes"/> the virtual key is left out and
+    /// the event is flagged as a hardware scan code (the extended ones as the E0 prefix), which is what a game that reads
+    /// raw scan codes expects; a key with no scan code on this layout stays a virtual-key event.
+    /// </summary>
+    internal static WinKeyEvent MakeKeyEvent(byte vk, bool up, bool forceExtended, bool scanCodes, Func<byte, uint> scanOf)
+    {
+        var sc = scanOf(vk);
+        if (scanCodes && vk == 0x2C) sc = 0xE037; // Print Screen: Windows maps it to the 0x54 of Alt+PrintScreen (SysRq); the key itself is E0 37
+        // a key the keyboard layout has no physical key for maps to scan code 0, which as a scan-code event is no key at all:
+        // that one stays a virtual-key event
+        if ((sc & 0xFF) == 0) scanCodes = false;
+        var extended = forceExtended || Extended(vk) || (sc >> 8) is 0xE0 or 0xE1;
+        var flags = (up ? KeyEventUp : 0u) | (extended ? KeyEventExtended : 0u) | (scanCodes ? KeyEventScanCode : 0u);
+        return new WinKeyEvent(scanCodes ? (ushort)0 : vk, (ushort)(sc & 0xFF), flags);
+    }
+
+    /// <summary>The events that press a combo (keys in the order given) or release it (in reverse, as a hand would).</summary>
+    internal static List<WinKeyEvent> WinKeyEvents(List<string> combo, bool up, bool scanCodes, Func<byte, uint> scanOf)
+    {
+        var events = combo.Select(k => MakeKeyEvent(WinVk(k), up, WinExtended(k), scanCodes, scanOf)).ToList();
+        if (up) events.Reverse();
+        return events;
+    }
+
+    /// <summary>
+    /// Presses a combo: all the downs in one batch, a pause, all the ups. The ups are sent however the downs went (an
+    /// exception included), so a key never stays down. True when Windows took every event.
+    /// </summary>
+    internal static bool PressCombo(IReadOnlyList<WinKeyEvent> downs, IReadOnlyList<WinKeyEvent> ups, Func<IReadOnlyList<WinKeyEvent>, int> send, Action<int> sleep)
+    {
+        var sentDown = 0;
+        var released = false;
+        var unknown = true; // true while the downs may have gone out without us knowing (the send threw)
+        try
+        {
+            sentDown = send(downs);
+            unknown = false;
+            if (sentDown <= 0) return false; // refused outright (a window of a higher integrity level, say): nothing is down
+            sleep(KeyHoldMs);
+        }
+        finally
+        {
+            // also after a partial batch or an exception: the keys that did go down must come up, and a key-up for one
+            // that did not is harmless
+            if (sentDown > 0 || unknown) released = send(ups) == ups.Count;
+        }
+        return sentDown == downs.Count && released;
+    }
+
 #if WINDOWS
     private static void Send(List<string> combo) => SendCombo(combo);
 
@@ -150,14 +223,26 @@ public static class KeySender
     internal static bool NudgeInput() =>
         SendInput(1, [new INPUT { type = 0 /* MOUSE */, u = new InputUnion { mi = new MOUSEINPUT { dwFlags = 1 /* MOVE, by 0 */ } } }], Marshal.SizeOf<INPUT>()) == 1;
 
-    /// <summary>Presses one parsed combo; false when Windows took none or only part of the input.</summary>
-    public static bool SendCombo(List<string> combo)
+    /// <summary>
+    /// Presses one parsed combo: every key down, held for <see cref="KeyHoldMs"/>, then every key up. False when Windows
+    /// took none or only part of the input.
+    /// </summary>
+    public static bool SendCombo(List<string> combo) => SendCombo(combo, scanCodes: false);
+
+    /// <summary>
+    /// <paramref name="scanCodes"/> sends hardware scan codes instead of virtual keys (the App console's game mode, #1647):
+    /// a game that reads the keyboard through raw scan codes ignores events that carry only a virtual key.
+    /// </summary>
+    public static bool SendCombo(List<string> combo, bool scanCodes) =>
+        PressCombo(WinKeyEvents(combo, up: false, scanCodes, ScanOf), WinKeyEvents(combo, up: true, scanCodes, ScanOf), SendEvents, Thread.Sleep);
+
+    private static uint ScanOf(byte vk) => MapVirtualKeyW(vk, 4);
+
+    /// <summary>One SendInput call; how many events Windows took.</summary>
+    private static int SendEvents(IReadOnlyList<WinKeyEvent> events)
     {
-        var keys = combo.Select(k => (Vk: WinVk(k), Extended: WinExtended(k))).ToList();
-        var inputs = new List<INPUT>();
-        foreach (var (vk, ext) in keys) inputs.Add(Key(vk, false, ext));
-        foreach (var (vk, ext) in Enumerable.Reverse(keys)) inputs.Add(Key(vk, true, ext));
-        return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
+        var inputs = events.Select(e => new INPUT { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = e.Vk, wScan = e.Scan, dwFlags = e.Flags } } }).ToArray();
+        return (int)SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
 
     public static void TypeText(string text) => TryTypeText(text, CancellationToken.None);
@@ -175,21 +260,11 @@ public static class KeySender
         return SendInput((uint)inputs.Count, inputs.ToArray(), Marshal.SizeOf<INPUT>()) == inputs.Count;
     }
 
-    // arrows, Home/End, Insert/Delete, PageUp/PageDown and the right-hand keys need the "extended" flag
-    private static bool Extended(byte vk) => vk is >= 0x21 and <= 0x2E or 0x5B;
-
-    private static INPUT Key(byte vk, bool up, bool forceExtended = false)
+    /// <summary>A virtual-key event as SendInput takes it (the Enter of typed text).</summary>
+    private static INPUT Key(byte vk, bool up)
     {
-        // the scan code too: raw-input apps tell keys apart (and left from right) by it, and 0 is no key at all.
-        // MAPVK_VK_TO_VSC_EX marks the media keys with E0; the arrows and the Home/End block share their codes with
-        // the keypad, so they still come from the list above.
-        var sc = MapVirtualKeyW(vk, 4);
-        var extended = forceExtended || Extended(vk) || (sc >> 8) is 0xE0 or 0xE1;
-        return new()
-        {
-            type = 1,
-            u = new InputUnion { ki = new KEYBDINPUT { wVk = vk, wScan = (ushort)(sc & 0xFF), dwFlags = (up ? 2u : 0u) | (extended ? 1u : 0u) } },
-        };
+        var e = MakeKeyEvent(vk, up, forceExtended: false, scanCodes: false, ScanOf);
+        return new() { type = 1, u = new InputUnion { ki = new KEYBDINPUT { wVk = e.Vk, wScan = e.Scan, dwFlags = e.Flags } } };
     }
 
     private static INPUT Unicode(char ch, bool up) => new()
@@ -200,6 +275,7 @@ public static class KeySender
 
     [DllImport("user32.dll")] private static extern uint MapVirtualKeyW(uint code, uint mapType);
     [DllImport("user32.dll", SetLastError = true)] private static extern uint SendInput(uint count, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [StructLayout(LayoutKind.Sequential)] private struct INPUT { public uint type; public InputUnion u; }
     [StructLayout(LayoutKind.Explicit)] private struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
     [StructLayout(LayoutKind.Sequential)] private struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public nint dwExtraInfo; }
@@ -270,12 +346,49 @@ public static class KeySender
         INPUT[] inputs = [MouseInput(0, 0, 0, MOUSEEVENTF_LEFTUP)];
         SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
     }
-    /// <summary>The Trackpad widget's multi-finger gestures are a macOS feature; elsewhere they are ignored.</summary>
+
+    private const uint MOUSEEVENTF_VIRTUALDESK = 0x4000, MOUSEEVENTF_ABSOLUTE = 0x8000;
+
+    /// <summary>To a pixel of <see cref="DisplayLayout"/>'s desktop; drags while the button is down.</summary>
+    public static void MouseMoveTo(int x, int y)
+    {
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall("moveto", x, y, 0)); return; }
+        if (DisplayLayout.Area(0) is not { } desk) return;
+        // absolute moves run from 0 to 65535 across the whole virtual desktop
+        var nx = (int)Math.Round((x - desk.X) * 65535.0 / Math.Max(desk.Width - 1, 1));
+        var ny = (int)Math.Round((y - desk.Y) * 65535.0 / Math.Max(desk.Height - 1, 1));
+        INPUT[] inputs = [MouseInput(nx, ny, 0, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK)];
+        // with displays at different scaling Windows converts the move by the display the pointer leaves: put it on the pixel
+        DisplayLayout.InPhysicalPixels(() =>
+        {
+            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf<INPUT>());
+            SetCursorPos(x, y);
+        });
+    }
+    /// <summary>The Trackpad widget's multi-finger gestures act on macOS and Linux; on Windows they are ignored.</summary>
     public static bool MouseGesture(string type, Action<Exception>? onFailure = null)
     {
         if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, 0)); return true; }
         return false;
     }
+
+    /// <summary>Whether a gesture does something here, so the phone vibrates for one: never on Windows.</summary>
+    public static bool GesturesWork => false;
+
+    /// <summary>Whether two-finger scrolling goes through a touchpad, so the phone leaves coasting to the desktop: not on Windows.</summary>
+    public static bool TouchpadScrollWorks => false;
+
+    /// <summary>A two-finger scroll as touchpad scrolling; false: send wheel steps instead (always, on Windows).</summary>
+    public static bool TouchpadScroll(int dx, int dy) => false;
+
+    /// <summary>The Trackpad is in use (Linux keeps its virtual touchpad ready).</summary>
+    public static void TrackpadUsed(bool byRequest) { }
+
+    /// <summary>The last Trackpad socket closed (Linux removes its virtual touchpad).</summary>
+    public static void TrackpadClosed() { }
+
+    /// <summary>The agent stops (Linux removes its virtual touchpad).</summary>
+    public static void TrackpadStopping() { }
 #else
     /// <summary>Presses one parsed combo; false when xdotool, wtype or ydotool failed (macOS throws when it refuses).</summary>
     public static bool SendCombo(List<string> combo)
@@ -635,19 +748,61 @@ public static class KeySender
         if (OperatingSystem.IsMacOS()) { MacMouse.Up(); return; }
         UnixAction("mouseup", "1");
     }
+
+    /// <summary>The screen is captured on Windows only: there is no picture to point at here yet.</summary>
+    public static void MouseMoveTo(int x, int y)
+    {
+        if (TestMouseSink is not null) TestMouseSink(new MouseCall("moveto", x, y, 0));
+    }
     /// <summary>
-    /// A three- or four-finger swipe, or a spread or pinch, from the Trackpad widget. Only macOS has these gestures,
-    /// and what they do follows the Mac's own Trackpad settings (see Unix/MacGestures.cs). The action starts in the
-    /// background: it can take a moment and the phone's next movement should not wait for it.
+    /// A three- or four-finger swipe, or a spread or pinch, from the Trackpad widget. What it does follows the computer's
+    /// own touchpad settings: the Mac's Trackpad settings (see Unix/MacGestures.cs), or on Linux the desktop's touchpad
+    /// gestures, played on a virtual touchpad (see Unix/LinuxGestures.cs). The action starts in the background: it can take
+    /// a moment and the phone's next movement should not wait for it.
     /// </summary>
     public static bool MouseGesture(string type, Action<Exception>? onFailure = null)
     {
         if (TestMouseSink is not null) { TestMouseSink(new MouseCall(type, 0, 0, 0)); return true; }
+        if (OperatingSystem.IsLinux()) return LinuxGestures.Run(type, onFailure);
         if (!OperatingSystem.IsMacOS() || !MacGestures.IsGesture(type)) return false;
         // a gesture that macOS refuses (no Accessibility permission, say) is reported to the caller, which has the logger
         Task.Run(() => { try { MacGestures.Run(type); } catch (Exception ex) { onFailure?.Invoke(ex); } });
         return true;
     }
+
+    /// <summary>
+    /// Whether a gesture does something here, so the phone vibrates for one: on a Mac, and on Linux when /dev/uinput could
+    /// really be opened.
+    /// </summary>
+    public static bool GesturesWork => OperatingSystem.IsMacOS() || LinuxGestures.Available;
+
+    /// <summary>
+    /// Whether two-finger scrolling goes through a touchpad (Linux, with /dev/uinput), so the phone stops coasting by itself
+    /// and sends the fingers' own direction: the desktop's natural-scrolling setting and its coasting apply (#2313).
+    /// </summary>
+    public static bool TouchpadScrollWorks => OperatingSystem.IsLinux() && LinuxGestures.Available;
+
+    /// <summary>A two-finger scroll as touchpad scrolling; false: the caller sends wheel steps instead.</summary>
+    public static bool TouchpadScroll(int dx, int dy)
+    {
+        if (TestMouseSink is not null) { TestMouseSink(new MouseCall("fingerScroll", dx, dy, 0)); return true; }
+        return OperatingSystem.IsLinux() && LinuxGestures.Scroll(dx, dy);
+    }
+
+    /// <summary>
+    /// The Trackpad is in use: Linux makes its virtual touchpad ahead of a gesture and keeps it. <paramref name="byRequest"/>:
+    /// the input came by HTTP request (USB), not over the Trackpad's socket.
+    /// </summary>
+    public static void TrackpadUsed(bool byRequest)
+    {
+        if (TestMouseSink is null) LinuxGestures.Touch(byRequest);
+    }
+
+    /// <summary>The last Trackpad socket closed: Linux removes its virtual touchpad.</summary>
+    public static void TrackpadClosed() => LinuxGestures.SessionClosed();
+
+    /// <summary>The agent stops: Linux removes its virtual touchpad, lifting the fingers of a gesture under way.</summary>
+    public static void TrackpadStopping() => LinuxGestures.Stop();
 
 #endif
 }

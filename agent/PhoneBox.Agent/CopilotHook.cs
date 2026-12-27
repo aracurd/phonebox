@@ -86,7 +86,7 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
             EvictOldestFinished();
             _entries.TryAdd(id, entry);
         }
-        entry.Run = Task.Run(() => RunAsync(entry, ToPermissionRequest(tool, args, cwd, session), timeout));
+        entry.Run = Task.Run(() => RunAsync(entry, ToPermissionRequest(tool, args, cwd, session), timeout, !(body.TryGetProperty("complete", out var whole) && whole.ValueKind == JsonValueKind.True) && CutByOldBridge(tool, args)));
         return (200, Status(entry));
     }
 
@@ -131,7 +131,7 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
         return true;
     }
 
-    private async Task RunAsync(Entry e, JsonElement request, int timeoutSec)
+    private async Task RunAsync(Entry e, JsonElement request, int timeoutSec, bool cutByOldBridge)
     {
         try
         {
@@ -141,6 +141,8 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
             if (!c.PhoneApprovals) { approvals.Skipped(Source, "Ask on the phone is off"); Finish(e, "skipped", null, "disabled"); return; }
             if (c.OnlyWhenAway && Idle.Seconds() < 60) { approvals.Skipped(Source, "the computer is in use (Only when I am away)"); Finish(e, "skipped", null, "computer_in_use"); return; }
             if (!ApprovalStore.PhoneConnected) { approvals.Skipped(Source, "the phone is not connected"); Finish(e, "skipped", null, "no_phone"); return; }
+
+            if (cutByOldBridge || ClaudeHook.TooLongForPhone(request)) { approvals.Skipped(Source, "the request is too long for the phone's card"); Finish(e, "skipped", null, "too_long"); return; }
 
             var ask = ClaudeHook.DecideAsync(request, cfg, approvals, sessions, e.Cts.Token, Source, null, false, timeoutSec);
             while (!ask.IsCompleted)
@@ -186,6 +188,22 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
     }
 
     /// <summary>
+    /// Whether a request without "complete" may have lost something on its way: the bridge up to 0.13.2 cut every text at 3000
+    /// characters with "…" behind it, and long lists and objects without a word. Its copy in the user's hooks folder is not
+    /// updated with PhoneBox, so such a request is left to Copilot CLI: a cut text, and any tool whose arguments are not known.
+    /// </summary>
+    internal static bool CutByOldBridge(string tool, JsonObject args) =>
+        tool.ToLowerInvariant() is not ("bash" or "powershell" or "edit" or "create" or "view") || CutByOldBridge(args);
+
+    private static bool CutByOldBridge(JsonNode? node) => node switch
+    {
+        JsonObject o => o.Any(p => CutByOldBridge(p.Value)),
+        JsonArray a => a.Any(CutByOldBridge),
+        JsonValue v => v.TryGetValue<string>(out var s) && s.EndsWith('…') && s.EnumerateRunes().Count() == 3001,
+        _ => false,
+    };
+
+    /// <summary>
     /// The request in the PermissionRequest shape the approval card reads (tool_name, tool_input, cwd, session_id). Copilot
     /// CLI's tools take the names and fields of the Claude Code tools they match, so the card says "Run a command" and
     /// shows the command; a tool with no match keeps its own name and counts as a high-risk write.
@@ -201,6 +219,8 @@ public sealed class CopilotApprovals(ConfigStore cfg, ApprovalStore approvals, S
                 name = "Bash";
                 input["command"] = Arg("command") ?? "";
                 if (Arg("description") is { } d) input["description"] = d;
+                // Allow covers this too, so the card shows it above the command
+                if (args["requestSandboxBypass"] is JsonValue sb && !(sb.TryGetValue<bool>(out var outside) && !outside)) input["requestSandboxBypass"] = sb.DeepClone();
                 break;
             case "edit" or "str_replace_editor":
                 name = "Edit";

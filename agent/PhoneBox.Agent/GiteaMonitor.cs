@@ -238,13 +238,13 @@ public sealed class GiteaMonitor : BackgroundService
     internal static GiteaPr? Pr(JsonElement item)
     {
         if (item.ValueKind != JsonValueKind.Object) return null;
-        if (!item.TryGetProperty("number", out var number) || number.ValueKind != JsonValueKind.Number) return null;
+        if (!item.TryGetProperty("number", out var number) || number.ValueKind != JsonValueKind.Number || !number.TryGetInt32(out var num) || num <= 0) return null;
         var repo = item.TryGetProperty("repository", out var r) && r.ValueKind == JsonValueKind.Object ? Str(r, "full_name") : null;
         if (repo is null || repo.Length == 0) return null;
         var draft = item.TryGetProperty("pull_request", out var pull) && pull.ValueKind == JsonValueKind.Object && pull.TryGetProperty("draft", out var d)
             && d.ValueKind == JsonValueKind.True;
         var author = item.TryGetProperty("user", out var u) && u.ValueKind == JsonValueKind.Object ? Str(u, "login") : null;
-        return new GiteaPr(repo, number.GetInt32(), Str(item, "title") ?? "", author, draft, null,
+        return new GiteaPr(repo, num, Str(item, "title") ?? "", author, draft, null,
             DateTimeOffset.TryParse(Str(item, "updated_at"), out var when) ? when.ToUnixTimeMilliseconds() : 0);
     }
 
@@ -281,7 +281,7 @@ public sealed class GiteaMonitor : BackgroundService
                 if (pull.RootElement.ValueKind != JsonValueKind.Object) return null;
                 sha = pull.RootElement.TryGetProperty("head", out var head) && head.ValueKind == JsonValueKind.Object ? Str(head, "sha") : null;
             }
-            if (string.IsNullOrEmpty(sha)) return null;
+            if (string.IsNullOrEmpty(sha) || sha.Length > 64 || !sha.All(char.IsAsciiHexDigit)) return null;
             var (status, _) = await Get("/api/v1/repos/" + Repo(pr.Repo) + "/commits/" + sha + "/status", host, token, ct);
             using (status)
             {

@@ -41,6 +41,7 @@ test('settings: the photo background switch and dim are saved with the page', as
   await show(page, { pages: [PAGE(null)] });
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.goto('/settings/#pages');
+  await page.locator('#pageSettingsBtn').click(); // the photo background lives under Page settings
   const toggle = page.locator('#peHead input[type="checkbox"][aria-label="Photo background"]');
   const switchLabel = page.locator('#peHead label.check', { hasText: 'Photo background' });
   await expect(switchLabel).toBeVisible();
@@ -53,5 +54,77 @@ test('settings: the photo background switch and dim are saved with the page', as
   await page.locator('#save').click();
   await expect(page.locator('#save')).toBeDisabled();
   const saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).pages[0].photoBg);
-  expect(saved).toEqual({ enabled: true, dim: 75, blur: 0, source: 'photos' });
+  expect(saved).toEqual({ enabled: true, dim: 75, blur: 0, source: 'photos', fit: 'cover', position: 'center' });
+});
+
+for (const [fit, pos, expectedPos] of [
+  ['cover', 'top', '50% 0%'],
+  ['cover', 'center', '50% 50%'],
+  ['cover', 'bottom', '50% 100%'],
+  ['contain', 'top', '50% 0%'],
+  ['contain', 'center', '50% 50%'],
+  ['contain', 'bottom', '50% 100%'],
+]) {
+  test(`photo background applies fit=${fit} and position=${pos}`, async ({ page }) => {
+    await show(page, { pages: [PAGE({ enabled: true, dim: 60, fit, position: pos })] });
+    const img = page.locator('.page-bg-img').first();
+    const css = await img.evaluate((n) => {
+      const s = getComputedStyle(n);
+      const bg = getComputedStyle(n.parentElement);
+      const dim = getComputedStyle(n.parentElement.querySelector('.page-bg-dim'));
+      return { fit: s.objectFit, pos: s.objectPosition, bgColor: bg.backgroundColor, dimColor: dim.backgroundColor };
+    });
+    expect(css.fit).toBe(fit);
+    expect(css.pos).toBe(expectedPos);
+    // under contain, spare space stays the page's own background under the same dim
+    expect(css.bgColor).toBe('rgba(0, 0, 0, 0)');
+    expect(css.dimColor).toBe('rgba(0, 0, 0, 0.6)');
+  });
+}
+
+test('photo background normalizes invalid or padded fit and position values', async ({ page }) => {
+  await show(page, { pages: [PAGE({ enabled: true, fit: 'stretch', position: 'left' }, 'a'), PAGE({ enabled: true, fit: ' CONTAIN ', position: ' TOP ' }, 'b')] });
+  const a = await page.locator('.page[data-id="a"] .page-bg-img').first().evaluate((n) => [getComputedStyle(n).objectFit, getComputedStyle(n).objectPosition]);
+  const b = await page.locator('.page[data-id="b"] .page-bg-img').first().evaluate((n) => [getComputedStyle(n).objectFit, getComputedStyle(n).objectPosition]);
+  expect(a).toEqual(['cover', '50% 50%']);
+  expect(b).toEqual(['contain', '50% 0%']);
+});
+
+test('settings: fit and position are saved for Photo frame backgrounds and hidden for a page picture', async ({ page }) => {
+  await show(page, { pages: [PAGE({ enabled: true, dim: 50, blur: 0, source: 'photos' })] });
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.goto('/settings/#pages');
+  await page.locator('#pageSettingsBtn').click();
+  const fit = page.locator('#peHead select[aria-label="Fit"]');
+  const pos = page.locator('#peHead select[aria-label="Position"]');
+  await expect(fit).toHaveValue('cover');
+  await expect(pos).toHaveValue('center');
+  await fit.selectOption('contain');
+  await pos.selectOption('top');
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  let saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).pages[0].photoBg);
+  expect(saved).toMatchObject({ enabled: true, dim: 50, blur: 0, source: 'photos', fit: 'contain', position: 'top' });
+
+  // switching to a page's own picture hides Fit/Position (it uses the crop dialog instead) while keeping them saved
+  await page.locator('#peHead select[aria-label="Picture"]').selectOption('image');
+  await expect(fit).toHaveCount(0);
+  await expect(pos).toHaveCount(0);
+  await page.locator('#save').click();
+  await expect(page.locator('#save')).toBeDisabled();
+  saved = await page.evaluate(async () => (await (await fetch('/api/settings')).json()).pages[0].photoBg);
+  expect(saved).toMatchObject({ source: 'image', fit: 'contain', position: 'top' });
+});
+
+test('the photo background fit and position strings are in every interface language', async ({ page }) => {
+  await page.goto('/panel/');
+  await page.waitForFunction(() => window.__pbLocalesReady === true, null, { timeout: 20000 });
+  const missing = await page.evaluate(() => {
+    const keys = ['s.js.photoBgFit', 's.js.photoBgFitCover', 's.js.photoBgFitContain', 's.js.photoBgPosition', 's.js.photoBgPosTop', 's.js.photoBgPosCenter', 's.js.photoBgPosBottom'];
+    return window.PhoneBoxI18n.LANGUAGES.flatMap(({ code }) => {
+      const S = window.PhoneBoxI18n.STRINGS[code] || {};
+      return keys.filter((k) => typeof S[k] !== 'string' || !S[k].trim()).map((k) => `${code}: ${k}`);
+    });
+  });
+  expect(missing).toEqual([]);
 });

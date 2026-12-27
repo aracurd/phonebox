@@ -230,17 +230,23 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
             var position = (long)(timeline.Position - timeline.StartTime).TotalMilliseconds;
             if (info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing)
                 position += (long)Math.Max(0, (DateTimeOffset.UtcNow - timeline.LastUpdatedTime).TotalMilliseconds);
+            var track = StreamTimelines.Shared.Read(session.SourceAppUserModelId, properties.Title, properties.Artist,
+                Math.Clamp(position, 0, duration), duration, info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing);
+            // a player whose timeline spans the whole session gives no length, so there is nothing to draw a seek bar on
+            var spansSession = duration > 0 && track.DurMs == 0;
             var name = session.SourceAppUserModelId;
             if (name.Contains("Spotify", StringComparison.OrdinalIgnoreCase)) name = "Spotify";
             else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = Path.GetFileNameWithoutExtension(name);
-            result.Add((new(session.SourceAppUserModelId, name, properties.Title,
+            result.Add((new DeckMedia(session.SourceAppUserModelId, name, properties.Title,
                 info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing,
-                Math.Clamp(position, 0, duration), duration,
-                info.Controls.IsPlaybackPositionEnabled, info.Controls.IsShuffleEnabled, info.Controls.IsRepeatEnabled,
-                info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None"),
+                track.PosMs, track.DurMs,
+                info.Controls.IsPlaybackPositionEnabled && !spansSession, info.Controls.IsShuffleEnabled, info.Controls.IsRepeatEnabled,
+                info.IsShuffleActive ?? false, info.AutoRepeatMode?.ToString() ?? "None")
+                { Counts = mediaMonitor?.Counts(session.SourceAppUserModelId) ?? true },
                 ReferenceEquals(session, currentSession)));
         }
-        return result.OrderByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
+        // the apps that count first (a remote with no player chosen follows those), then Windows' current one
+        return result.OrderByDescending(x => x.Item.Counts).ThenByDescending(x => x.IsCurrent).Select(x => x.Item).ToArray();
     }
     public async Task<(bool Ok, bool WasPlaying)> MediaActionWithState(string id, string action, long value, CancellationToken ct)
     {
@@ -251,13 +257,16 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
         ct.ThrowIfCancellationRequested();
         var wasPlaying = action == "playpause"
             && s.GetPlaybackInfo().PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+        // read once: the check and the seek must count from the same start of the track
+        var trackStart = action == "seek" ? StreamTimelines.Shared.StartOf(id) : 0;
         var ok = action switch
         {
             "playpause" => await s.TryTogglePlayPauseAsync(), "next" => await s.TrySkipNextAsync(),
             "prev" => await s.TrySkipPreviousAsync(), "pause" => await s.TryPauseAsync(),
             "seek" when s.GetPlaybackInfo().Controls.IsPlaybackPositionEnabled && value >= 0
-                && value <= (s.GetTimelineProperties().EndTime - s.GetTimelineProperties().StartTime).TotalMilliseconds =>
-                    await s.TryChangePlaybackPositionAsync(s.GetTimelineProperties().StartTime.Ticks + TimeSpan.FromMilliseconds(value).Ticks),
+                && value + trackStart <= (s.GetTimelineProperties().EndTime - s.GetTimelineProperties().StartTime).TotalMilliseconds =>
+                    await s.TryChangePlaybackPositionAsync(s.GetTimelineProperties().StartTime.Ticks
+                        + TimeSpan.FromMilliseconds(value + trackStart).Ticks),
             "shuffle" when s.GetPlaybackInfo().Controls.IsShuffleEnabled => await s.TryChangeShuffleActiveAsync(value != 0),
             "repeat" when s.GetPlaybackInfo().Controls.IsRepeatEnabled && value is >= 0 and <= 2 =>
                 await s.TryChangeAutoRepeatModeAsync((MediaPlaybackAutoRepeatMode)value),
@@ -411,13 +420,10 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
     public async IAsyncEnumerable<DeckAudioPacket> Listen(string? device, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
     {
         var queue = Channel.CreateBounded<DeckAudioPacket>(new BoundedChannelOptions(12) { FullMode = BoundedChannelFullMode.DropOldest });
-        using var chosen = string.IsNullOrEmpty(device) ? null : OutputToListen(device);
-        using var capture = ListenStartup.Step(device, () =>
-        {
-            var builder = new WasapiRecorderBuilder().WithLoopbackCapture();
-            if (chosen is not null) builder = builder.WithDevice(chosen);
-            return builder.Build();
-        });
+        // The default output is looked up once, here, and given to the recorder: the one compared later (moved, below) is
+        // the one captured, even when the default changes in between
+        using var output = string.IsNullOrEmpty(device) ? DefaultOutput() : OutputToListen(device);
+        using var capture = ListenStartup.Step(device, () => new WasapiRecorderBuilder().WithLoopbackCapture().WithDevice(output).Build());
         var format = capture.WaveFormat;
         var encoding = format is WaveFormatExtensible ext
             ? ext.SubFormat == new Guid("00000003-0000-0010-8000-00aa00389b71") ? "IeeeFloat" : "Pcm"
@@ -427,19 +433,53 @@ internal sealed partial class WindowsDeckNative(MediaMonitor? mediaMonitor = nul
             if ((flags & AudioClientBufferFlags.Silent) == 0)
                 queue.Writer.TryWrite(new(format.SampleRate, format.Channels, format.BitsPerSample, encoding, Convert.ToBase64String(buffer)));
         };
+        // an unplugged or disabled output stops the capture (the device is invalidated): the stream ends then
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        capture.RecordingStopped += (_, e) =>
+        {
+            if (e.Exception is not null && !ct.IsCancellationRequested)
+                log?.LogInformation("listen to PC audio: the capture stopped: {Msg}", e.Exception.Message);
+            stopped.TrySetResult();
+        };
+        // a new default output stops nothing: the capture goes on, silent, on the old one. Looked at once a second.
+        var startedOn = string.IsNullOrEmpty(device) ? output.ID : null;
+        Func<bool> moved = startedOn is null ? () => false : () => DefaultOutputId() is { } now && now != startedOn;
         ListenStartup.Step(device, () => { capture.StartRecording(); return true; });
         try
         {
-            var last = Environment.TickCount64;
-            while (!ct.IsCancellationRequested)
-            {
-                while (queue.Reader.TryRead(out var packet)) { last = Environment.TickCount64; yield return packet; }
-                if (Environment.TickCount64 - last > 500)
-                { last = Environment.TickCount64; yield return new(format.SampleRate, format.Channels, format.BitsPerSample, encoding, null); }
-                await Task.Delay(30, ct);
-            }
+            var alive = new DeckAudioPacket(format.SampleRate, format.Channels, format.BitsPerSample, encoding, null);
+            await foreach (var packet in ListenPump.Run(queue.Reader, alive, stopped.Task, moved, ct)) yield return packet;
+            if (stopped.Task.IsCompleted || moved()) log?.LogInformation("listen to PC audio: the output changed; the stream ends");
         }
-        finally { capture.StopRecording(); }
+        finally { try { capture.StopRecording(); } catch { } } // already stopped by itself: nothing to stop
+    }
+
+    // Role.Console, the role NAudio's recorder takes for the default output too, and the one the audio widgets set
+    private const Role DefaultRole = Role.Console;
+
+    /// <summary>The default output now, for a capture of "the default": none (all unplugged or disabled) says so.</summary>
+    private static MMDevice DefaultOutput()
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            return devices.GetDefaultAudioEndpoint(DataFlow.Render, DefaultRole);
+        }
+        catch (Exception ex)
+        {
+            throw new ListenDeviceUnavailableException(ex, "The computer has no sound output to listen to right now");
+        }
+    }
+
+    private static string? DefaultOutputId()
+    {
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            using var output = devices.GetDefaultAudioEndpoint(DataFlow.Render, DefaultRole);
+            return output.ID;
+        }
+        catch { return null; } // none for a moment (a device being switched): looked at again a second later
     }
 
     public void Dispose() => StopSound(null);

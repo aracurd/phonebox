@@ -7,7 +7,7 @@ public sealed class ScreenSyncTests
     public async Task FailedDeviceDoesNotBlockOthersAndIsRetried()
     {
         var calls = new List<string>(); var fail = true;
-        var sync = new ScreenSynchronizer(() => true, (device, _, _) =>
+        var sync = new ScreenSynchronizer(_ => true, (device, _, _) =>
         {
             calls.Add(device);
             if (device == "first" && fail) throw new TimeoutException();
@@ -27,7 +27,7 @@ public sealed class ScreenSyncTests
         var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var states = new List<bool>();
-        var sync = new ScreenSynchronizer(() => locked, async (_, state, ct) =>
+        var sync = new ScreenSynchronizer(_ => locked, async (_, state, ct) =>
         {
             states.Add(state);
             if (states.Count == 1) { entered.SetResult(); await release.Task.WaitAsync(ct); }
@@ -48,7 +48,7 @@ public sealed class ScreenSyncTests
     public async Task UnknownSessionNeverWakesThePhoneAndResetReappliesState()
     {
         bool? locked = null; var calls = 0;
-        var sync = new ScreenSynchronizer(() => locked, (_, _, _) => { calls++; return Task.CompletedTask; });
+        var sync = new ScreenSynchronizer(_ => locked, (_, _, _) => { calls++; return Task.CompletedTask; });
         Assert.False(await sync.ReconcileAsync(["phone"], default));
         Assert.Equal(0, calls);
         locked = true;

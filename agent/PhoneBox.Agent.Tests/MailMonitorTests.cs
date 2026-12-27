@@ -329,11 +329,360 @@ public sealed class MailMonitorTests : IDisposable
     private static MailAccount? Normalized(object account) =>
         MailConfig.Normalized(JsonSerializer.Deserialize<MailAccount>(JsonSerializer.Serialize(account), ConfigStore.ReadOpts)!);
 
+    // ---------------------------------------------------------------- the latest unread senders and subjects (#981)
+
+    private static readonly DateTimeOffset Day = new(2026, 12, 20, 9, 0, 0, TimeSpan.Zero);
+
+    /// <summary>A configuration with these Mail widgets on one page, as raw JSON options, and the account Work.</summary>
+    private string WithWidgets(bool pageEnabled = true, params string[] options) => $$"""
+        {"mail":{"enabled":true,"everySec":60,"accounts":[{{JsonSerializer.Serialize(Account())}}]},
+         "pages":[{"id":"home","title":"Home","enabled":true,"widgets":[]},
+                  {"id":"p","title":"P","enabled":{{(pageEnabled ? "true" : "false")}},"widgets":[{{string.Join(",", options.Select((o, i) =>
+                      $$"""{"id":"m{{i}}","type":"mail","x":0,"y":{{i * 3}},"w":4,"h":3,"options":{{o}}}"""))}}]}]}
+        """;
+
+    private void Inbox(params FakeMessage[] messages)
+    {
+        _imap.Messages["INBOX"] = [.. messages];
+        _imap.Unseen["INBOX"] = messages.Count(m => !m.Seen);
+    }
+
+    /// <summary>The account Work, with no Mail widget and a rule for unread mail from <paramref name="match"/>.</summary>
+    private string WithSenderRule(string match, bool on = true, string mail = "true") => $$"""
+        {"mail":{"enabled":{{mail}},"everySec":60,"accounts":[{{JsonSerializer.Serialize(Account())}}]},
+         "pages":[{"id":"home","title":"Home","enabled":true,"widgets":[]}],
+         "rules":[{"id":"r","name":"Boss","enabled":{{(on ? "true" : "false")}},"when":"mail-from","match":{{JsonSerializer.Serialize(match)}},"then":"notify"}]}
+        """;
+
+    [Fact]
+    public async Task TheSenderRuleCountsTheUnreadMailOfTheSendersItNames()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "SUBJECT-1", Day), new FakeMessage(2, true, "Ana Lima", "ana@example.test", "read", Day),
+            new FakeMessage(3, false, "Shop", "news@shop.example", "SUBJECT-3", Day), new FakeMessage(4, false, null, "it@example.test", "SUBJECT-4", Day));
+        var store = Store(WithSenderRule("ana@example.test"));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        await Until(() => monitor.UnreadFrom(["ANA@example.test"]), n => n > 0);
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        Assert.Equal(2, monitor.UnreadFrom(["@example.test"]));
+        Assert.Equal(2, monitor.UnreadFrom(["lima", "shop"]));
+        Assert.Equal(0, monitor.UnreadFrom(["na@example.test"])); // a whole address, not its end
+        Assert.Equal(0, monitor.UnreadFrom(["@"]));
+        Assert.Equal(0, monitor.UnreadFrom([]));
+        // the phone's answer has the count, and nothing of what the rule reads
+        var answer = JsonSerializer.Serialize(monitor.Snapshot(), new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        Assert.DoesNotContain("ana", answer, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("SUBJECT", answer);
+        Assert.All(_log.Lines, l => Assert.DoesNotContain("example.test", l));
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal(0, monitor.UnreadFrom(["@example.test"]));
+        Assert.DoesNotContain(_imap.Commands, c => Verb(c) is "SELECT" or "STORE" or "UID STORE" || c.Contains("BODY", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("ana@example.test", true, "true", true)]
+    [InlineData("ana@example.test", false, "true", false)] // the rule is off
+    [InlineData("", true, "true", false)] // it names nobody
+    [InlineData(" | ", true, "true", false)]
+    [InlineData("@", true, "true", false)] // nobody is "@"
+    public void SendersAreReadOnlyForAnEnabledRuleThatNamesOne(string match, bool on, string mail, bool read)
+    {
+        var c = Store(WithSenderRule(match, on, mail)).Get();
+        Assert.Equal(read, MailMonitor.SendersWanted(c));
+        Assert.Equal(read ? 1 : 0, MailMonitor.InUse(c).Count());
+    }
+
+    [Fact]
+    public async Task HeadersThatCannotBeReadLeaveTheSenderRuleAsItWas()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day));
+        var store = Store(WithSenderRule("ana@example.test"));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        Assert.Equal(1, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1));
+        _imap.FailFetchWith = "not now";
+        async Task ThreeMore(string verb)
+        {
+            var before = _imap.Commands.Count(c => Verb(c) == verb);
+            Assert.True(await Until(() => _imap.Commands.Count(c => Verb(c) == verb), n => n >= before + 3) >= before + 3);
+        }
+        await ThreeMore("LOGOUT");
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        // a change of a widget, which starts the count over, does not drop it either
+        _imap.FailFetchWith = "still not now";
+        Save(store, WithSenderRule("ana@example.test").Replace("\"widgets\":[]", """
+            "widgets":[{"id":"m","type":"mail","x":0,"y":0,"w":4,"h":3,"options":{"latest":true}}]
+            """));
+        await ThreeMore("LOGOUT");
+        await ThreeMore("LOGOUT");
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        // nor does a folder that can't be counted, or an account that can't be reached
+        _imap.FailStatus = true;
+        await ThreeMore("STATUS");
+        Assert.Equal(1, monitor.UnreadFrom(["ana@example.test"]));
+        _imap.FailStatus = false;
+        // read on another device: the next count that works ends it
+        _imap.FailFetchWith = null;
+        Inbox(new FakeMessage(1, true, "Ana Lima", "ana@example.test", "Hello", Day));
+        Assert.Equal(0, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0));
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task TurningASenderRuleOnKeepsTheCountForTheOtherRules()
+    {
+        Inbox(new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day));
+        var both = WithSenderRule("ana@example.test", on: false).Replace("\"rules\":[", """
+            "rules":[{"id":"u","name":"Any","enabled":true,"when":"mail-unread","then":"notify"},
+            """);
+        var store = Store(both);
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        Assert.Equal(1, await Until(() => monitor.Unread([]).Unread, n => n == 1));
+        Assert.Equal(0, monitor.UnreadFrom(["ana@example.test"]));
+        // from here on the count is never missing, while the account is read anew with the senders
+        Save(store, both.Replace("\"enabled\":false", "\"enabled\":true"));
+        Assert.Equal(1, await Until(() => { Assert.Equal(1, monitor.Unread([]).Unread); return monitor.UnreadFrom(["ana@example.test"]); }, n => n == 1));
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task AFolderThatIsDeletedEndsWhatTheSenderRuleSawInIt()
+    {
+        _imap.Unseen["Clients"] = 1;
+        _imap.Messages["Clients"] = [new FakeMessage(1, false, "Ana Lima", "ana@example.test", "Hello", Day)];
+        var store = Store(WithSenderRule("ana@example.test").Replace("\"folders\":null", "\"folders\":\"Clients\""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        Assert.Equal(1, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 1));
+        _imap.Unseen.Remove("Clients");
+        Assert.Equal(0, await Until(() => monitor.UnreadFrom(["ana@example.test"]), n => n == 0));
+        await monitor.StopAsync(CancellationToken.None);
+    }
+
+    private static string Verb(string command) => command.Split(' ', 3) switch
+    {
+        [_, var v, var rest] when v.Equals("UID", StringComparison.OrdinalIgnoreCase) => ("UID " + rest.Split(' ')[0]).ToUpperInvariant(),
+        [_, var v, ..] => v.ToUpperInvariant(),
+        _ => "",
+    };
+
+    [Fact]
+    public async Task TheLatestUnreadComeFromHeadersAloneOfAFolderOpenedReadOnly()
+    {
+        Inbox(new FakeMessage(1, true, "Old", "old@example.test", "Already read", Day),
+            new(2, false, "Ana Lima", "ana@example.test", "Invoice 42", Day.AddHours(1)),
+            new(3, true, "Read", "read@example.test", "Seen too", Day.AddHours(2)),
+            new(4, false, null, "bot@example.test", "Build \u202Egnissap\u202C done", Day.AddHours(3)),
+            new(5, false, "Third", "third@example.test", "Third unread", Day.AddHours(4)));
+        var store = Store(WithWidgets(true, """{"latest":true,"latestCount":2}"""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        var view = MailLatest.ForWidget(store.Get(), null, "p", "m0");
+        var s = (await Until(() => monitor.Snapshot(store.Get().Mail, view), l => l[0].Latest is { Count: > 0 }))[0];
+        await monitor.StopAsync(CancellationToken.None);
+
+        // the newest two unread, newest first; a sender without a name is its address; the override marks are gone
+        Assert.Equal([new MailMessage("Third", "Third unread", "INBOX", Day.AddHours(4).ToUnixTimeMilliseconds()),
+            new MailMessage("bot@example.test", "Build gnissap done", "INBOX", Day.AddHours(3).ToUnixTimeMilliseconds())], s.Latest);
+        Assert.Equal(3, s.Unread);
+        var commands = _imap.Commands;
+        Assert.Contains(commands, c => Verb(c) == "EXAMINE");
+        Assert.DoesNotContain(commands, c => Verb(c) is "SELECT" or "STORE" or "UID STORE" or "EXPUNGE" or "COPY" or "MOVE" or "FETCH");
+        // only these items: no body, no structure, no header by name
+        foreach (var fetch in commands.Where(c => Verb(c) == "UID FETCH"))
+        {
+            var items = Regex.Match(fetch, @"\((.*)\)\s*$").Groups[1].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            Assert.All(items, i => Assert.Contains(i.ToUpperInvariant(), new[] { "UID", "ENVELOPE", "INTERNALDATE", "FLAGS" }));
+        }
+        Assert.All(commands, c => Assert.DoesNotContain("BODY", c, StringComparison.OrdinalIgnoreCase));
+        // and nothing about them in the log
+        Assert.All(_log.Lines, l => { Assert.DoesNotContain("Invoice", l); Assert.DoesNotContain("Ana", l); });
+    }
+
+    [Fact]
+    public async Task WithTheOptionOffOrItsPageOffNoFolderIsOpened()
+    {
+        Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", "Hello", Day));
+        foreach (var json in new[] { WithWidgets(true, """{"latest":false}"""), WithWidgets(true, "{}"), WithWidgets(false, """{"latest":true}""") })
+        {
+            var store = Store(json.Contains("\"enabled\":false,\"widgets\"")
+                ? json.Replace("\"widgets\":[]}", "\"widgets\":[{\"id\":\"c\",\"type\":\"mail\",\"x\":0,\"y\":0,\"w\":4,\"h\":3,\"options\":{}}]}") : json);
+            var monitor = Monitor(store);
+            await monitor.StartAsync(CancellationToken.None);
+            var s = (await Until(() => monitor.Snapshot(store.Get().Mail, (Array.Empty<string>(), 3)), l => l[0].State == "ok"))[0];
+            await monitor.StopAsync(CancellationToken.None);
+            Assert.Equal("ok", s.State);
+            Assert.Null(s.Latest);
+        }
+        Assert.DoesNotContain(_imap.Commands, c => Verb(c) is "EXAMINE" or "UID SEARCH" or "UID FETCH");
+    }
+
+    [Fact]
+    public async Task EachWidgetGetsTheLatestOnlyWithItsOwnOptionAndItsOwnNumber()
+    {
+        Inbox(new FakeMessage(1, false, "A", "a@example.test", "One", Day), new(2, false, "B", "b@example.test", "Two", Day.AddHours(1)),
+            new(3, false, "C", "c@example.test", "Three", Day.AddHours(2)));
+        var store = Store(WithWidgets(true, """{"latest":true,"latestCount":3}""", """{"latest":true,"latestCount":1}""", """{"latest":false}""",
+            """{"latest":true,"accounts":"Home"}"""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        var cfg = store.Get();
+        IReadOnlyList<MailAccountStatus> For(string? widget) => monitor.Snapshot(cfg.Mail, MailLatest.ForWidget(cfg, null, "p", widget));
+        await Until(() => For("m0"), l => l[0].Latest is { Count: 3 });
+        var (all, one, off, other, none, elsewhere) = (For("m0")[0], For("m1")[0], For("m2")[0], For("m3")[0], For(null)[0],
+            monitor.Snapshot(cfg.Mail, MailLatest.ForWidget(cfg, null, "home", "m0"))[0]);
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal(3, all.Latest!.Count);
+        Assert.Equal(["Three"], one.Latest!.Select(m => m.Subject));
+        Assert.Null(off.Latest); // its option is off, though another widget reads the same account
+        Assert.Null(other.Latest); // it lists another account
+        Assert.Null(none.Latest); // a request that names no widget
+        Assert.Null(elsewhere.Latest); // not that page's widget
+        Assert.Equal(3, all.Unread);
+    }
+
+    [Fact]
+    public void ASmartStackCardIsFoundByItsStackAndItsOwnId()
+    {
+        var store = Store($$$"""
+            {"mail":{"enabled":true,"accounts":[{{{JsonSerializer.Serialize(Account())}}}]},
+             "pages":[{"id":"p","title":"P","enabled":true,"widgets":[{"id":"s","type":"stack","x":0,"y":0,"w":4,"h":3,"options":{"widgets":[
+               {"id":"on","type":"mail","options":{"latest":true,"latestCount":4}},
+               {"id":"off","type":"mail","enabled":false,"options":{"latest":true}}]}}]}]}
+            """);
+        var cfg = store.Get();
+        Assert.Equal(4, MailLatest.ForWidget(cfg, null, "p", "s:on")?.Count);
+        Assert.Null(MailLatest.ForWidget(cfg, null, "p", "s:off")); // a card that is off
+        Assert.Equal(4, MailLatest.Wanted(cfg)["Work"]);
+        // a phone whose own page selection leaves the Mail page out gets nothing from it; another phone does
+        var chosen = Store(WithWidgets(true, """{"latest":true}""").TrimEnd().TrimEnd('}') + ""","phones":[{"id":"kitchen","pages":["home"]},{"id":"desk","pages":["home","p"]}]}""").Get();
+        Assert.Null(MailLatest.ForWidget(chosen, "kitchen", "p", "m0"));
+        Assert.Equal(3, MailLatest.ForWidget(chosen, "desk", "p", "m0")?.Count);
+        Assert.Equal(3, MailLatest.ForWidget(chosen, null, "p", "m0")?.Count); // a browser panel shows every page
+        var off = Store(WithWidgets(false, """{"latest":true}""")).Get();
+        Assert.Null(MailLatest.ForWidget(off, null, "p", "m0")); // on a page that is off
+        Assert.Empty(MailLatest.Wanted(off));
+    }
+
+    [Fact]
+    public async Task AFolderWithManyUnreadIsSearchedFromItsNewestUids_WidenedOnceWhenTooFewAreThere()
+    {
+        _imap.Messages["INBOX"] = [.. Enumerable.Range(1, 30_000).Select(i => new FakeMessage((uint)i, false, "S", "s@example.test", "M" + i, Day.AddMinutes(i)))];
+        _imap.Unseen["INBOX"] = 30_000;
+        var store = Store(WithWidgets(true, """{"latest":true,"latestCount":2}"""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        var view = MailLatest.ForWidget(store.Get(), null, "p", "m0");
+        var s = (await Until(() => monitor.Snapshot(store.Get().Mail, view), l => l[0].Latest is { Count: > 0 }))[0];
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal(["M30000", "M29999"], s.Latest!.Select(m => m.Subject));
+        var searches = _imap.Commands.Where(c => Verb(c) == "UID SEARCH").Distinct().ToList();
+        Assert.All(searches, c => Assert.Matches(@"UID 29501:30000\b", c)); // the newest 500 were enough
+
+        using var sparse = new FakeImap();
+        sparse.Messages["INBOX"] = [.. Enumerable.Range(1, 1_000).Select(i => new FakeMessage((uint)i, i != 7, "S", "s@example.test", "M" + i, Day.AddMinutes(i)))];
+        sparse.Unseen["INBOX"] = 1;
+        var (ok, _, _, latest) = await CountWithLatest(sparse, 3);
+        Assert.True(ok);
+        Assert.Equal(["M7"], latest!.Select(m => m.Subject));
+        var ranges = sparse.Commands.Where(c => Verb(c) == "UID SEARCH").Select(c => Regex.Match(c, @"UID (\d+:\d+)").Groups[1].Value).ToList();
+        Assert.Equal(["501:1000", "1:1000"], ranges); // the newest 500, then once wider; never the whole folder unbounded
+    }
+
+    private async Task<(bool Ok, string? Kind, IReadOnlyList<MailFolderCount> Folders, IReadOnlyList<MailMessage>? Latest)> CountWithLatest(FakeImap server, int n)
+    {
+        var monitor = new MailMonitor(Store(Json([Account()])), _log) { CertificateCheck = server.TrustOnlyMe };
+        var a = Normalized(Account(port: server.Port));
+        var s = await monitor.CountAsync(a, CancellationToken.None, n);
+        return (s.State == "ok", s.ErrorKind, s.Folders, s.Latest);
+    }
+
+    [Fact]
+    public async Task AFailedFetchKeepsTheCountAndItsTextGoesNowhere()
+    {
+        const string Secret = "SECRET-SUBJECT-4711";
+        Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", Secret, Day));
+        _imap.FailFetchWith = $"{Secret} could not be fetched";
+        var store = Store(WithWidgets(true, """{"latest":true}"""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        var view = MailLatest.ForWidget(store.Get(), null, "p", "m0");
+        await Until(() => _imap.Commands.Count(c => Verb(c) == "UID FETCH"), n => n >= 2);
+        var s = monitor.Snapshot(store.Get().Mail, view);
+        await monitor.StopAsync(CancellationToken.None);
+        Assert.Equal(("ok", 1, null), (s[0].State, s[0].Unread, s[0].ErrorKind)); // the count stands, with no folder error
+        Assert.Empty(s[0].Latest!);
+        Assert.DoesNotContain(Secret, JsonSerializer.Serialize(s, new JsonSerializerOptions(JsonSerializerDefaults.Web)));
+        Assert.All(_log.Lines, l => Assert.DoesNotContain(Secret, l));
+    }
+
+    [Fact]
+    public async Task AConnectionLostWhileReadingHeadersKeepsEveryFoldersCount()
+    {
+        Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", "Hello", Day));
+        _imap.Unseen["Archive"] = 4;
+        _imap.DropOnFetch = true;
+        var monitor = Monitor(Store(WithWidgets(true, """{"latest":true}""")));
+        var account = Normalized(new { name = "Work", host = "localhost", port = _imap.Port, username = User, password = Password, folders = "INBOX, Archive" })!;
+        var s = await monitor.CountAsync(account, CancellationToken.None, latest: 3);
+        Assert.Equal(("ok", null, 5), (s.State, s.ErrorKind, s.Unread));
+        Assert.Empty(s.Latest!);
+    }
+
+    [Fact]
+    public async Task TurningTheOptionOffStopsReadingHeaders()
+    {
+        Inbox(new FakeMessage(1, false, "Ana", "ana@example.test", "Hello", Day));
+        var store = Store(WithWidgets(true, """{"latest":true}"""));
+        var monitor = Monitor(store);
+        await monitor.StartAsync(CancellationToken.None);
+        await Until(() => _imap.Commands.Count(c => Verb(c) == "UID FETCH"), n => n >= 1);
+        Save(store, WithWidgets(true, """{"latest":false}"""));
+        // three counts in a row that ended without reading a header after the last one that did
+        List<string> SinceLastFetch() => _imap.Commands.Select(Verb).Reverse().TakeWhile(v => v != "UID FETCH").ToList();
+        await Until(SinceLastFetch, l => l.Count(v => v == "LOGOUT") >= 4);
+        await monitor.StopAsync(CancellationToken.None);
+        // from the newest back to the end of the last count with headers: only counts by STATUS
+        var later = SinceLastFetch();
+        Assert.True(later.Count(v => v == "STATUS") >= 3);
+        Assert.DoesNotContain("EXAMINE", later);
+    }
+
+    [Theory]
+    [InlineData("Ana Lima", "ana@example.test", "Ana Lima")]
+    [InlineData(null, "ana@example.test", "ana@example.test")]
+    [InlineData("  ", "ana@example.test", "ana@example.test")]
+    [InlineData("boss@company.example", "x@elsewhere.example", "x@elsewhere.example")] // a name that poses as another address
+    [InlineData("Boss <boss@company.example>", "x@elsewhere.example", "x@elsewhere.example")]
+    [InlineData("ana@example.test", "ANA@example.test", "ana@example.test")] // the same address
+    [InlineData("A\u200Bna\u202E Lima", "ana@example.test", "Ana Lima")]
+    public void TheSenderIsItsNameUnlessThatPosesAsAnotherAddress(string? name, string address, string expected) =>
+        Assert.Equal(expected, MailLatest.Sender(name, address));
+
+    [Fact]
+    public void SubjectsLoseHiddenAndControlCharactersAndAreCut()
+    {
+        Assert.Equal("Pay now", MailLatest.Clean("Pay\u2066 \u2067now\u2069\u200D", 200));
+        // joiners stay where a word or an emoji needs one, and only there
+        Assert.Equal("\u0645\u06CC\u200C\u062E\u0648\u0627\u0647\u0645", MailLatest.Clean("\u0645\u06CC\u200C\u200C\u062E\u0648\u0627\u0647\u0645", 200));
+        Assert.Equal("\U0001F468\u200D\U0001F4BB hi", MailLatest.Clean("\U0001F468\u200D\U0001F4BB \u200Dh\u200Di\u200C", 200));
+        Assert.Equal("a b", MailLatest.Clean("a\r\n\tb\u0007", 200));
+        Assert.Equal("", MailLatest.Clean("\u200B\uFEFF", 200));
+        Assert.Equal(new string('x', 200), MailLatest.Clean(new string('x', 500), MailLatest.SubjectMax));
+        var emoji = new string('x', 199) + "\U0001F600";
+        Assert.Equal(new string('x', 199), MailLatest.Clean(emoji, 200)); // never half of a pair
+        Assert.Equal(0, MailLatest.Count(null));
+        Assert.Equal(MailLatest.MaxCount, MailLatest.Count(new Dictionary<string, JsonElement> { ["latest"] = JsonSerializer.SerializeToElement(true), ["latestCount"] = JsonSerializer.SerializeToElement(99) }));
+        Assert.Equal(MailLatest.DefaultCount, MailLatest.Count(new Dictionary<string, JsonElement> { ["latest"] = JsonSerializer.SerializeToElement(true) }));
+    }
+
     // ---------------------------------------------------------------- an in-process IMAP server
 
     /// <summary>
     /// Just enough IMAP4rev1 for the monitor: a greeting, CAPABILITY, STARTTLS, LOGIN, LIST, STATUS … (UNSEEN) and LOGOUT,
-    /// over TLS with a certificate of its own. Every command is recorded; anything else is answered BAD.
+    /// and for the latest senders EXAMINE, UID SEARCH and UID FETCH, over TLS with a certificate of its own. Every command
+    /// is recorded; anything else (SELECT, STORE…) is answered BAD.
     /// </summary>
     private sealed class FakeImap : IDisposable
     {
@@ -344,6 +693,15 @@ public sealed class MailMonitorTests : IDisposable
         private int _connections, _logins;
         public readonly Dictionary<string, int> Unseen = new(StringComparer.OrdinalIgnoreCase) { ["INBOX"] = 0, ["Archive"] = 0 };
         public string Password = MailMonitorTests.Password;
+        /// <summary>The messages of a folder, oldest first: their UID, whether they were read, who sent them, the subject and when.</summary>
+        public readonly Dictionary<string, List<FakeMessage>> Messages = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>A FETCH that ends in NO with this text, after sending its data (a server line can quote a subject).</summary>
+        public string? FailFetchWith;
+        /// <summary>Every STATUS ends in NO.</summary>
+        public volatile bool FailStatus;
+        /// <summary>A FETCH that drops the connection instead of an answer.</summary>
+        public bool DropOnFetch;
+        private string? _examined;
         /// <summary>Offer AUTH=PLAIN and AUTH=LOGIN once secure, as most real servers do.</summary>
         public bool Sasl;
         public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -448,8 +806,45 @@ public sealed class MailMonitorTests : IDisposable
                             break;
                         case "STATUS":
                             var folder = rest.Split(' ')[0].Trim('"');
-                            await writer.WriteAsync(Unseen.TryGetValue(folder, out var n)
+                            await writer.WriteAsync(!FailStatus & Unseen.TryGetValue(folder, out var n)
                                 ? $"* STATUS {folder} (UNSEEN {n})\r\n{tag} OK status done\r\n" : $"{tag} NO no such folder\r\n");
+                            break;
+                        case "EXAMINE":
+                        {
+                            _examined = Unseen.Keys.FirstOrDefault(k => k.Equals(rest.Trim().Trim('"'), StringComparison.OrdinalIgnoreCase));
+                            if (_examined is null) { await writer.WriteAsync($"{tag} NO no such folder\r\n"); break; }
+                            var list = Messages.GetValueOrDefault(_examined) ?? [];
+                            var next = list.Count == 0 ? 1 : list.Max(x => x.Uid) + 1;
+                            await writer.WriteAsync($"* {list.Count} EXISTS\r\n* 0 RECENT\r\n* OK [UIDVALIDITY 1] valid\r\n* OK [UIDNEXT {next}] next\r\n"
+                                + $"* FLAGS (\\Seen \\Answered \\Flagged \\Deleted \\Draft)\r\n* OK [PERMANENTFLAGS ()] none\r\n{tag} OK [READ-ONLY] examined\r\n");
+                            break;
+                        }
+                        case "UID" when rest.StartsWith("SEARCH ", StringComparison.OrdinalIgnoreCase) && _examined is not null:
+                        {
+                            var range = Regex.Match(rest, @"UID (\d+):(\d+)", RegexOptions.IgnoreCase);
+                            var unseenOnly = Regex.IsMatch(rest, @"\bUNSEEN\b", RegexOptions.IgnoreCase);
+                            var hits = (Messages.GetValueOrDefault(_examined) ?? []).Where(x => (!unseenOnly || !x.Seen)
+                                && (!range.Success || (x.Uid >= uint.Parse(range.Groups[1].Value) && x.Uid <= uint.Parse(range.Groups[2].Value))));
+                            await writer.WriteAsync($"* SEARCH {string.Join(' ', hits.Select(x => x.Uid))}\r\n{tag} OK searched\r\n");
+                            break;
+                        }
+                        case "UID" when rest.StartsWith("FETCH ", StringComparison.OrdinalIgnoreCase) && _examined is not null:
+                        {
+                            if (DropOnFetch) return;
+                            var fm = Regex.Match(rest, @"^FETCH (\S+) \((.*)\)$", RegexOptions.IgnoreCase);
+                            var wanted = Uids(fm.Groups[1].Value);
+                            var list = Messages.GetValueOrDefault(_examined) ?? [];
+                            var sb = new StringBuilder();
+                            for (var i = 0; i < list.Count; i++)
+                                if (wanted.Contains(list[i].Uid))
+                                    sb.Append($"* {i + 1} FETCH (UID {list[i].Uid} INTERNALDATE \"{list[i].Date.ToString("dd-MMM-yyyy HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture)} +0000\" ENVELOPE {list[i].Envelope()})\r\n");
+                            sb.Append(FailFetchWith is { } failure ? $"{tag} NO {failure}\r\n" : $"{tag} OK fetched\r\n");
+                            await writer.WriteAsync(sb.ToString());
+                            break;
+                        }
+                        case "UNSELECT" or "CLOSE":
+                            _examined = null;
+                            await writer.WriteAsync($"{tag} OK closed\r\n");
                             break;
                         case "NOOP":
                             await writer.WriteAsync($"{tag} OK\r\n");
@@ -466,6 +861,15 @@ public sealed class MailMonitorTests : IDisposable
             catch (Exception e) when (e is IOException or System.Security.Authentication.AuthenticationException or ObjectDisposedException) { }
         }
 
+        private static HashSet<uint> Uids(string set)
+        {
+            var uids = new HashSet<uint>();
+            foreach (var part in set.Split(','))
+                if (part.Split(':') is [var a, var b]) for (var u = Math.Min(uint.Parse(a), uint.Parse(b)); u <= Math.Max(uint.Parse(a), uint.Parse(b)); u++) uids.Add(u); // either way round
+                else uids.Add(uint.Parse(part));
+            return uids;
+        }
+
         private async Task<Stream> Tls(Stream inner)
         {
             var ssl = new SslStream(inner, leaveInnerStreamOpen: true);
@@ -480,6 +884,21 @@ public sealed class MailMonitorTests : IDisposable
         {
             _listener.Stop();
             _cert.Dispose();
+        }
+    }
+
+    /// <summary>A message of the fake server; its envelope as IMAP writes it, words outside ASCII as encoded words.</summary>
+    private sealed record FakeMessage(uint Uid, bool Seen, string? FromName, string FromAddress, string Subject, DateTimeOffset Date)
+    {
+        private static string Q(string? s) => s is null ? "NIL"
+            : s.All(c => c is >= ' ' and < (char)127) ? "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""
+            : "\"=?UTF-8?B?" + Convert.ToBase64String(Encoding.UTF8.GetBytes(s)) + "?=\"";
+
+        public string Envelope()
+        {
+            var at = FromAddress.Split('@');
+            var from = $"(({Q(FromName)} NIL {Q(at[0])} {Q(at.Length > 1 ? at[1] : "")}))";
+            return $"({Q(Date.ToString("r"))} {Q(Subject)} {from} {from} {from} ((NIL NIL \"me\" \"example.test\")) NIL NIL NIL {Q($"<{Uid}@example.test>")})";
         }
     }
 }

@@ -113,3 +113,32 @@ test('iOS trackpad bridge bounds work for pathological samples', async () => {
   expect(messages.reduce((sum, { dx }) => sum + dx, 0)).toBe(10000);
   expect(messages.reduce((sum, { dy }) => sum + dy, 0)).toBe(-10000);
 });
+
+test('iOS trackpad bridge points at a spot of the screen, only the newest one when they pile up', async () => {
+  const { window, requests, replies } = panelBridge();
+  window.Android.trackpad('test-key', 'moveto', 0.25, 0.5, 2);
+  window.Android.trackpad('test-key', 'moveto', 0.3, 0.6, 2);
+  window.Android.trackpad('test-key', 'moveto', 0.375, 0.625, 2);
+  window.Android.trackpad('test-key', 'click', 0, 0, 0);
+
+  await drainReplies(replies);
+
+  expect(payloads(requests)).toEqual([
+    { type: 'moveto', dx: 0.25, dy: 0.5, delta: 2 },
+    { type: 'moveto', dx: 0.375, dy: 0.625, delta: 2 },
+    { type: 'click', dx: 0, dy: 0, delta: 0 },
+  ]);
+});
+
+test('iOS trackpad bridge drops what waits when the screen view closes, but lets go of a held button', async () => {
+  for (const [before, after, expected] of [
+    [['mousedown'], ['moveto', 'click', 'mouseup'], ['mousedown', 'mouseup']],
+    [['moveto'], ['mousedown', 'moveto', 'mouseup'], ['moveto']],
+  ]) {
+    const { window, requests, replies } = panelBridge();
+    for (const type of [...before, ...after]) window.Android.trackpad('test-key', type, 0.5, 0.5, 1);
+    window.Android.trackpadDrop('test-key');
+    await drainReplies(replies);
+    expect(payloads(requests).map(({ type }) => type)).toEqual(expected);
+  }
+});

@@ -1,6 +1,6 @@
-import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
+import { $, API, I18n, LOCALE, PANEL_HEADERS, ago, api, h, haptic, highContrast, icon, safeFetch, sizeCanvas, store, t, tick, toast, tp } from '../main.js';
 import { W } from '../registry.js';
-import { cached, cachedDaily, cachedText, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
+import { cached, cachedDaily, cachedText, changeColor, dailyFresh, every, fmtNum, fresh, lines, pctSpan, sparkLine } from './helpers.js';
 
 // ---------------------------------------------------------------- the internet
 W.hackernews = {
@@ -30,7 +30,7 @@ W.hackernews = {
           data = { at: Date.now(), data: items.filter(Boolean).map((i) => ({ t: i.title, u: i.url, s: i.score, c: i.descendants || 0 })) };
           store.set('nc:' + key, data);
         }
-        box.querySelector('.w-sub').textContent = ago(data.at);
+        box.querySelector('.w-sub').textContent = ago(data.at, Date.now());
         const n = Math.max(1, Math.floor((box.clientHeight - 30) / 33));
         list.replaceChildren(...data.data.slice(0, n).map((s, i) => {
           let host = '';
@@ -345,7 +345,7 @@ W.exchange = {
         const source = points.length ? [...new Set(pairSources)].join(' + ') : '';
         if (source) sources.add(source);
         row.title = source || (failures.has(base) || failures.has(symbol) ? tp('Provider disabled or pair unavailable') : tp('No rate data'));
-        if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, last >= values[0] ? '#22c55e' : '#ef4444'));
+        if (values.length > 1) requestAnimationFrame(() => sparkLine(canvas, values, changeColor(last >= values[0])));
         rows.push(row);
       }
       if (!alive) return;
@@ -470,7 +470,7 @@ W.crypto = {
         list.replaceChildren(...d.map((c) => {
           const cv = h('canvas', 'fx-sp');
           const series = c.sparkline_in_7d?.price || [];
-          requestAnimationFrame(() => sparkLine(cv, series, (c.price_change_percentage_24h ?? 0) >= 0 ? '#22c55e' : '#ef4444'));
+          requestAnimationFrame(() => sparkLine(cv, series, changeColor((c.price_change_percentage_24h ?? 0) >= 0)));
           return h('div', 'fx-i', h('b', null, (c.symbol || '').toUpperCase()), h('span', 'fx-v', fmtNum(c.current_price)), pctSpan(c.price_change_percentage_24h ?? 0), cv);
         }));
         return fresh(d);
@@ -488,9 +488,7 @@ W.stocks = {
   needs: ['tick'],
   create(box, { o }) {
     const greenUp = o.colours === 'green-up';
-    const upColor = greenUp ? '#22c55e' : '#ef4444';
-    const downColor = greenUp ? '#ef4444' : '#22c55e';
-    const quoteColor = pct => pct > 0 ? upColor : pct < 0 ? downColor : 'var(--muted)';
+    const quoteColor = pct => pct ? changeColor(pct > 0 === greenUp) : 'var(--muted)';
     const staleText = stockText('Some data may be stale');
     const chartMode = (o.mode || 'list') === 'chart';
     // ---- chart mode: rows x cols intraday charts on one screen ----
@@ -543,9 +541,10 @@ W.stocks = {
         const span = (hi - lo) || Math.abs(hi) * 0.001 || 1;
         const pad = H2 * 0.10;
         const up = last >= prev;
-        const col = up ? upColor : downColor;
+        const strong = highContrast();
+        const col = changeColor(up === greenUp);
         // grid lines (3 horizontal)
-        ctx.strokeStyle = 'rgba(128,128,128,0.18)';
+        ctx.strokeStyle = strong ? '#666' : 'rgba(128,128,128,0.18)';
         ctx.lineWidth = 1;
         for (let i = 1; i < 3; i++) {
           const y = pad + ((H2 - pad * 2) * i) / 3;
@@ -554,7 +553,7 @@ W.stocks = {
         // 0% baseline (yesterday's close) dashed
         const oy = pad + (H2 - pad * 2) * (1 - (prev - lo) / span);
         ctx.setLineDash([3, 3]);
-        ctx.strokeStyle = 'rgba(128,128,128,0.45)';
+        ctx.strokeStyle = strong ? '#000' : 'rgba(128,128,128,0.45)';
         ctx.beginPath(); ctx.moveTo(0, oy); ctx.lineTo(W2, oy); ctx.stroke();
         ctx.setLineDash([]);
         // x mapping: by clock time on the market's full-day axis, so a
@@ -581,7 +580,7 @@ W.stocks = {
           : (i / (n - 1)) * W2);
         const y = (p) => pad + (H2 - pad * 2) * (1 - (p - lo) / span);
         ctx.strokeStyle = col;
-        ctx.lineWidth = Math.max(1.5, dpr > 1 ? 1.5 : 1);
+        ctx.lineWidth = strong ? 3 : Math.max(1.5, dpr > 1 ? 1.5 : 1);
         ctx.beginPath();
         pts.forEach(([t, p], i) => {
           const px = x(i), py = y(p);
@@ -597,7 +596,7 @@ W.stocks = {
         g.addColorStop(0, `rgba(${c},0.22)`);
         g.addColorStop(1, `rgba(${c},0.03)`);
         ctx.fillStyle = g;
-        ctx.fill();
+        if (!strong) ctx.fill();
         // last price label (top-right; the name lives in the tile header, not here)
         ctx.fillStyle = col;
         ctx.font = `${Math.max(10, Math.round(H2 * 0.12))}px sans-serif`;
@@ -730,7 +729,7 @@ W.stocks = {
         const updated = d.updated ? new Date(d.updated).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) : '';
         status.textContent = quotes.length ? (d.error ? staleText : updated) : '';
         if (!quotes.length) { last = ''; list.replaceChildren(h('div', 'empty', t('w.ratesUnavailable'))); return false; }
-        const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct]));
+        const key = JSON.stringify(quotes.map((q) => [q.code, q.price, q.changePct, quoteColor(q.changePct)]));
         if (key === last) return;
         last = key;
         list.replaceChildren(...quotes.map((q) => {
@@ -754,7 +753,10 @@ W.stocks = {
     });
     const ro = new ResizeObserver(fitNameColumn);
     ro.observe(list);
-    return { update: load, destroy() { ro.disconnect(); measurer.remove(); } };
+    // a live Font change draws the same rows in another font without resizing the list: measure them again
+    const refit = () => fitNameColumn();
+    window.addEventListener('phonebox-fontstyle', refit);
+    return { update: load, destroy() { ro.disconnect(); measurer.remove(); window.removeEventListener('phonebox-fontstyle', refit); } };
   },
 };
 

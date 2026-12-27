@@ -43,7 +43,7 @@ final class PanelProxyHandler: NSObject, WKScriptMessageHandlerWithReply {
         let contentType = headers.first { $0.key.caseInsensitiveCompare("Content-Type") == .orderedSame }?.value as? String
         var payload: Data?
         if let encoded = body["body"] as? String, !encoded.isEmpty {
-            guard let decoded = Data(base64Encoded: encoded), decoded.count <= 64 * 1024 else {
+            guard let decoded = Data(base64Encoded: encoded), decoded.count <= PanelProxyPolicy.bodyLimit(for: target) else {
                 replyHandler(Self.refusal("bad request"), nil)
                 return
             }

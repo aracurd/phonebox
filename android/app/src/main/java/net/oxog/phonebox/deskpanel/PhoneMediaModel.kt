@@ -6,13 +6,22 @@ package net.oxog.phonebox.deskpanel
  */
 
 /** The facts about one active media session that decide which one the widget shows. */
-data class SessionFacts(val pkg: String, val playing: Boolean, val paused: Boolean, val hasTitle: Boolean)
+data class SessionFacts(
+    val pkg: String, val playing: Boolean, val paused: Boolean, val hasTitle: Boolean,
+    val stopped: Boolean = false,
+)
 
 /** What the Now playing widget shows for the phone's song. The panel counts the position on by itself between updates. */
 data class PhoneTrack(
     val pkg: String, val app: String, val title: String, val artist: String, val album: String,
     val playing: Boolean, val posMs: Long, val durMs: Long, val canSeek: Boolean, val rate: Double,
-    val artId: Int,
+    val artId: Int, val idle: Boolean = false,
+)
+
+/** One media player installed on the phone that the user can pick in the Now playing widget. */
+data class PhonePlayer(
+    val pkg: String, val name: String, val playing: Boolean, val paused: Boolean, val selected: Boolean,
+    val pinned: Boolean = false,
 )
 
 /** One track of the play queue a media app publishes on its session (android.media.session.MediaSession.QueueItem). */
@@ -20,9 +29,11 @@ data class QueueEntry(val id: Long, val title: String, val artist: String)
 
 object PhoneMediaModel {
     // android.media.session.PlaybackState values, copied so this file needs no Android classes
+    const val STATE_STOPPED = 1
     const val STATE_PAUSED = 2
     const val STATE_PLAYING = 3
     const val STATE_BUFFERING = 6
+    const val STATE_CONNECTING = 8
 
     /** Ids of the phone's cover pictures start here, so they never equal the ids the computer's agent hands out. */
     const val ART_ID_BASE = 1_000_000
@@ -32,15 +43,195 @@ object PhoneMediaModel {
 
     fun isPlaying(state: Int) = state == STATE_PLAYING
     fun isPaused(state: Int) = state == STATE_PAUSED || state == STATE_BUFFERING
+    fun isStopped(state: Int) = state == STATE_STOPPED
+    fun isConnecting(state: Int) = state == STATE_CONNECTING
+    fun isPendingPlayback(state: Int) = state == STATE_PLAYING || state == STATE_BUFFERING || state == STATE_CONNECTING
 
     /**
-     * The index of the session to show, or -1. Android lists sessions with the most recently active first: the first one that
-     * is playing wins, else the first one that is paused with a title (so its play button can resume it). PhoneBox's own
-     * session (its Spotify-style controls elsewhere) and sessions without a title are never shown.
+     * The index of the session to show, or -1. When [pinnedPkg] is set (the user chose a player), only that player's
+     * session is considered so playback never jumps automatically to another app when the chosen player pauses or ends.
+     * Otherwise Android lists sessions with the most recently active first: the first playing one wins, else the first
+     * paused one with a title. PhoneBox's own session and sessions without a title are never shown.
      */
-    fun pick(own: String, sessions: List<SessionFacts>): Int {
+    fun pick(own: String, sessions: List<SessionFacts>, pinnedPkg: String = ""): Int {
+        if (pinnedPkg.isNotEmpty()) {
+            val matching = sessions.indices.filter { sessions[it].pkg == pinnedPkg && sessions[it].pkg != own && sessions[it].hasTitle }
+            return matching.firstOrNull { sessions[it].playing }
+                ?: matching.firstOrNull { sessions[it].paused }
+                ?: matching.firstOrNull { sessions[it].stopped }
+                ?: -1
+        }
         val usable = sessions.indices.filter { sessions[it].pkg != own && sessions[it].hasTitle }
         return usable.firstOrNull { sessions[it].playing } ?: usable.firstOrNull { sessions[it].paused } ?: -1
+    }
+
+    /** Standby entry kept for a user-pinned player whose Android MediaSession has expired or stopped without metadata. */
+    fun standbyTrack(pkg: String, app: String): PhoneTrack =
+        PhoneTrack(pkg, app, "", "", "", playing = false, posMs = 0, durMs = 0, canSeek = false, rate = 1.0, artId = 0, idle = true)
+
+    private val VIDEO_LAST_PACKAGES = setOf(
+        "com.google.android.youtube",
+        "com.netflix.mediaclient",
+        "com.amazon.avod.thirdpartyclient",
+        "com.disney.disneyplus",
+        "tv.twitch.android.app",
+    )
+
+    private const val MAX_PLAYER_ORDER = 50
+
+    /** Parses and sanitizes a comma-separated list of package names saved from the panel's player bar reorder gesture. */
+    fun parsePlayerOrder(csv: String?, ownPkg: String, validPkg: (String) -> Boolean): List<String> =
+        csv.orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() && it != ownPkg && validPkg(it) }
+            .distinct()
+            .take(MAX_PLAYER_ORDER)
+
+    /**
+     * Orders discovered phone media players: explicitly prioritized packages come first in their given order, followed
+     * by music/audio players alphabetically by label, with general video apps (such as YouTube) grouped after music apps.
+     */
+    fun sortPackages(packages: Collection<String>, labels: Map<String, String>, preferredOrder: List<String> = emptyList()): List<String> {
+        val rank = HashMap<String, Int>(preferredOrder.size)
+        preferredOrder.forEachIndexed { i, pkg -> if (pkg !in rank) rank[pkg] = i }
+        return packages.distinct().sortedWith { a, b ->
+            val ra = rank[a] ?: Int.MAX_VALUE
+            val rb = rank[b] ?: Int.MAX_VALUE
+            if (ra != rb) return@sortedWith ra.compareTo(rb)
+            val va = if (a in VIDEO_LAST_PACKAGES) 1 else 0
+            val vb = if (b in VIDEO_LAST_PACKAGES) 1 else 0
+            if (va != vb) return@sortedWith va.compareTo(vb)
+            (labels[a] ?: a).compareTo(labels[b] ?: b, ignoreCase = true)
+        }
+    }
+
+    /**
+     * Aggregates playback state per package across all active sessions, so a secondary paused or stopped session
+     * from the same app never hides an actively playing session.
+     */
+    fun aggregatePlayerStates(sessions: List<Pair<String, Int>>): Map<String, Pair<Boolean, Boolean>> {
+        val playingPkgs = HashSet<String>()
+        val pausedPkgs = HashSet<String>()
+        for ((pkg, state) in sessions) {
+            if (isPlaying(state)) playingPkgs.add(pkg)
+            else if (isPaused(state)) pausedPkgs.add(pkg)
+        }
+        val allPkgs = LinkedHashSet<String>(playingPkgs.size + pausedPkgs.size)
+        allPkgs.addAll(playingPkgs)
+        allPkgs.addAll(pausedPkgs)
+        return allPkgs.associateWith { pkg ->
+            val playing = pkg in playingPkgs
+            playing to (!playing && pkg in pausedPkgs)
+        }
+    }
+
+    /**
+     * Toggles the pinned phone player when an icon is tapped: tapping another player pins it; tapping the
+     * already-pinned player clears the pin and returns to Auto mode.
+     */
+    fun nextPinnedPlayer(currentPinned: String, tappedPkg: String): String =
+        if (tappedPkg.isEmpty() || currentPinned == tappedPkg) "" else tappedPkg
+
+    /**
+     * Whether the 2 s fallback app launch should run after trying to start playback in the background.
+     * Only allowed when no session existed for the player or the user explicitly picked a player from the bar,
+     * and never while playback is already playing, buffering, or connecting.
+     */
+    fun shouldFallbackLaunch(hasExistingSession: Boolean, explicitPick: Boolean, playbackState: Int): Boolean =
+        (!hasExistingSession || explicitPick) && !isPendingPlayback(playbackState)
+
+    /**
+     * Whether an active auto-return watch should send a one-shot play command after launching the player as a fallback.
+     */
+    fun shouldPokePlayAfterLaunch(mode: String, hasSession: Boolean, playbackState: Int, alreadySent: Boolean): Boolean =
+        mode == "on_playing" && hasSession && !isPendingPlayback(playbackState) && !alreadySent
+
+    /**
+     * Decides when an automatic return to the PhoneBox panel should trigger after launching a player:
+     * - "on_playing": fallback launch after tapping play; returns as soon as the player enters PLAYING.
+     * - "on_new_track": launched by tapping album art to pick a playlist; returns once a different track starts PLAYING.
+     */
+    fun shouldReturnToPanel(mode: String, baselineKey: String, playing: Boolean, trackKey: String): Boolean = when (mode) {
+        "on_playing" -> playing
+        else -> false // "on_new_track" goes by browseStep
+    }
+
+    /** How the track before was at the last look: moving on, held up (buffering), or not playing (paused, stopped, none). */
+    enum class Look { PLAYING, BUFFERING, STOPPED }
+
+    /**
+     * The track a browse watch (the player opened from the album art) holds as "the one before", as last seen: its key,
+     * how it was ([look]), whether it paused or stopped at any time since the watch began ([stoppedOnce], for a stream,
+     * which has no clock to go by), and where it was. [followedAtMs] is when it came by itself after another one
+     * (FOLLOW), or -1.
+     */
+    data class WatchedTrack(
+        val key: String,
+        val look: Look,
+        val stoppedOnce: Boolean,
+        val positionMs: Long,
+        val updatedAtMs: Long,
+        val speed: Float,
+        val durationMs: Long,
+        val followedAtMs: Long = -1,
+    )
+
+    /**
+     * The same track seen again: its clock never moves back. Android sends a session's playback state and its metadata
+     * apart, so the next track's start (position 0) can come while the old title still shows; taking it would make that
+     * track's natural end look like a pick. A seek back is lost with it - the panel then just doesn't come back by itself.
+     */
+    fun seenAgain(old: WatchedTrack, now: WatchedTrack, nowMs: Long): WatchedTrack {
+        // just begun: the state seen may still be the track before it, near its end; the clock [followed] set stays
+        if (settling(old, nowMs)) return old.copy(durationMs = now.durationMs, stoppedOnce = old.stoppedOnce || now.look == Look.STOPPED)
+        val was = position(old.positionMs, old.updatedAtMs, nowMs, old.speed, old.look == Look.PLAYING, old.durationMs)
+        val keepClock = old.positionMs >= 0 && now.positionMs >= 0 && now.positionMs < was && now.look == Look.PLAYING
+        return now.copy(
+            stoppedOnce = old.stoppedOnce || now.look == Look.STOPPED,
+            positionMs = if (keepClock) was else now.positionMs,
+            updatedAtMs = if (keepClock) nowMs else now.updatedAtMs,
+            followedAtMs = old.followedAtMs,
+        )
+    }
+
+    /** [now], which came by itself after [old]: it began at the change, whatever the playback state (perhaps still [old]'s) says. */
+    fun followed(old: WatchedTrack, now: WatchedTrack, nowMs: Long): WatchedTrack {
+        val began = if (settling(old, nowMs)) old.followedAtMs else nowMs // the change itself, not each detail after it
+        return now.copy(look = Look.PLAYING, stoppedOnce = false,
+            positionMs = if (now.positionMs < 0) -1 else 0, // a stream without a position gets none here either
+            updatedAtMs = began, followedAtMs = began)
+    }
+
+    enum class BrowseStep { WAIT, RETURN, FOLLOW }
+
+    /** A crossfade starts the next track up to this long before the old one's end: that is still its natural end. */
+    const val NATURAL_END_EARLY_MS = 12_000L
+
+    /** Players send a new track's details in steps (the title, then the artist or album): each is another key for this long. */
+    const val SETTLE_MS = 3_000L
+
+    /** Whether [old] followed another track by itself only just now: another key is then still the same track. */
+    fun settling(old: WatchedTrack, nowMs: Long): Boolean = old.followedAtMs >= 0 && nowMs - old.followedAtMs <= SETTLE_MS
+
+    /**
+     * What a browse watch does when [newKey] is what the player shows: RETURN to the panel for a track the user picked,
+     * FOLLOW an auto-advance (the old track ran to its end; the new one becomes the one before), or WAIT. An auto-advance
+     * is told by the old track's clock: the change came within [NATURAL_END_EARLY_MS] of its computed end, or later.
+     * Without a length or a position (a stream) only a pause or stop first tells a pick. A pick in the last seconds of
+     * a track is taken for its end, and the panel then just doesn't come back by itself.
+     */
+    fun browseStep(old: WatchedTrack, newKey: String, playing: Boolean, nowMs: Long): BrowseStep = when {
+        !playing || newKey.isEmpty() || newKey == old.key -> BrowseStep.WAIT
+        settling(old, nowMs) -> BrowseStep.FOLLOW
+        // paused, stopped or nothing at the last look: the new track did not follow it by itself
+        old.look == Look.STOPPED -> BrowseStep.RETURN
+        // a stream: only a pause or stop on the way makes a change a pick
+        old.durationMs <= 0 || old.positionMs < 0 -> if (old.stoppedOnce) BrowseStep.RETURN else BrowseStep.FOLLOW
+        // a clock seen while buffering stood still
+        old.durationMs - position(old.positionMs, old.updatedAtMs, nowMs, old.speed, old.look == Look.PLAYING, old.durationMs) <=
+            NATURAL_END_EARLY_MS -> BrowseStep.FOLLOW
+        else -> BrowseStep.RETURN
     }
 
     /**
@@ -79,7 +270,8 @@ object PhoneMediaModel {
     /** The song as the panel's media object (the same fields the agent sends), or "null" for nothing playing. */
     fun json(t: PhoneTrack?): String {
         if (t == null) return "null"
-        return StringBuilder(256).append("{\"phone\":true,\"app\":").append(quote(t.app))
+        return StringBuilder(288).append("{\"phone\":true,\"pkg\":").append(quote(t.pkg))
+            .append(",\"app\":").append(quote(t.app))
             .append(",\"title\":").append(quote(t.title))
             .append(",\"artist\":").append(quote(t.artist))
             .append(",\"album\":").append(quote(t.album))
@@ -90,7 +282,25 @@ object PhoneMediaModel {
             .append(",\"canSeek\":").append(t.canSeek)
             .append(",\"playbackRate\":").append(rate(t.rate))
             .append(",\"ageMs\":0")
+            .append(if (t.idle) ",\"idle\":true" else "")
             .append('}').toString()
+    }
+
+    /** Discovered phone media players serialized as a JSON array for the Now playing player switcher. */
+    fun playersJson(players: List<PhonePlayer>): String {
+        val sb = StringBuilder(players.size * 96 + 2).append('[')
+        for (i in players.indices) {
+            if (i > 0) sb.append(',')
+            val p = players[i]
+            sb.append("{\"pkg\":").append(quote(p.pkg))
+                .append(",\"name\":").append(quote(p.name))
+                .append(",\"playing\":").append(p.playing)
+                .append(",\"paused\":").append(p.paused)
+                .append(",\"selected\":").append(p.selected)
+                .append(",\"pinned\":").append(p.pinned)
+                .append('}')
+        }
+        return sb.append(']').toString()
     }
 
     /**

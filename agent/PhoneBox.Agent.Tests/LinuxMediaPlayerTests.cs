@@ -157,6 +157,38 @@ public sealed class LinuxMediaPlayerTests
     }
 
     [Fact]
+    public void OnlyStoppedPlayersAreIgnoredAfterAPlayerctlCrash()
+    {
+        const string statuses = "N2215\tStopped\nbrave.instance3410\tPlaying\nvlc\tPaused\n";
+        Assert.Equal(["N2215"], MediaMonitor.StoppedPlayerInstances(statuses));
+    }
+
+    [Fact]
+    public void IgnoredPlayersAreRemovedWhenTheyLeaveOrResume()
+    {
+        const string statuses = "N2215\tPlaying\nbrave.instance3410\tPlaying\n";
+        Assert.Empty(MediaMonitor.RetainStoppedPlayers(["N2215", "gone"], statuses));
+        Assert.Equal(["N2215"], MediaMonitor.RetainStoppedPlayers(["N2215", "gone"], "N2215\tStopped\n"));
+        Assert.Equal(["N2215"], MediaMonitor.RetainStoppedPlayers(["N2215"], "N2215\tPlaying\n", complete: false));
+    }
+
+    [Theory]
+    [InlineData(134, true)]
+    [InlineData(139, true)]
+    [InlineData(1, false)]
+    [InlineData(0, false)]
+    public void OnlySignalStylePlayerctlExitsTriggerTheWorkaround(int exitCode, bool expected) =>
+        Assert.Equal(expected, MediaMonitor.IsPlayerctlCrashExit(exitCode));
+
+    [Fact]
+    public void PlayerctlIgnoreOptionsAreCombinedBeforeTheOriginalArguments()
+    {
+        Assert.Equal(["--ignore-player=N2215,vlc", "--all-players", "metadata"],
+            MediaMonitor.PlayerctlReadArgs(["N2215", "vlc"], "--all-players", "metadata"));
+        Assert.Equal(["--all-players", "metadata"], MediaMonitor.PlayerctlReadArgs([], "--all-players", "metadata"));
+    }
+
+    [Fact]
     public void AMissingToolKeepsNoOutput() => Assert.Null(Sh.RunKeepingOutput("/nonexistent/playerctl", "metadata"));
 
     // Now Playing's volume row finds the player's own stream by this name (ControlDeck.MediaSessions)
@@ -193,6 +225,25 @@ public sealed class LinuxMediaPlayerTests
     }
 
     [Fact]
+    public void BrowserAttributionCountsPlayersHiddenFromTheMetadataQuery()
+    {
+        var kde = Fields(Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration"));
+        var statuses = "plasma-browser-integration\tPlaying\nfirefox.instance_1_9\tPaused\n";
+        Assert.Equal("firefox", MediaMonitor.LinuxSourceId(kde, Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration"), statuses, _ => null));
+        Assert.Null(MediaMonitor.LinuxSourceId(kde, Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration"),
+            statuses + "chromium.instance42\tPaused\n", _ => null));
+    }
+
+    [Fact]
+    public void BrowserAttributionUsesCurrentMetadataAlongsideIgnoredPlayerStatuses()
+    {
+        var kde = Line("plasma-browser-integration", "Playing", "Video", "plasma-browser-integration");
+        var metadata = kde + "\n" + Line("firefox.instance_1_9", "Playing", "Video", "firefox");
+        const string cachedStatuses = "N2215\tStopped\n";
+        Assert.Equal("firefox", MediaMonitor.LinuxSourceId(Fields(kde), metadata, cachedStatuses, ["N2215"], _ => null));
+    }
+
+    [Fact]
     public void TheNameFindsTheStreamsInTheLinuxMixer()
     {
         // PulseDeckAudio's sessions: application.name as the name, application.process.binary as the process
@@ -220,6 +271,41 @@ public sealed class LinuxMediaPlayerTests
             Assert.NotEqual(first, MediaMonitor.ArtKey(url));
         }
         finally { Directory.Delete(dir, true); }
+    }
+
+    [Fact]
+    public void ASnapPlayersArtIsReadFromItsOwnRoot()
+    {
+        if (OperatingSystem.IsWindows()) return; // Unix paths
+        // a Snap browser names its private /tmp (#1216): the file is only under the player's root
+        var root = Directory.CreateTempSubdirectory("phonebox-snap-root-").FullName;
+        try
+        {
+            var name = $".org.chromium.Chromium.{Guid.NewGuid():N}"[..29];
+            Directory.CreateDirectory(Path.Combine(root, "tmp"));
+            File.WriteAllBytes(Path.Combine(root, "tmp", name), [0x89, 0x50, 0x4e, 0x47]);
+            File.WriteAllBytes(Path.Combine(root, "tmp", "notes.txt"), [0x89, 0x50, 0x4e, 0x47]);
+            var asked = new List<string>();
+            string? RootOf(string player) { asked.Add(player); return root; }
+
+            var mapped = MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", RootOf);
+            Assert.Equal(new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri, mapped);
+            Assert.Equal(["chromium.instance42"], asked);
+            Assert.NotEqual(mapped, MediaMonitor.ArtKey(mapped)); // found, so keyed by its time and size
+
+            // only a name the allow-list lets through, and nothing without a player or its root
+            foreach (var url in new[] { "file:///tmp/notes.txt", "https://example.com/a.png" })
+                Assert.Equal(url, MediaMonitor.SandboxedArtUrl(url, "chromium.instance42", RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", null, RootOf));
+            Assert.Equal($"file:///tmp/{name}", MediaMonitor.SandboxedArtUrl($"file:///tmp/{name}", "chromium.instance42", _ => null));
+            Assert.Single(asked);
+
+            // a file the agent can already see is read where it is
+            var local = new Uri(Path.Combine(root, "tmp", name)).AbsoluteUri;
+            Assert.Equal(local, MediaMonitor.SandboxedArtUrl(local, "chromium.instance42", RootOf));
+            Assert.Single(asked);
+        }
+        finally { Directory.Delete(root, true); }
     }
 
     [Fact]

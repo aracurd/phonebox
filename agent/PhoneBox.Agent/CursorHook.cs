@@ -29,6 +29,12 @@ public static class CursorHook
         SessionMonitor sessions, CancellationToken aborted)
     {
         if (!cfg.Get().Cursor.PhoneApprovals || ToPermissionRequest(input) is not { } request) return null;
+        // without an answer Cursor may run it by its own rules, so a request the phone cannot show whole is asked in Cursor
+        if (ClaudeHook.TooLongForPhone(request))
+        {
+            approvals.Skipped("Cursor", "the request is too long for the phone's card; Cursor asks");
+            return new { permission = "ask" };
+        }
         // the chat's conversation_id is the folder its transcript lives in, which is the Cursor session's id
         var decision = await ClaudeHook.DecideAsync(request, cfg, approvals, sessions, aborted, "Cursor", "cursor:", allowQuestions: false);
         return Output(decision);

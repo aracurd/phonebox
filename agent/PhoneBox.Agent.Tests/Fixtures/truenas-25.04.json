@@ -1,0 +1,412 @@
+{
+  "_comment": "Answers of a TrueNAS SCALE 25.04.2 server (JSON-RPC over /api/current), recorded and then given made-up names, sizes, serials and GUIDs. Shapes as the middleware sends them.",
+  "system.info": {
+    "version": "25.04.2.6",
+    "buildtime": { "$date": 1752000000000 },
+    "hostname": "nas",
+    "physmem": 33518276608,
+    "model": "AMD Ryzen 7 5700G with Radeon Graphics",
+    "cores": 16,
+    "physical_cores": 8,
+    "loadavg": [0.5673828125, 0.6982421875, 0.70166015625],
+    "uptime": "19 days, 20:07:44.808705",
+    "uptime_seconds": 1714064.808704911,
+    "system_serial": "SERIAL-MUST-NOT-REACH-THE-PHONE",
+    "system_product": "B550M",
+    "system_product_version": "Default string",
+    "license": null,
+    "boottime": { "$date": 1795752738000 },
+    "datetime": { "$date": 1797466803000 },
+    "timezone": "Europe/Paris",
+    "system_manufacturer": "Example",
+    "ecc_memory": false
+  },
+  "pool.query": [
+    {
+      "id": 1,
+      "name": "tank",
+      "guid": "1111111111111111111",
+      "status": "ONLINE",
+      "path": "/mnt/tank",
+      "scan": {
+        "function": "SCRUB", "state": "FINISHED",
+        "start_time": { "$date": 1796511602000 }, "end_time": { "$date": 1796512003000 },
+        "percentage": 94.85, "bytes_to_process": 292681818112, "bytes_processed": 277625675776, "bytes_issued": 277604364288,
+        "pause": null, "errors": 0, "total_secs_left": null
+      },
+      "topology": {
+        "data": [
+          {
+            "name": "raidz1-0", "type": "RAIDZ1", "path": null, "guid": "2222", "status": "ONLINE",
+            "stats": { "timestamp": 1, "read_errors": 0, "write_errors": 0, "checksum_errors": 0, "ops": [0, 0, 0], "bytes": [0, 0, 0], "size": 0, "allocated": 0, "fragmentation": 0, "self_healed": 0, "configured_ashift": 12, "logical_ashift": 9, "physical_ashift": 12 },
+            "children": [
+              { "name": "a1", "type": "DISK", "path": "/dev/disk/by-partuuid/a1", "guid": "31", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null },
+              { "name": "a2", "type": "DISK", "path": "/dev/disk/by-partuuid/a2", "guid": "32", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null },
+              { "name": "a3", "type": "DISK", "path": "/dev/disk/by-partuuid/a3", "guid": "33", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null },
+              { "name": "a4", "type": "DISK", "path": "/dev/disk/by-partuuid/a4", "guid": "34", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null }
+            ],
+            "unavail_disk": null
+          }
+        ],
+        "log": [], "cache": [], "spare": [], "special": [], "dedup": []
+      },
+      "healthy": true,
+      "warning": false,
+      "status_code": "OK",
+      "status_detail": null,
+      "size": 31885837205504,
+      "allocated": 13305649770496,
+      "free": 18580187435008,
+      "freeing": 0,
+      "dedup_table_size": 0,
+      "dedup_table_quota": "auto",
+      "fragmentation": "3",
+      "size_str": "31885837205504",
+      "allocated_str": "13305649770496",
+      "free_str": "18580187435008",
+      "freeing_str": "0",
+      "autotrim": { "value": "off", "rawvalue": "off", "parsed": "off", "source": "DEFAULT" },
+      "expand": null
+    },
+    {
+      "id": 2,
+      "name": "fast",
+      "guid": "4444444444444444444",
+      "status": "DEGRADED",
+      "path": "/mnt/fast",
+      "scan": {
+        "function": "RESILVER", "state": "SCANNING",
+        "start_time": { "$date": 1797460000000 }, "end_time": null,
+        "percentage": 41.256, "bytes_to_process": 100, "bytes_processed": 41, "bytes_issued": 41,
+        "pause": null, "errors": 0, "total_secs_left": 1200
+      },
+      "topology": {
+        "data": [
+          {
+            "name": "mirror-0", "type": "MIRROR", "path": null, "guid": "5555", "status": "DEGRADED",
+            "stats": { "read_errors": 0, "write_errors": 2, "checksum_errors": 1 },
+            "children": [
+              { "name": "b1", "type": "DISK", "path": "/dev/disk/by-partuuid/b1", "guid": "51", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null },
+              { "name": "b2", "type": "DISK", "path": "/dev/disk/by-partuuid/b2", "guid": "52", "status": "FAULTED", "stats": { "read_errors": 0, "write_errors": 2, "checksum_errors": 1 }, "children": [], "unavail_disk": null }
+            ],
+            "unavail_disk": null
+          }
+        ],
+        "log": [], "cache": [], "spare": [], "special": [], "dedup": []
+      },
+      "healthy": false,
+      "warning": false,
+      "status_code": "DEGRADED",
+      "status_detail": "One or more devices are faulted.",
+      "size": 1013612281856,
+      "allocated": 301297602560,
+      "free": 712314679296,
+      "freeing": 0,
+      "fragmentation": "1",
+      "autotrim": { "value": "on", "rawvalue": "on", "parsed": "on", "source": "LOCAL" },
+      "expand": null
+    }
+  ],
+  "pool.dataset.query": [
+    {
+      "id": "tank", "type": "FILESYSTEM", "name": "tank", "pool": "tank",
+      "used": { "parsed": 11140636442624, "rawvalue": "11140636442624", "value": "10.1T", "source": "NONE", "source_info": null },
+      "available": { "parsed": 11845136662528, "rawvalue": "11845136662528", "value": "10.8T", "source": "NONE", "source_info": null },
+      "user_properties": {}
+    },
+    {
+      "id": "fast", "type": "FILESYSTEM", "name": "fast", "pool": "fast",
+      "used": { "parsed": 331804299264, "rawvalue": "331804299264", "value": "309G", "source": "NONE", "source_info": null },
+      "available": { "parsed": 667859202048, "rawvalue": "667859202048", "value": "622G", "source": "NONE", "source_info": null },
+      "user_properties": {}
+    }
+  ],
+  "boot.get_state": {
+    "name": "boot-pool",
+    "path": "/",
+    "status": "ONLINE",
+    "scan": {
+      "function": "SCRUB", "state": "FINISHED",
+      "start_time": { "$date": 1797129900000 }, "end_time": { "$date": 1797129960000 },
+      "percentage": 100.0, "bytes_to_process": 1, "bytes_processed": 1, "bytes_issued": 1, "pause": null, "errors": 0, "total_secs_left": null
+    },
+    "topology": {
+      "data": [
+        { "name": "sda3", "type": "DISK", "path": "/dev/sda3", "guid": "77", "status": "ONLINE", "stats": { "read_errors": 0, "write_errors": 0, "checksum_errors": 0 }, "children": [], "unavail_disk": null }
+      ],
+      "log": [], "cache": [], "spare": [], "special": [], "dedup": []
+    },
+    "healthy": true,
+    "warning": false,
+    "status_code": "OK",
+    "status_detail": null,
+    "size": 238370684928,
+    "allocated": 24834400256,
+    "free": 213536284672,
+    "freeing": 0,
+    "fragmentation": "0",
+    "autotrim": { "value": "off", "rawvalue": "off", "parsed": "off", "source": "DEFAULT" },
+    "expand": null
+  },
+  "reporting.realtime": {
+    "zfs": { "demand_accesses_per_second": 10, "demand_data_hit_percentage": 99 },
+    "memory": {
+      "arc_size": 5868065416,
+      "arc_free_memory": 1366622208,
+      "arc_available_memory": 143426944,
+      "physical_memory_total": 33518276608,
+      "physical_memory_available": 7038345216
+    },
+    "cpu": {
+      "cpu": { "usage": 12.6, "temp": 59.0 },
+      "cpu0": { "usage": 3.0, "temp": 59.0 },
+      "cpu1": { "usage": 33.0, "temp": 59.0 }
+    },
+    "disks": { "read_ops": 1.5, "read_bytes": 4096, "write_ops": 12, "write_bytes": 81920, "busy": 0.4 },
+    "interfaces": {
+      "enp5s0": { "link_state": "LINK_STATE_UP", "speed": 1000, "received_bytes_rate": 10501, "sent_bytes_rate": 143063 },
+      "enp6s0": { "link_state": "LINK_STATE_DOWN", "speed": 0, "received_bytes_rate": 999, "sent_bytes_rate": 999 },
+      "tailscale0": { "link_state": "LINK_STATE_UP", "speed": 0, "received_bytes_rate": 499, "sent_bytes_rate": 937 }
+    },
+    "failed_to_connect": false
+  },
+  "alert.list": [
+    {
+      "uuid": "6f1c0d6e-0000-4000-8000-000000000001",
+      "source": "",
+      "klass": "CloudSyncTaskFailed",
+      "args": {
+        "id": 1,
+        "name": "offsite"
+      },
+      "node": "Controller A",
+      "key": "[1]",
+      "datetime": {
+        "$date": 1783548003000
+      },
+      "last_occurrence": {
+        "$date": 1797548404000
+      },
+      "dismissed": true,
+      "mail": null,
+      "text": "Cloud sync task \"%(name)s\" failed.",
+      "id": "6f1c0d6e-0000-4000-8000-000000000001",
+      "level": "ERROR",
+      "formatted": "Cloud sync task \"offsite\" failed.",
+      "one_shot": false
+    },
+    {
+      "uuid": "6f1c0d6e-0000-4000-8000-000000000002",
+      "source": "",
+      "klass": "SSHLoginFailures",
+      "args": {
+        "count": 3
+      },
+      "node": "Controller A",
+      "key": "None",
+      "datetime": {
+        "$date": 1797562782000
+      },
+      "last_occurrence": {
+        "$date": 1797628561000
+      },
+      "dismissed": false,
+      "mail": null,
+      "text": "%(count)d SSH login failures in the last 24 hours",
+      "id": "6f1c0d6e-0000-4000-8000-000000000002",
+      "level": "WARNING",
+      "formatted": "3 SSH login failures in the last 24 hours:\nFailed password for root from 203.0.113.7",
+      "one_shot": false
+    },
+    {
+      "uuid": "6f1c0d6e-0000-4000-8000-000000000003",
+      "source": "",
+      "klass": "ZpoolCapacityCritical",
+      "args": {
+        "volume": "tank",
+        "capacity": 91
+      },
+      "node": "Controller A",
+      "key": "[\"tank\"]",
+      "datetime": {
+        "$date": 1797600000000
+      },
+      "last_occurrence": {
+        "$date": 1797600000000
+      },
+      "dismissed": false,
+      "mail": null,
+      "text": "Space usage for pool \"%(volume)s\" is %(capacity)d%%.",
+      "id": "6f1c0d6e-0000-4000-8000-000000000003",
+      "level": "CRITICAL",
+      "formatted": "Space usage for pool \"tank\" is 91%.",
+      "one_shot": false
+    }
+  ],
+  "disk.query": [
+    {
+      "name": "sda",
+      "devname": "sda",
+      "identifier": "{serial_lunid}AAAA00000001_5000000000000001",
+      "type": "SSD",
+      "model": "SATA SSD 240GB",
+      "size": 240057409536,
+      "pool": "boot-pool"
+    },
+    {
+      "name": "nvme0n1",
+      "devname": "nvme0n1",
+      "identifier": "{serial_lunid}S.N0000000000001_00000000000000000000000000000001",
+      "type": "SSD",
+      "model": "NVMe SSD 1TB",
+      "size": 1024209543168,
+      "pool": "fast"
+    },
+    {
+      "name": "nvme1n1",
+      "devname": "nvme1n1",
+      "identifier": "{serial_lunid}S.N0000000000002_00000000000000000000000000000002",
+      "type": "SSD",
+      "model": "NVMe SSD 1TB",
+      "size": 1024209543168,
+      "pool": "fast"
+    }
+  ],
+  "reporting.netdata_graphs": [
+    {
+      "name": "cpu",
+      "title": "CPU Usage",
+      "vertical_label": "%CPU",
+      "identifiers": null
+    },
+    {
+      "name": "disktemp",
+      "title": "Disk Temperature {identifier}",
+      "vertical_label": "Celsius",
+      "identifiers": [
+        "SSD | SATA SSD 240GB | {serial_lunid}AAAA00000001_5000000000000001",
+        "NVME | NVMe SSD 1TB | {serial_lunid}S.N0000000000001_00000000000000000000000000000001",
+        "NVME | NVMe SSD 1TB | {serial_lunid}S.N0000000000002_00000000000000000000000000000002"
+      ]
+    }
+  ],
+  "reporting.netdata_get_data": [
+    {
+      "name": "disktemp",
+      "identifier": "SSD | SATA SSD 240GB | {serial_lunid}AAAA00000001_5000000000000001",
+      "data": [
+        [
+          1797625020,
+          38
+        ],
+        [
+          1797625080,
+          39
+        ],
+        [
+          1797625140,
+          38
+        ],
+        [
+          1797625200,
+          null
+        ]
+      ],
+      "aggregations": {
+        "min": {
+          "temperature_value": 38
+        },
+        "mean": {
+          "temperature_value": 38.333333333333336
+        },
+        "max": {
+          "temperature_value": 39
+        }
+      },
+      "start": 1797625004,
+      "end": 1797628604,
+      "legend": [
+        "time",
+        "temperature_value"
+      ]
+    },
+    {
+      "name": "disktemp",
+      "identifier": "NVME | NVMe SSD 1TB | {serial_lunid}S.N0000000000001_00000000000000000000000000000001",
+      "data": [
+        [
+          1797625020,
+          44
+        ],
+        [
+          1797625080,
+          46
+        ],
+        [
+          1797625140,
+          45
+        ],
+        [
+          1797625200,
+          45
+        ]
+      ],
+      "aggregations": {
+        "min": {
+          "temperature_value": 44
+        },
+        "mean": {
+          "temperature_value": 45.0
+        },
+        "max": {
+          "temperature_value": 46
+        }
+      },
+      "start": 1797625004,
+      "end": 1797628604,
+      "legend": [
+        "time",
+        "temperature_value"
+      ]
+    },
+    {
+      "name": "disktemp",
+      "identifier": "NVME | NVMe SSD 1TB | {serial_lunid}S.N0000000000002_00000000000000000000000000000002",
+      "data": [
+        [
+          1797625020,
+          43
+        ],
+        [
+          1797625080,
+          47
+        ],
+        [
+          1797625140,
+          46
+        ],
+        [
+          1797625200,
+          44
+        ]
+      ],
+      "aggregations": {
+        "min": {
+          "temperature_value": 43
+        },
+        "mean": {
+          "temperature_value": 45.0
+        },
+        "max": {
+          "temperature_value": 47
+        }
+      },
+      "start": 1797625004,
+      "end": 1797628604,
+      "legend": [
+        "time",
+        "temperature_value"
+      ]
+    }
+  ]
+}

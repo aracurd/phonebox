@@ -225,6 +225,64 @@ public sealed class PhoneMicTests
     }
 
     [Fact]
+    public void TheBluetoothHeadsetNeedsAVoiceSource()
+    {
+        // Android routes these two to the phone's own microphones whatever is connected
+        Assert.Equal("mic-voice-communication", ScrcpyAudio.EffectiveSource(new() { Bluetooth = true }));
+        Assert.Equal("mic-voice-communication", ScrcpyAudio.EffectiveSource(new() { Bluetooth = true, Source = "voice-performance" }));
+        // a voice source reaches the headset as chosen
+        Assert.Equal("mic", ScrcpyAudio.EffectiveSource(new() { Bluetooth = true, Source = "mic" }));
+        Assert.Equal("mic-voice-recognition", ScrcpyAudio.EffectiveSource(new() { Bluetooth = true, Source = "mic-voice-recognition" }));
+        // without the headset nothing changes, and an unknown source is the default as before
+        Assert.Equal("mic-camcorder", ScrcpyAudio.EffectiveSource(new()));
+        Assert.Equal("mic-camcorder", ScrcpyAudio.EffectiveSource(new() { Source = "; reboot" }));
+        Assert.Contains(ScrcpyAudio.EffectiveSource(new() { Bluetooth = true, Source = "; reboot" }), ScrcpyAudio.MicSources);
+    }
+
+    [Fact]
+    public void ThePhoneIsToldToHoldTheHeadsetLink()
+    {
+        using var t = new Temp("""{ "phoneMic": { "enabled": true, "bluetooth": true } }""");
+        var store = new ConfigStore(t.Path);
+        Assert.True(store.Get().PhoneMic.Bluetooth);
+        var mic = new PhoneMic(store, null, NullLogger<PhoneMic>.Instance, (_, _, _) => new NoOutput());
+        var state = System.Text.Json.JsonSerializer.SerializeToElement(mic.PhoneState(captured: true));
+        Assert.True(state.GetProperty("bluetooth").GetBoolean());
+        Assert.False(state.GetProperty("muted").GetBoolean());
+        // another phone on the agent, or a request whose phone is unknown, keeps its headset's music
+        state = System.Text.Json.JsonSerializer.SerializeToElement(mic.PhoneState());
+        Assert.False(state.GetProperty("bluetooth").GetBoolean());
+        // nothing is recorded yet: no phone is the captured one, whatever serials it names
+        Assert.False(mic.IsCaptured(["emulator-5554"]));
+        Assert.False(mic.IsCaptured([]));
+        Assert.False(mic.IsCaptured(null));
+        // the recorded phone is recognised by any of the serials its key belongs to (a cable and Wireless debugging)
+        mic.CaptureForTest("R58M1234");
+        Assert.True(mic.IsCaptured(["192.168.1.5:5555", "R58M1234"]));
+        Assert.False(mic.IsCaptured(["emulator-5554"]));
+        Assert.False(mic.IsCaptured(null));
+    }
+
+    [Fact]
+    public void AMalformedBluetoothValueReadsAsOff()
+    {
+        // a 0 or a string must not make the whole file unreadable (the reload would keep an earlier "true")
+        using var t = new Temp("""{ "phoneMic": { "enabled": true, "bluetooth": 0, "startMuted": true } }""");
+        var c = new ConfigStore(t.Path).Get().PhoneMic;
+        Assert.False(c.Bluetooth);
+        Assert.True(c.StartMuted);
+    }
+
+    [Fact]
+    public void WithoutTheSwitchNoPhoneHoldsTheHeadsetLink()
+    {
+        using var t = new Temp("""{ "phoneMic": { "enabled": true } }""");
+        var mic = new PhoneMic(new ConfigStore(t.Path), null, NullLogger<PhoneMic>.Instance, (_, _, _) => new NoOutput());
+        var state = System.Text.Json.JsonSerializer.SerializeToElement(mic.PhoneState(captured: true));
+        Assert.False(state.GetProperty("bluetooth").GetBoolean());
+    }
+
+    [Fact]
     public void OnlyTheOfficialServerFileIsAccepted()
     {
         using var t = new Temp("not the server");
@@ -292,6 +350,58 @@ public sealed class PhoneMicTests
             // the key shows on only while audio flows, and it is a toggle key for the phone
             Assert.False(PhoneDevices.MicOn);
             Assert.Contains("\"toggle\":true", System.Text.Json.JsonSerializer.Serialize(store.Get().ToPublic()));
+        }
+        finally { PhoneDevices.Mic = before; }
+    }
+
+    [Fact] // #1780
+    public void ThePowerKeySwitchesTheSavedSettingOnlyWhenTheMicIsSetUp()
+    {
+        using var t = new Temp("""
+            { "weather": { "city": "Riga" }, "phoneMic": { "enabled": false, "serverPath": "SERVER" }, "shortcuts": [
+              { "id": "p", "label": "Mic", "cmd": "builtin:phone-mic-power" },
+              { "id": "on", "label": "On", "cmd": "builtin:phone-mic-power", "args": " ON " },
+              { "id": "off", "label": "Off", "cmd": "builtin:phone-mic-power", "args": "off" },
+              { "id": "bad", "label": "Bad", "cmd": "builtin:phone-mic-power", "args": "mute" } ] }
+            """.Replace("SERVER", Path.Combine(Path.GetTempPath(), "pb-no-server-" + Guid.NewGuid().ToString("N")).Replace("\\", "/")));
+        var store = new ConfigStore(t.Path);
+        bool Saved() => new ConfigStore(t.Path).Get().PhoneMic.Enabled;
+        string? Run(string id) => Shortcuts.Run(store.Get(), id, NullLogger.Instance);
+        bool? Lit() => Shortcuts.State(store.Get().Shortcuts.Single(s => s.Id == "p"), null, null);
+        var before = PhoneDevices.Mic;
+        try
+        {
+            PhoneDevices.Mic = null;
+            Assert.NotNull(Run("on"));
+            Assert.Null(Lit());
+
+            PhoneDevices.Mic = new PhoneMic(store, null, NullLogger<PhoneMic>.Instance, null); // a system without it
+            Assert.Contains("Windows", Run("on"));
+            Assert.False(Saved());
+
+            PhoneDevices.Mic = new PhoneMic(store, null, NullLogger<PhoneMic>.Instance, (_, _, _) => new NoOutput());
+            Assert.Equal(PhoneMic.SetupHint, Run("p"));
+            Assert.Equal(PhoneMic.SetupHint, Program.HintOrGeneric(Run("p")!)); // the phone sees it too
+            Assert.False(Saved());
+
+            var server = store.Get().PhoneMic.ServerPath!;
+            File.WriteAllText(server, "");
+            try
+            {
+                Assert.Null(Run("p"));
+                Assert.True(Saved());
+                Assert.True(Lit());
+                Assert.Null(Run("on")); // it only sets it
+                Assert.True(Saved());
+                Assert.Contains("takes on, off", Run("bad"));
+                Assert.True(Saved());
+            }
+            finally { File.Delete(server); }
+            Assert.Null(Run("off")); // off needs nothing
+            Assert.False(Saved());
+            Assert.False(Lit());
+            Assert.Equal("Riga", store.Get().Weather.City);
+            Assert.False(Shortcuts.SwitchesBack(store.Get().Shortcuts[0])); // a rule runs it once and undoes nothing
         }
         finally { PhoneDevices.Mic = before; }
     }

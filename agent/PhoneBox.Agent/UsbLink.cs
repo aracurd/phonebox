@@ -77,11 +77,21 @@ public sealed partial class UsbLink(int port, string pin)
     internal string[] SerialsOf(string? authorization) =>
         _keys.Concat(_wireless).Where(k => Lan.Matches(authorization, k.Value)).Select(k => k.Key).Distinct().ToArray(); // every key compared, as in Authorize
 
+    /// <summary>
+    /// Whether a USB serial may register a key at all (see <see cref="UsbTrust"/>): the agent's round never reads the key
+    /// of a phone that is not trusted, and this keeps it that way whoever calls. Null (tests): every serial may.
+    /// </summary>
+    public Func<string, bool>? Trusted { get; set; }
+
+    /// <summary>The USB serials whose key has come with requests (usb-phones.json): the phones this agent has used.</summary>
+    internal string[] KnownSerials => _devicesBySerial.Keys.ToArray();
+
     public void SetKey(string serial, string key)
     {
         lock (_registration)
         {
             if (_blockedSerials.ContainsKey(serial)) return;
+            if (Trusted is { } trusted && !trusted(serial)) return;
             _keys[serial] = key;
             if (AgentConfig.IsNetworkSerial(serial)) _wireless[serial] = key;
         }

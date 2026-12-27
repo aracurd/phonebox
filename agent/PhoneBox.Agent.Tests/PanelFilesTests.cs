@@ -9,6 +9,8 @@ public class PanelFilesTests
     [InlineData("main.js", "text/javascript; charset=utf-8")]
     [InlineData("theme-terminal.css", "text/css; charset=utf-8")]
     [InlineData("widgets/basic.js", "text/javascript; charset=utf-8")]
+    [InlineData("widgets/numpad/widget.js", "text/javascript; charset=utf-8")]
+    [InlineData("widgets/numpad/widget.css", "text/css; charset=utf-8")]
     [InlineData("fonts/JetBrainsMono.ttf", "font/ttf")]
     [InlineData("fonts/VT323-Regular.ttf", "font/ttf")]
     [InlineData("fonts/Some.Font.woff2", "font/woff2")]
@@ -28,6 +30,11 @@ public class PanelFilesTests
     [InlineData("../config.json")]
     [InlineData("..")]
     [InlineData("widgets/../../config.json")]
+    [InlineData("widgets/numpad/widget.json")]   // the catalog's source, read by the agent only
+    [InlineData("widgets/numpad/a/b.js")]
+    [InlineData("widgets/../main.js")]
+    [InlineData("widgets/numpad/../basic.js")]
+    [InlineData("widgets\\numpad\\widget.js")]
     [InlineData("other/file.js")]
     [InlineData("fonts\\font.ttf")]
     public void RejectsEverythingElse(string file) =>

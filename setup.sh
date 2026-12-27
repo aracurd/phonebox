@@ -778,7 +778,9 @@ main() {
   fi
 
   step 'Good to know'
-  if [ "$phone_done" = 1 ]; then info 'Keep the phone plugged in: PhoneBox wakes it and opens the panel.'
+  # the agent asks on this computer before it uses a phone on the cable (Settings > Phone connection > Trust)
+  if [ "$phone_done" = 1 ]; then info 'In the settings page, click Trust for your phone. PhoneBox uses a USB phone only after that.'
+    info 'Then keep the phone plugged in: PhoneBox wakes it and opens the panel.'
   elif [ "$phone" = 1 ]; then info 'Phone app later: plug the phone in and use Settings > General > Install the phone app, or run setup again.'; fi
   info 'Wi-Fi only: install the app from the release page on the phone, then on the computer open'
   info 'Settings > General > Wi-Fi & Tailscale > Pair a phone over Wi-Fi and scan the QR code.'

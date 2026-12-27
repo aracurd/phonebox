@@ -1,4 +1,4 @@
-import { api, h, haptic, shortDur, t } from '../main.js';
+import { api, h, haptic, shortDur, t, clockNow } from '../main.js';
 import { W } from '../registry.js';
 import { every } from './helpers.js';
 
@@ -8,7 +8,7 @@ import { every } from './helpers.js';
 // shared). It is shown with textContent (h), so markup in it stays literal.
 // The ↻ button asks the agent to poll now, then reads the list again until its "checked" changes, 30 s at most.
 
-const ago = (ms) => (Date.now() - ms < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(Date.now() - ms) }));
+const ago = (ms) => (clockNow() - ms < 60_000 ? t('time.justNow') : t('time.ago', { dur: shortDur(clockNow() - ms) }));
 
 W.slack = {
   needs: ['tick'],

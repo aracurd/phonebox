@@ -54,4 +54,10 @@
     <data xml:space="preserve" name="portReserved">
         <value>PhoneBox non può avviarsi: la porta {0} è riservata da Windows. Di solito riavviare il computer la libera. Per vedere le porte riservate, esegui: netsh interface ipv4 show excludedportrange protocol=tcp</value>
     </data>
+    <data xml:space="preserve" name="usbWaiting">
+        <value>{0} è collegato via USB e attende che tu gli dia fiducia. Fai clic per aprire le impostazioni.</value>
+    </data>
+    <data xml:space="preserve" name="openPanelFailed">
+        <value>PhoneBox non è riuscito ad aprire il pannello sul telefono. Controlla che il telefono sia ancora collegato e riprova.</value>
+    </data>
 </root>

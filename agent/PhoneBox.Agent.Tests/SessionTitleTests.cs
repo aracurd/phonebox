@@ -224,5 +224,24 @@ public sealed class SessionTitleTests : IDisposable
         Assert.Equal(titleComesOut ? Title : null, Assert.Single(monitor.Snapshot()).Title);
     }
 
+    [Theory]
+    [InlineData("..\\..\\..\\secret")]
+    [InlineData("../../../secret")]
+    [InlineData("sub/nested")]
+    [InlineData("sess..1")]
+    [InlineData("C:secret")]
+    [InlineData("")]
+    public void ReadClaudeTitleRefusesPathTraversalSessionIds(string sessionId)
+    {
+        var claudeDir = Path.Combine(_root, ".claude");
+        var cwd = "/Users/test/develop-int";
+        var projectDir = Path.Combine(claudeDir, "projects", "-Users-test-develop-int");
+        Directory.CreateDirectory(Path.Combine(projectDir, "sub"));
+        File.WriteAllText(Path.Combine(_root, "secret.jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"LEAKED\"}\n");
+        File.WriteAllText(Path.Combine(projectDir, "sub", "nested.jsonl"), "{\"type\":\"ai-title\",\"aiTitle\":\"NESTED\"}\n");
+
+        Assert.Null(SessionMonitor.ReadClaudeTitle(claudeDir, cwd, sessionId));
+    }
+
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 }

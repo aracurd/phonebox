@@ -11,6 +11,9 @@
     <string name="pair_failed_code">O %1$s não aceitou o código: ele funciona uma vez e por 5 minutos.Recomece a emparelhar no computador.</string>
     <string name="pair_failed_answer">%1$s respondeu a %2$d .</string>
     <string name="pair_failed_certificate">O computador tem um certificado diferente do código QR. Inicie o emparelhamento novamente.</string>
+    <string name="pair_paste">Colar um link de emparelhamento</string>
+    <string name="pair_paste_empty">Não há nenhum link de emparelhamento na área de transferência. No computador, escolha “Copie o link de emparelhamento”, envie o link para este telemóvel, copie-o aqui e tente novamente.</string>
+    <string name="pair_paste_invalid">A área de transferência não contém um link de emparelhamento completo do PhoneBox. Copie novamente o link inteiro e tente outra vez.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">O painel não pode funcionar neste telemóvel: o Android não conseguiu iniciar o WebView. Alguns telemóveis com Android 5 não conseguem executar as versões do WebView de que o PhoneBox precisa.</string>
     <string name="bridge_title">Ponte do telemóvel</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Chamadas, mensagens e notificações de aplicações aparecem no Mac com o respetivo texto. Escolhe aplicações individuais ou ativa Todas as aplicações. Ativa também as notificações do telefone nas definições da ponte no Mac.</string>
     <string name="bridge_media_switch">Mostrar a música do telemóvel em A reproduzir</string>
     <string name="bridge_media_help">A música que está a tocar neste telemóvel aparece no widget A reproduzir quando o computador não reproduz nada, e os botões do widget controlam-na. Nunca sai do telemóvel. Requer acesso às notificações.</string>
+    <string name="bridge_badges_switch">Mostrar indicadores de notificação no widget Aplicações</string>
+    <string name="bridge_badges_help">Cada aplicação do widget Aplicações mostra as notificações pendentes com um ponto ou um número, que desaparece quando as lê ou limpa. São apenas contadas: o texto não é guardado e os números nunca saem do telemóvel. Requer acesso às notificações. Depois escolha Ponto ou Número na opção Indicadores de notificação do widget.</string>
     <string name="bridge_access_missing">O acesso às notificações ainda não está permitido. O PhoneBox precisa dele para ver as suas notificações.</string>
     <string name="bridge_access_granted">O acesso às notificações está permitido.</string>
     <string name="bridge_access_button">Permitir o acesso às notificações</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">A última notificação não chegou ao Mac; é guardada durante dois minutos</string>
     <string name="bridge_access_idle">O acesso às notificações está permitido, mas o Android ainda não iniciou o recetor. Abra este ecrã novamente ou verifique a definição de bateria do PhoneBox.</string>
     <string name="no_clock_app">Nenhuma app de relógio encontrada</string>
+    <string name="safe_graphics_on">O PhoneBox falhou duas vezes em 15 minutos, provavelmente por causa do controlador gráfico deste telemóvel. Agora usa gráficos seguros (sem desfoque nem efeitos de vidro). Pode alterar isto em Gráficos, na vista geral das páginas.</string>
+    <string name="safe_graphics_software">O PhoneBox agora desenha o painel por software, o que pode ser mais lento: voltou a falhar com os efeitos desativados, provavelmente por causa do controlador gráfico deste telemóvel. Pode alterar isto em Gráficos, na vista geral das páginas.</string>
+    <string name="conn_direct_wifi_standby">Permitir que o ecrã se desligue quando o agente deixar de responder por Wi-Fi</string>
+    <string name="bridge_players_title">Ordem dos leitores</string>
+    <string name="bridge_players_help">Escolha a ordem dos ícones dos leitores apresentados em A reproduzir. Também pode manter premido e arrastar um ícone no painel.</string>
+    <string name="bridge_players_empty">Nenhum leitor multimédia encontrado neste telemóvel.</string>
+    <string name="bridge_players_reset">Repor ordem</string>
+    <string name="bridge_players_up">Mover %1$s para cima</string>
+    <string name="bridge_players_down">Mover %1$s para baixo</string>
+    <string name="conn_local_weather">Usar a localização do telemóvel para a meteorologia</string>
+    <string name="conn_local_weather_hint">Com o painel aberto, envia a localização aproximada ao Open-Meteo. Se indisponível, usa a cidade guardada.</string>
+    <string name="weather_here">Localização atual</string>
 </resources>

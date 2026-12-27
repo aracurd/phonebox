@@ -35,7 +35,7 @@ import javax.net.ssl.X509TrustManager
  * The phone remembers every computer it was paired with; one is active over Wi-Fi (the one last plugged in, or the one
  * picked in the panel's page overview). A USB cable always wins: the plugged-in computer is used and becomes active.
  */
-class AgentLink(private val context: Context) {
+class AgentLink(private val context: Context, private val onConnectedRouteChanged: () -> Unit = {}) {
 
     /** [transportUnknown]: the request may or may not have reached the computer (a POST whose write or answer was cut). */
     class Reply(val code: Int, val contentType: String?, val body: InputStream, val headers: Map<String, String> = emptyMap(),
@@ -45,6 +45,24 @@ class AgentLink(private val context: Context) {
 
     @Volatile var route: Route = Route.NONE
         private set
+
+    private data class ConnectedRoute(val computer: String, val route: Route)
+    @Volatile private var connectedRoute: ConnectedRoute? = null
+
+    /** A transient failure leaves the selected computer's route available to standby. */
+    val lastConnectedRoute: Route
+        get() = connectedRoute?.takeIf { it.computer == activePc()?.id }?.route ?: Route.NONE
+
+    @Synchronized
+    internal fun recordRoute(value: Route, computer: String? = null) {
+        route = value
+        // Requests can finish after the user has selected a different computer.
+        if (value == Route.NONE || computer == null || computer != activePc()?.id) return
+        val connected = ConnectedRoute(computer, value)
+        if (connected == connectedRoute) return
+        connectedRoute = connected
+        onConnectedRouteChanged()
+    }
 
     private val prefs = context.getSharedPreferences(PAIRING_PREFS, Context.MODE_PRIVATE)
 
@@ -93,16 +111,46 @@ class AgentLink(private val context: Context) {
     private fun savePcs(list: List<Pc>, active: String?) {
         // a computer that leaves the list (forgotten, Wi-Fi turned off on it, replaced by another certificate with the
         // same name) takes its typed and found addresses with it; a refresh of the same id keeps them
+        val previous = activePc()?.id
         val gone = pcs.map { it.id }.toSet() - list.map { it.id }.toSet()
         pcs = list
         activeId = active
         val edit = prefs.edit().putString("pcs", JSONArray().apply { list.forEach { put(it.json()) } }.toString()).putString("active", active)
-        gone.forEach { edit.remove(manualKey(it)).remove(foundKey(it)).remove(lookKey(it)) }
+        gone.forEach {
+            edit.remove(manualKey(it)).remove(foundKey(it)).remove(lookKey(it))
+            preferredHosts.forget(it)
+        }
         edit.apply()
+        if (previous != activePc()?.id) onConnectedRouteChanged()
     }
 
     internal fun activePc(): Pc? = pcs.firstOrNull { it.id == activeId } ?: pcs.firstOrNull()
     internal fun getPinnedFactory(pin: String): SSLSocketFactory = pinnedFactory(pin)
+
+    /**
+     * The paired computers this phone is not showing: neither the active one nor, while the panel is served over USB, the
+     * one on the cable (the stored USB pin outlives the cable, so only the current route says it shows that computer).
+     * Asked over Wi-Fi only for the count of their waiting cards (#2169).
+     */
+    internal fun otherPcs(): List<Pc> {
+        // while the cable serves the panel, picking another computer does not move the panel off the cable (requests try
+        // USB first), so a banner's Switch could not keep its word: none is offered then
+        val list = if (route == Route.USB) emptyList() else {
+            val shown = setOfNotNull(activePc()?.id)
+            pcs.filter { pc -> shown.none { it.equals(pc.id, ignoreCase = true) } }
+        }
+        otherFactories.keys.retainAll(list.map { it.id }.toSet())
+        return list
+    }
+
+    /**
+     * `GET /api/approvals/waiting` on [pc], over Wi-Fi with its stored pin and key: the count of cards waiting there and,
+     * per card, only what the banner names. Null when it can't be reached. Never searches for the computer's address:
+     * that is the active computer's, and only while the panel is on screen. [keepGoing] is asked before each address, so
+     * a poll that is turned off (or paused) while one address times out starts no request at the next.
+     */
+    internal fun waitingOn(pc: Pc, keepGoing: () -> Boolean): Reply? =
+        wifi("GET", "/api/approvals/waiting", 4000, null, null, target = pc, keepGoing = keepGoing)
 
     /** The paired computers for the panel: [{"id", "name", "active"}], with "icon" and "color" when set on this phone. */
     fun pcsJson(): String {
@@ -150,7 +198,6 @@ class AgentLink(private val context: Context) {
         if (pcs.none { it.id == id }) return false
         savePcs(pcs, id)
         factory = null
-        preferredHost = 0
         trackpadSocket.close()
         return true
     }
@@ -231,7 +278,8 @@ class AgentLink(private val context: Context) {
             if (closed || !stillPaired(id)) return null
             prefs.edit().putString(manualKey(id), list.joinToString(",")).apply()
         }
-        if (activePc()?.id == id) { preferredHost = 0; trackpadSocket.close() }
+        preferredHosts.forget(id)
+        if (activePc()?.id == id) trackpadSocket.close()
         return list
     }
 
@@ -304,7 +352,8 @@ class AgentLink(private val context: Context) {
             if (!stillPaired(pc.id)) return null
             prefs.edit().putString(foundKey(pc.id), host).apply()
         }
-        if (activePc()?.id == pc.id) { preferredHost = 0; trackpadSocket.close() }
+        preferredHosts.forget(pc.id)
+        if (activePc()?.id == pc.id) trackpadSocket.close()
         return host
     }
 
@@ -368,8 +417,9 @@ class AgentLink(private val context: Context) {
     }
     private val background = Executors.newSingleThreadExecutor()
     @Volatile private var lastPair = 0L
-    @Volatile private var preferredHost = 0
+    private val preferredHosts = PreferredWifiHosts()
     @Volatile private var factory: Pair<String, SSLSocketFactory>? = null
+    private val otherFactories = java.util.concurrent.ConcurrentHashMap<String, SSLSocketFactory>()
     @Volatile private var usbFactory: Pair<String, SSLSocketFactory>? = null // its own: the USB agent's pin may differ from the Wi-Fi PC's
 
     /** An open stream: its [route], the [reply] and which computer answered ([computer]: the certificate it was pinned to). */
@@ -389,7 +439,7 @@ class AgentLink(private val context: Context) {
             usb("GET", path, readTimeoutMs, null, null, resume(pin), pin)?.let { reply ->
                 val attempt = Stream(Route.USB, reply, pin)
                 if (reply.code == 200 || path != "/api/bridge/stream" || wifiPc == null || wifiPc.id == pin) {
-                    route = Route.USB
+                    recordRoute(Route.USB, pin)
                     return attempt
                 }
                 usbRefusal = attempt
@@ -399,11 +449,11 @@ class AgentLink(private val context: Context) {
             val reply = wifi("GET", path, readTimeoutMs, null, null, target = wifiPc, headers = resume(wifiPc.id))
             if (reply != null) {
                 usbRefusal?.reply?.body?.close()
-                route = Route.WIFI
+                recordRoute(Route.WIFI, wifiPc.id)
                 return Stream(Route.WIFI, reply, wifiPc.id)
             }
         }
-        if (usbRefusal != null) route = Route.USB
+        if (usbRefusal != null) recordRoute(Route.USB, usbRefusal.computer)
         return usbRefusal
     }
 
@@ -440,17 +490,19 @@ class AgentLink(private val context: Context) {
             return sendBridgeClipboard(pathAndQuery, body, contentType)
         // USB is tried first; a tunnel that accepts and then stalls must leave the Wi-Fi attempt time to answer inside
         // the panel's deadline, so USB gets that deadline minus the usual 4 s (never less than 4 s itself)
-        usb(method, pathAndQuery, usbReadTimeout(readTimeoutMs), body, contentType)?.let {
-            route = Route.USB
+        val usbPin = UsbKey.pin(context)
+        usb(method, pathAndQuery, usbReadTimeout(readTimeoutMs), body, contentType, pin = usbPin)?.let {
+            recordRoute(Route.USB, usbPin)
             maybePair()
             return it
         }
-        wifi(method, pathAndQuery, readTimeoutMs, body, contentType)?.let {
-            route = Route.WIFI
+        val paired = activePc()
+        paired?.let { wifi(method, pathAndQuery, readTimeoutMs, body, contentType, target = it) }?.let {
+            recordRoute(Route.WIFI, paired.id)
             maybeRefreshMacs()
             return it
         }
-        route = Route.NONE
+        recordRoute(Route.NONE)
         return Reply(503, "application/json", ByteArrayInputStream("""{"error":"offline"}""".toByteArray()))
     }
 
@@ -459,26 +511,27 @@ class AgentLink(private val context: Context) {
         val paired = activePc()
         val wired = usbPin?.let { usb("POST", path, 4000, body, contentType, pin = it) }
         if (wired != null && (paired == null || paired.id == usbPin || !BridgeClip.canFallBackFromUsb(wired.code))) {
-            route = Route.USB
+            recordRoute(Route.USB, usbPin)
             return wired
         }
         val wireless = paired?.let { wifi("POST", path, 4000, body, contentType, target = it) }
         if (wireless != null) {
             try { wired?.body?.close() } catch (_: Exception) {}
-            route = Route.WIFI
+            recordRoute(Route.WIFI, paired?.id)
             return wireless
         }
         if (wired != null) {
-            route = Route.USB
+            recordRoute(Route.USB, usbPin)
             return wired
         }
-        route = Route.NONE
+        recordRoute(Route.NONE)
         return Reply(503, "application/json", ByteArrayInputStream("{\"error\":\"offline\"}".toByteArray()))
     }
 
     val trackpadSocket = TrackpadSocket(this)
 
-    private class TrackpadEvent(val type: String, var dx: Float, var dy: Float, var delta: Float)
+    /** [computer]: the one it was meant for; another one selected meanwhile never gets it. */
+    internal class TrackpadEvent(val type: String, var dx: Float, var dy: Float, var delta: Float, val computer: String? = null)
     private var inFlight = false
     private val pendingEvents = java.util.ArrayDeque<TrackpadEvent>()
     private val httpTrackpadLock = Any()
@@ -489,51 +542,51 @@ class AgentLink(private val context: Context) {
         }
     }
 
+    /** The panel stopped controlling: what still waits must not act on a screen nobody looks at any more. */
+    fun dropTrackpad() = synchronized(httpTrackpadLock) {
+        val kept = releasesOnly(pendingEvents.toList())
+        pendingEvents.clear()
+        pendingEvents.addAll(kept)
+    }
+
     private fun coalesceHttpTrackpad(type: String, dx: Float, dy: Float, delta: Float) {
+        val computer = activePc()?.id
+        val event = TrackpadEvent(type, dx, dy, delta, computer)
         synchronized(httpTrackpadLock) {
             if (inFlight) {
-                val last = pendingEvents.peekLast()
-                if (last != null && last.type == type && (type == "move" || type == "scroll")) {
+                val last = pendingEvents.peekLast()?.takeIf { it.computer == computer }
+                // a fingerscroll of zero is two fingers landing (it stops the computer's coasting): kept apart, in order
+                val landing = type == "fingerscroll" && (dx == 0f && dy == 0f || last != null && last.dx == 0f && last.dy == 0f)
+                if (last != null && last.type == type && !landing && (type == "move" || type == "scroll" || type == "fingerscroll")) {
                     last.dx += dx
                     last.dy += dy
                     last.delta += delta
+                } else if (last != null && last.type == type && type == "moveto") {
+                    // a point, not a distance: only the newest one matters
+                    last.dx = dx
+                    last.dy = dy
+                    last.delta = delta
                 } else {
-                    pendingEvents.addLast(TrackpadEvent(type, dx, dy, delta))
+                    pendingEvents.addLast(event)
                 }
                 return
             }
             inFlight = true
         }
-        dispatchHttpTrackpad(type, dx, dy, delta)
+        dispatchHttpTrackpad(event)
     }
 
-    private fun dispatchHttpTrackpad(type: String, dx: Float, dy: Float, delta: Float) {
+    private fun dispatchHttpTrackpad(event: TrackpadEvent) {
         background.execute {
             try {
-                val json = """{"type":"$type","dx":$dx,"dy":$dy,"delta":$delta}""".toByteArray(Charsets.UTF_8)
-                val reply = request("POST", "/api/trackpad", body = json, contentType = "application/json")
-                try { reply.body.close() } catch (_: Exception) {}
+                if (event.computer == activePc()?.id) {
+                    val json = with(event) { """{"type":"$type","dx":$dx,"dy":$dy,"delta":$delta}""" }.toByteArray(Charsets.UTF_8)
+                    val reply = request("POST", "/api/trackpad", body = json, contentType = "application/json")
+                    try { reply.body.close() } catch (_: Exception) {}
+                }
             } finally {
-                var nextType = ""
-                var nextDx = 0f
-                var nextDy = 0f
-                var nextDelta = 0f
-                var hasNext = false
-                synchronized(httpTrackpadLock) {
-                    val next = pendingEvents.pollFirst()
-                    if (next != null) {
-                        nextType = next.type
-                        nextDx = next.dx
-                        nextDy = next.dy
-                        nextDelta = next.delta
-                        hasNext = true
-                    } else {
-                        inFlight = false
-                    }
-                }
-                if (hasNext) {
-                    dispatchHttpTrackpad(nextType, nextDx, nextDy, nextDelta)
-                }
+                val next = synchronized(httpTrackpadLock) { pendingEvents.pollFirst().also { if (it == null) inFlight = false } }
+                if (next != null) dispatchHttpTrackpad(next)
             }
         }
     }
@@ -599,7 +652,7 @@ class AgentLink(private val context: Context) {
 
     /** Over Wi-Fi to the active computer, or to [target] when a caller must reach one particular computer. */
     private fun wifi(method: String, pathAndQuery: String, readTimeout: Int, body: ByteArray?, contentType: String?, target: Pc? = null,
-                     headers: Map<String, String> = emptyMap()): Reply? {
+                     headers: Map<String, String> = emptyMap(), keepGoing: () -> Boolean = { true }): Reply? {
         val pc = target ?: activePc() ?: return null
         val hosts = addresses(pc)
         val token = pc.token
@@ -611,21 +664,21 @@ class AgentLink(private val context: Context) {
             if (isActive) maybeDiscover(pc)
             return null
         }
-        // Reuse one socket factory per pinned certificate so HTTPS connections are kept alive between requests.
-        val f = factory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { factory = pin to it }
-        // Start with the address that worked last time.
-        // (preferredHost indexes the active computer's addresses, so another computer neither uses nor sets it)
-        val order = hosts.indices.sortedBy { if (target == null && it == preferredHost) -1 else it }
-        for (i in order) {
+        // Reuse one socket factory per pinned certificate so HTTPS connections are kept alive between requests. Another
+        // computer's (the waiting-card count, #2169) keeps its own, so asking it never drops the active one's connections.
+        val f = if (!isActive) otherFactories.getOrPut(pin) { pinnedFactory(pin) }
+            else factory?.takeIf { it.first == pin }?.second ?: pinnedFactory(pin).also { factory = pin to it }
+        for (host in preferredHosts.order(pin, hosts)) {
+            if (!keepGoing()) return null
             try {
-                val c = URL("https://${hosts[i]}:$port$pathAndQuery").openConnection() as HttpsURLConnection
+                val c = URL("https://$host:$port$pathAndQuery").openConnection() as HttpsURLConnection
                 c.sslSocketFactory = f
                 c.hostnameVerifier = PINNED_HOSTNAME_VERIFIER // identity is the pinned certificate
                 c.connectTimeout = 1500
                 c.setRequestProperty("Authorization", "Bearer $token")
                 headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
                 val r = send(c, method, readTimeout, body, contentType)
-                if (target == null) preferredHost = i
+                preferredHosts.remember(pin, hosts, host)
                 return r
             } catch (e: Exception) {
                 // try the next address
@@ -634,6 +687,26 @@ class AgentLink(private val context: Context) {
         // none answered: the computer may have another address on this network (a different Wi-Fi), look for it
         if (isActive) maybeDiscover(pc)
         return null
+    }
+
+    internal class PreferredWifiHosts {
+        private data class Address(val candidates: List<String>, val host: String)
+
+        private val byComputer = java.util.concurrent.ConcurrentHashMap<String, Address>()
+
+        fun order(computer: String, hosts: List<String>): List<String> {
+            // A changed address list starts with its new configured order.
+            val preferred = byComputer[computer]?.takeIf { it.candidates == hosts }?.host ?: return hosts
+            return hosts.sortedBy { it != preferred }
+        }
+
+        fun remember(computer: String, hosts: List<String>, host: String) {
+            byComputer[computer] = Address(hosts, host)
+        }
+
+        fun forget(computer: String) {
+            byComputer.remove(computer)
+        }
     }
 
     private fun send(c: HttpURLConnection, method: String, readTimeout: Int = 4000): Reply =
@@ -679,7 +752,8 @@ class AgentLink(private val context: Context) {
             return Reply(502, "application/json", ByteArrayInputStream("""{"error":"unexpected response"}""".toByteArray()))
         }
         val body = (if (code >= 400) c.errorStream else c.inputStream) ?: ByteArrayInputStream(ByteArray(0))
-        val headers = listOf("Content-Security-Policy", "X-Content-Type-Options")
+        // Date: the waiting-card count reads another computer's clock from it (#2169); the panel is passed only its own list
+        val headers = listOf("Content-Security-Policy", "X-Content-Type-Options", "Date")
             .mapNotNull { name -> c.getHeaderField(name)?.let { name to it } }.toMap()
         return Reply(code, c.contentType, body, headers)
     }
@@ -871,7 +945,7 @@ class AgentLink(private val context: Context) {
 
     fun close() {
         synchronized(pcsLock) { closed = true }
-        trackpadSocket.close()
+        trackpadSocket.shutdown()
         background.shutdownNow()
     }
 
@@ -1000,7 +1074,7 @@ class AgentLink(private val context: Context) {
                         reportedMacs ?: pcs.firstOrNull { it.id == id }?.macs ?: emptyList())
                     savePcs(pcs.filter { it.id != pc.id } + pc, pc.id)
                     factory = null
-                    preferredHost = 0
+                    preferredHosts.forget(pc.id)
                 }
                 return null
             } catch (e: javax.net.ssl.SSLException) {
@@ -1070,6 +1144,17 @@ class AgentLink(private val context: Context) {
          * endpoint (the Control Deck's audio devices can take several seconds, #720) was cut off at 4 s while the
          * panel was still willing to wait 15, and the widget said the computer was unreachable.
          */
+        /** Of the events still waiting, only the release of a button whose press was already sent. */
+        internal fun releasesOnly(events: List<TrackpadEvent>): List<TrackpadEvent> {
+            var pressWaits = false
+            return events.filter {
+                if (it.type == "mousedown") pressWaits = true
+                val keep = it.type == "mouseup" && !pressWaits
+                if (it.type == "mouseup") pressWaits = false
+                keep
+            }
+        }
+
         /** USB's share of a request's read timeout: room is left for the Wi-Fi attempt after a stalled tunnel. */
         fun usbReadTimeout(readTimeoutMs: Int): Int =
             (readTimeoutMs - REQUEST_READ_TIMEOUT).coerceAtLeast(REQUEST_READ_TIMEOUT)
@@ -1160,41 +1245,110 @@ internal class SearchBackOff {
     }
 }
 
+/**
+ * The trackpad socket's state, apart from its writing: [close] takes only a lock that is never held during I/O, so it
+ * never waits for a write stuck on a stalled network (called from onPause on the main thread, that would be an ANR),
+ * and the socket itself - a TLS close sends close_notify - is closed by [closeOff], off the caller's thread. A close
+ * is what frees a stuck writer: its write then fails.
+ */
+internal class TrackpadConnection(
+    private val closeOff: (java.io.Closeable) -> Unit = { c ->
+        Thread({ try { c.close() } catch (_: Exception) {} }, "trackpad-close").start()
+    },
+) {
+    private val state = Any()   // socket, out and generation; never held during I/O
+    private val writing = Any() // one frame at a time
+    private var socket: java.net.Socket? = null
+    private var out: java.io.OutputStream? = null
+    /**
+     * Bumped by every [close] that isn't the reader's own: a connect still under way then finds it changed and closes
+     * the socket it made instead of keeping it, with its reader thread, for nobody (a pause, the link's close).
+     */
+    private var generation = 0
+    /** Set by [shutdown], with the link's close: nothing is installed after it. */
+    @Volatile var shut = false
+        private set
+    /** Set while the panel is paused: a late touch (a tap's timer) opens nothing; the HTTP way still carries it. */
+    @Volatile var paused = false
+        private set
+
+    fun pause() {
+        paused = true
+        close()
+    }
+
+    fun resume() {
+        paused = false
+    }
+
+    fun generation(): Int = synchronized(state) { generation }
+
+    /** Keeps [s] if no close came since [gen] and [stillWanted]; otherwise closes it and says no. */
+    fun install(s: java.net.Socket, o: java.io.OutputStream, gen: Int, stillWanted: () -> Boolean): Boolean {
+        val kept = synchronized(state) {
+            if (shut || paused || gen != generation || !stillWanted()) false
+            else { socket = s; out = o; true }
+        }
+        if (!kept) closeOff(s)
+        return kept
+    }
+
+    /** Writes one frame; false when there is no open socket or the write failed (the socket is then closed). */
+    fun write(frame: ByteArray): Boolean {
+        val (s, o) = synchronized(state) { socket to out }
+        if (s == null || o == null || s.isClosed) return false
+        return try {
+            synchronized(writing) {
+                o.write(frame)
+                o.flush()
+            }
+            true
+        } catch (_: Exception) {
+            close(s)
+            false
+        }
+    }
+
+    /** Lets the socket go at once, without waiting for a writer; [target]: only if it is still that socket. */
+    fun close(target: java.net.Socket? = null) {
+        val s = synchronized(state) {
+            if (target == null) generation++ // a connect under way must not install its socket after this
+            val s = socket
+            if (target != null && s !== target) return
+            socket = null
+            out = null
+            s
+        }
+        s?.let(closeOff)
+    }
+
+    fun shutdown() {
+        shut = true
+        close()
+    }
+}
+
 class TrackpadSocket(private val link: AgentLink) {
-    @Volatile private var socket: java.net.Socket? = null
-    @Volatile private var out: java.io.OutputStream? = null
     @Volatile private var connecting = false
-    private val lock = Any()
     private val random = java.util.Random()
+    private val connection = TrackpadConnection()
 
     fun send(type: String, dx: Float, dy: Float, delta: Float): Boolean {
-        synchronized(lock) {
-            val s = socket
-            val o = out
-            if (s != null && o != null && !s.isClosed) {
-                try {
-                    val json = """{"type":"$type","dx":$dx,"dy":$dy,"delta":$delta}"""
-                    val payload = json.toByteArray(Charsets.UTF_8)
-                    if (payload.size > 125) return false
-                    val mask = ByteArray(4).also { random.nextBytes(it) }
-                    val frame = ByteArray(6 + payload.size)
-                    frame[0] = 0x81.toByte()
-                    frame[1] = (0x80 or payload.size).toByte()
-                    frame[2] = mask[0]
-                    frame[3] = mask[1]
-                    frame[4] = mask[2]
-                    frame[5] = mask[3]
-                    for (i in payload.indices) {
-                        frame[6 + i] = (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
-                    }
-                    o.write(frame)
-                    o.flush()
-                    return true
-                } catch (_: Exception) {
-                    close()
-                }
-            }
+        val json = """{"type":"$type","dx":$dx,"dy":$dy,"delta":$delta}"""
+        val payload = json.toByteArray(Charsets.UTF_8)
+        if (payload.size > 125) return false
+        val mask = ByteArray(4).also { random.nextBytes(it) }
+        val frame = ByteArray(6 + payload.size)
+        frame[0] = 0x81.toByte()
+        frame[1] = (0x80 or payload.size).toByte()
+        frame[2] = mask[0]
+        frame[3] = mask[1]
+        frame[4] = mask[2]
+        frame[5] = mask[3]
+        for (i in payload.indices) {
+            frame[6 + i] = (payload[i].toInt() xor mask[i % 4].toInt()).toByte()
         }
+        if (connection.write(frame)) return true
         ensureConnected()
         return false
     }
@@ -1202,15 +1356,16 @@ class TrackpadSocket(private val link: AgentLink) {
     @Volatile private var lastAttempt = 0L
 
     fun ensureConnected() {
-        if (connecting || link.route == AgentLink.Route.USB) return
+        if (connection.shut || connection.paused || connecting || link.route == AgentLink.Route.USB) return
         val now = System.currentTimeMillis()
         if (now - lastAttempt < 3000L) return
         val pc = link.activePc() ?: return
         connecting = true
         lastAttempt = now
+        val gen = connection.generation()
         Thread({
             try {
-                connect(pc)
+                connect(pc, gen)
             } finally {
                 connecting = false
             }
@@ -1246,7 +1401,7 @@ class TrackpadSocket(private val link: AgentLink) {
         return sb.toString()
     }
 
-    private fun connect(pc: AgentLink.Pc) {
+    private fun connect(pc: AgentLink.Pc, gen: Int) {
         val hosts = link.addresses(pc)
         val port = pc.port
         val token = pc.token
@@ -1294,14 +1449,7 @@ class TrackpadSocket(private val link: AgentLink) {
                 if (!hasAccept) throw java.io.IOException("Sec-WebSocket-Accept mismatch")
                 s.soTimeout = 0
 
-                synchronized(lock) {
-                    if (link.activePc()?.id != pin) {
-                        try { s.close() } catch (_: Exception) {}
-                        return
-                    }
-                    socket = s
-                    out = s.outputStream
-                }
+                if (!connection.install(s, s.outputStream, gen) { link.activePc()?.id == pin }) return
                 Thread({
                     try {
                         val input = s.inputStream
@@ -1317,12 +1465,14 @@ class TrackpadSocket(private val link: AgentLink) {
         }
     }
 
-    fun close(target: java.net.Socket? = null) {
-        val s = socket
-        if (target == null || s === target) {
-            socket = null
-            out = null
-            try { s?.close() } catch (_: Exception) {}
-        }
-    }
+    /** Lets the socket go at once, off the caller's thread (onPause, the reader's own end). */
+    fun close(target: java.net.Socket? = null) = connection.close(target)
+
+    /** The panel went to the background: the socket goes, and none is opened until [resume]. */
+    fun pause() = connection.pause()
+
+    fun resume() = connection.resume()
+
+    /** The link is closing for good: the socket goes, and no connect starts or is kept from now on. */
+    fun shutdown() = connection.shutdown()
 }

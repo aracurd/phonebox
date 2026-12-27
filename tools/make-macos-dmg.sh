@@ -67,8 +67,17 @@ EOF
     # space (seen on an external drive and on a CI runner): give it the size, with room for the filesystem.
     kb="$(du -sk "$stage" | cut -f1)"
     mb=$(( kb / 1024 * 14 / 10 + 24 ))
-    rm -f "$dmg"
-    hdiutil create -volname "PhoneBox $version" -srcfolder "$stage" -fs HFS+ -size "${mb}m" -format UDZO "$dmg" >/dev/null
+    # It also fails now and then with "Resource busy" while the system still has the temporary volume open (seen on CI):
+    # try again after a wait. The last failure is the script's own.
+    try=1
+    while :; do
+      rm -f "$dmg"
+      hdiutil create -volname "PhoneBox $version" -srcfolder "$stage" -fs HFS+ -size "${mb}m" -format UDZO "$dmg" >/dev/null && break
+      [ "$try" -lt 4 ] || { echo "hdiutil could not create $dmg in $try tries" >&2; exit 1; }
+      echo "hdiutil create failed (try $try of 4): trying again in $(( try * 5 )) s" >&2
+      sleep $(( try * 5 ))
+      try=$(( try + 1 ))
+    done
     ;;
   *) usage ;;
 esac

@@ -1,0 +1,28 @@
+// The clocks: Card background (#2466).
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
+  "en": {"catalog": {"Card background": "Card background"}},
+  "tr": {"catalog": {"Card background": "Kart arka planı"}},
+  "de": {"catalog": {"Card background": "Kartenhintergrund"}},
+  "fr": {"catalog": {"Card background": "Fond de carte"}},
+  "es": {"catalog": {"Card background": "Fondo de tarjeta"}},
+  "it": {"catalog": {"Card background": "Sfondo a scheda"}},
+  "pt": {"catalog": {"Card background": "Fundo de cartão"}},
+  "pt-BR": {"catalog": {"Card background": "Fundo de cartão"}},
+  "ro": {"catalog": {"Card background": "Fundal de card"}},
+  "nl": {"catalog": {"Card background": "Kaartachtergrond"}},
+  "pl": {"catalog": {"Card background": "Tło karty"}},
+  "ru": {"catalog": {"Card background": "Фон карточки"}},
+  "el": {"catalog": {"Card background": "Φόντο κάρτας"}},
+  "vi": {"catalog": {"Card background": "Nền thẻ"}},
+  "zh": {"catalog": {"Card background": "卡片背景"}},
+  "ja": {"catalog": {"Card background": "カードの背景"}},
+  "ko": {"catalog": {"Card background": "카드 배경"}},
+  "id": {"catalog": {"Card background": "Latar kartu"}},
+  "th": {"catalog": {"Card background": "พื้นหลังการ์ด"}},
+  "uk": {"catalog": {"Card background": "Тло картки"}},
+  "hi": {"catalog": {"Card background": "कार्ड की पृष्ठभूमि"}},
+  "cs": {"catalog": {"Card background": "Pozadí karty"}},
+  "ar": {"catalog": {"Card background": "خلفية البطاقة"}},
+  "fa": {"catalog": {"Card background": "پس‌زمینهٔ کارت"}},
+  "zh-Hant": {"catalog": {"Card background": "卡片背景"}}
+}));

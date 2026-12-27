@@ -11,6 +11,9 @@
     <string name="pair_failed_code">%1$s non ha accettato il codice: funziona una volta e per 5 minuti, ricominciare l\'accoppiamento sul computer.</string>
     <string name="pair_failed_answer">%1$s ha risposto a %2$d .</string>
     <string name="pair_failed_certificate">Il computer dispone di un certificato diverso da quello indicato dal codice QR.</string>
+    <string name="pair_paste">Incolla un link di abbinamento</string>
+    <string name="pair_paste_empty">Negli appunti non c\'è nessun link di abbinamento. Sul computer scegli “Copia il link di abbinamento”, invia il link a questo telefono, copialo qui e riprova.</string>
+    <string name="pair_paste_invalid">Gli appunti non contengono un link di abbinamento PhoneBox completo. Copia di nuovo l\'intero link e riprova.</string>
     <string name="ok">OK</string>
     <string name="webview_failed">Il pannello non può funzionare su questo telefono: Android non è riuscito ad avviare la sua WebView. Alcuni telefoni Android 5 non possono eseguire le versioni di WebView di cui PhoneBox ha bisogno.</string>
     <string name="bridge_title">Ponte telefono</string>
@@ -38,6 +41,8 @@
     <string name="bridge_notifications_help">Chiamate, messaggi e notifiche delle app appaiono sul Mac con il loro testo. Scegli singole app o attiva Tutte le app. Attiva anche le notifiche del telefono nelle impostazioni del collegamento sul Mac.</string>
     <string name="bridge_media_switch">Mostra la musica del telefono in In riproduzione</string>
     <string name="bridge_media_help">Il brano in riproduzione su questo telefono appare nel widget In riproduzione quando il computer non riproduce nulla, e i pulsanti del widget lo controllano. Non lascia mai il telefono. Richiede l’accesso alle notifiche.</string>
+    <string name="bridge_badges_switch">Mostra i badge di notifica nel widget App</string>
+    <string name="bridge_badges_help">Ogni app del widget App mostra le notifiche in attesa con un punto o un numero, che scompare quando le leggi o le cancelli. Vengono solo contate: il testo non viene conservato e i numeri non lasciano mai il telefono. Richiede l’accesso alle notifiche. Poi scegli Punto o Numero nell’opzione Badge di notifica del widget.</string>
     <string name="bridge_access_missing">L\'accesso alle notifiche non è ancora consentito. PhoneBox ne ha bisogno per vedere le tue notifiche.</string>
     <string name="bridge_access_granted">L\'accesso alle notifiche è consentito.</string>
     <string name="bridge_access_button">Consenti l\'accesso alle notifiche</string>
@@ -51,4 +56,16 @@
     <string name="bridge_last_failed">L\'ultima notifica non ha raggiunto il Mac; viene conservata per due minuti</string>
     <string name="bridge_access_idle">L\'accesso alle notifiche è consentito, ma Android non ha ancora avviato l\'ascoltatore. Riapri questa schermata o controlla l\'impostazione della batteria di PhoneBox.</string>
     <string name="no_clock_app">Nessuna app Orologio trovata</string>
+    <string name="safe_graphics_on">PhoneBox si è chiuso in modo anomalo due volte in 15 minuti, probabilmente a causa del driver grafico di questo telefono. Ora usa la grafica sicura (senza sfocatura né effetti vetro). Puoi cambiarlo in Grafica nella panoramica delle pagine.</string>
+    <string name="safe_graphics_software">PhoneBox ora disegna il pannello via software, operazione che può risultare più lenta: si è chiuso di nuovo in modo anomalo con gli effetti disattivati, probabilmente a causa del driver grafico di questo telefono. Puoi cambiarlo in Grafica nella panoramica delle pagine.</string>
+    <string name="conn_direct_wifi_standby">Consenti allo schermo di spegnersi quando l’agente smette di rispondere via Wi-Fi</string>
+    <string name="bridge_players_title">Ordine dei lettori</string>
+    <string name="bridge_players_help">Scegli l’ordine delle icone dei lettori in In riproduzione. Puoi anche tenere premuta e trascinare un’icona sul pannello.</string>
+    <string name="bridge_players_empty">Nessun lettore multimediale trovato su questo telefono.</string>
+    <string name="bridge_players_reset">Ripristina ordine</string>
+    <string name="bridge_players_up">Sposta %1$s in alto</string>
+    <string name="bridge_players_down">Sposta %1$s in basso</string>
+    <string name="conn_local_weather">Meteo in base alla posizione del telefono</string>
+    <string name="conn_local_weather_hint">Con il pannello aperto, la posizione approssimativa viene inviata a Open-Meteo. Se non disponibile, si usa la città salvata.</string>
+    <string name="weather_here">Posizione attuale</string>
 </resources>

@@ -154,7 +154,7 @@ public sealed class NotificationBridgeTests : IDisposable
             bridge.Receive(N("k1", "Facebook") with { IconPng = Png() }, "phoneA");
             await WaitFor(() => _notifier.Posts.Count == 1);
             SetBridge(notifications: false);              // nothing reaches the bridge while it is off
-            await Task.Delay(500);
+            await WaitFor(() => !bridge.HoldsIcons);
             SetBridge(notifications: true);
             bridge.Receive(N("k2", "Facebook", text: "after"), "phoneA");
             await WaitFor(() => _notifier.Posts.Count == 2);

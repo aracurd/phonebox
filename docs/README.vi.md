@@ -36,7 +36,8 @@ Windows, Linux và macOS. Không cần root, tài khoản PhoneBox hay dịch v�
 
 <p align="center">
   <a href="https://ersinkoc.github.io/phonebox/"><b>Dùng thử bản demo trực tiếp</b></a> ·
-  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Tải xuống</b></a> ·
+  <a href="#windows-installer"><b>Tải xuống cho Windows</b></a> ·
+  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Tất cả bản tải xuống</b></a> ·
   <a href="#bắt-đầu-nhanh"><b>Bắt đầu nhanh</b></a>
 </p>
 
@@ -73,6 +74,24 @@ Chạm vào một phiên AI để xem chi tiết về mô hình, thời gian và
 Bạn cần một chiếc **điện thoại Android 5+** (khuyến nghị Android 6 trở lên) và một máy tính được hỗ trợ. USB dùng cáp dữ liệu và gỡ lỗi USB; ghép nối qua Wi-Fi thì không cần cả hai thứ đó. Các agent bản phát hành đã kèm sẵn .NET, nên bạn không cần cài thêm runtime.
 
 ### 1. Cài đặt agent trên máy tính
+
+<a id="windows-installer"></a>
+
+#### Trình cài đặt cho Windows
+
+Dành cho **Windows 10/11 x64**, không cần terminal:
+
+1. Mở [bản phát hành mới nhất](https://github.com/ersinkoc/phonebox/releases/latest) và tải `PhoneBox-<version>-win-x64-setup.exe` trong mục **Assets**.
+2. Chạy tệp đó. Không cần quyền quản trị viên. Ở bước cuối, giữ nguyên dấu chọn **Start PhoneBox now**.
+3. Nhấp đúp vào biểu tượng PhoneBox cạnh đồng hồ để mở trang cài đặt (mặc định là <http://127.0.0.1:8765>).
+
+> **Windows có thể hiện cảnh báo:** trình cài đặt chưa được ký số nên SmartScreen có thể cảnh báo. Nếu bạn đã tải nó từ trang phát hành của kho mã này, hãy chọn **Thông tin thêm → Vẫn chạy** (*More info → Run anyway*). Nếu Smart App Control chặn nó thì không có lựa chọn này: hãy giữ tính năng bảo vệ đó bật và xem [cảnh báo khi cài đặt](SETUP.md#quick-start).
+
+Trình cài đặt không kèm adb, thành phần cần cho kết nối **USB**: chạy `winget install Google.PlatformTools` trong terminal, hoặc dùng script cài đặt bên dưới, script này sẽ đề nghị cài adb. **Wi-Fi** hoạt động mà không cần adb.
+
+Trình cài đặt cũng không cài ứng dụng trên điện thoại: khi đã kết nối điện thoại qua USB, hãy chọn **Chung → Cài ứng dụng điện thoại** trong trang cài đặt.
+
+#### Script cài đặt
 
 **Windows 10/11 x64 hoặc Windows 11 ARM64** — dán vào một cửa sổ PowerShell thông thường:
 
@@ -189,21 +208,9 @@ Các [tiện ích bổ sung cho UMIDIGI BISON](../extras/umidigi-bison) chứa b
 
 ## Tiện ích cộng đồng
 
-Các tiện ích bổ sung do chính tác giả của chúng viết và bảo trì. PhoneBox không review cũng không phân phối chúng. Chúng chạy bằng
-quyền của chính bạn trên máy tính và có thể thay đổi cài đặt PhoneBox thông qua `PUT /api/settings`, vì vậy hãy đọc kỹ tiện ích đó làm gì
-trước khi cài. `GET /api/settings` không trả về khóa và token cho chúng, nhưng đó không phải là một cơ chế đăng nhập: một chương trình trên
-máy tính của bạn có thể giả dạng trang cài đặt.
-
-| Tiện ích bổ sung | Chức năng | Những gì nó gửi ra ngoài PC |
-|---|---|---|
-| [PhoneBox Games Tab](https://github.com/lucasaz/phonebox-games-tab) (Windows) | Một trang Trò chơi với FPS trực tiếp, ảnh bìa và thời gian chơi, thông qua push API và một widget HTML tùy chỉnh | Tên gói của các ứng dụng Store / Xbox, kèm ngôn ngữ hiển thị và khu vực của Windows, gửi tới danh mục Microsoft Store (`displaycatalog.mp.microsoft.com`); ID ứng dụng của các trò chơi Steam gửi tới cửa hàng Steam (`store.steampowered.com`) để lấy địa chỉ ảnh bìa; điện thoại tải ảnh bìa từ các máy chủ hình ảnh của Microsoft và của Steam, mà URL của Steam chứa ID ứng dụng Steam của trò chơi |
-| [PhoneBox for GNOME](https://github.com/Gabrielmororo180/phonebox-gnome) (Linux, GNOME) | CPU và hạn mức phiên Claude trên thanh trên cùng của GNOME; một cú nhấp chuột sẽ mở bảng điều khiển, với các tab trang, ngay bên dưới nó. Cũng hoạt động như một widget trên màn hình nền | Không có gì của riêng nó; bảng điều khiển mà nó mở gửi các yêu cầu giống như trên điện thoại, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](../PRIVACY.md)) |
-| [Phonebox Keyboard Addon](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox) (Windows) | Phím tắt bàn phím toàn cục để điều hướng trang trực tiếp, cùng các nút điều khiển Tiếp / Trước và một bảng cài đặt trên khay hệ thống | Không có gì; nó chỉ gọi agent cục bộ tại `127.0.0.1`|
-| [PhoneBox Spellbox](https://github.com/OtosanX/phonebox-spellbox) (Windows) | Một ứng dụng đi kèm và một add-on cho WoW Forever: phép thuật, thanh hành động, macro, vật phẩm và điều khiển thú cưng trên bảng điều khiển, thông qua push API và một widget HTML tùy chỉnh | Dữ liệu nhân vật và thanh hành động, nhãn launcher và hình ảnh bạn thêm vào, chỉ gửi tới các bảng điều khiển PhoneBox đã ghép nối của bạn; không gửi tới máy chủ nào khác |
-| [DeskPane](https://github.com/tomarai85/deskpane) (iPhone, iOS 15+) | Một ứng dụng iPhone không chính thức được dựng từ ứng dụng iOS đi kèm trong [ios/PhoneBox](../ios/PhoneBox/README.md), với giao diện đậm chất iOS, do tác giả của nó dựng và ký, không phải PhoneBox; có [bản beta TestFlight](https://testflight.apple.com/join/9BQYYgP9) cho những người không tự dựng bằng Xcode (bản thân TestFlight cần iOS 16 trở lên) | Không có gì của riêng nó; bảng điều khiển gửi các yêu cầu giống như trong ứng dụng Android, chẳng hạn như dữ liệu thời tiết từ `api.open-meteo.com` (xem [PRIVACY.md](../PRIVACY.md)). TestFlight gửi báo cáo sự cố, dữ liệu sử dụng như số phiên và số lượt cài đặt, cùng phản hồi bạn chọn gửi, tới Apple và nhà phát triển |
-| [PhoneBox Reminders](https://github.com/Varucard/phonebox-reminders) (Windows) | Lời nhắc và báo thức được viết trong một ghi chú trên bảng điều khiển và hiển thị dưới dạng thông báo PhoneBox, thông qua push API cùng các widget Note, Pushed value và HTML tùy chỉnh. Nó thêm một trang và hai phím tắt vào cài đặt PhoneBox, một lối tắt trên màn hình nền để mở cửa sổ quản lý lời nhắc từ máy tính, một lối tắt Startup kèm tiến trình PowerShell chạy nền, một tác vụ Task Scheduler cho mỗi lời nhắc, và một bản sao của `config.json` (có thể chứa các khóa PhoneBox của bạn) trong thư mục của nó; trình gỡ cài đặt của nó sẽ xóa tất cả những thứ đó | Không có gì; nó chỉ gọi agent cục bộ tại `127.0.0.1` |
-| [PhoneBox Homelab](https://github.com/Rontaro/phonebox-homelab) (máy chủ Linux, vd Raspberry Pi) | Một trang Homelab cho một máy chủ trong mạng của bạn: thông số máy, các container Docker, lượt tải Sonarr / Radarr, các mục nhập kèm áp phích và tuần sắp tới, Jellyfin, Pi-hole, Uptime Kuma, tuổi của bản sao lưu, và cảnh báo khi một monitor bị sập; tùy chọn trò chơi miễn phí của Epic và ưu đãi danh sách mong muốn trên Steam. Một script Python (thư viện chuẩn) trên máy chủ đẩy dữ liệu qua cổng webhook Wi-Fi với chứng chỉ được ghim bằng SHA-256, được đọc bởi một widget HTML tùy chỉnh; chỉ đọc đối với máy chủ và các dịch vụ của nó, nó chỉ ghi bộ nhớ đệm và trạng thái của chính nó trong `~/.cache/phonebox-homelab` | Trạng thái của máy chủ gửi tới PC PhoneBox của bạn qua cổng Wi-Fi; các yêu cầu chỉ đọc tới các dịch vụ bạn cấu hình trong mạng của bạn; điện thoại tải áp phích từ URL HTTPS mà Sonarr / Radarr cung cấp (thường là `image.tmdb.org` / `artworks.thetvdb.com`), hoặc qua một proxy hình ảnh nếu bạn đặt trong widget; URL cho biết đó là tiêu đề nào (`POSTERS=0` sẽ tắt chúng). Chỉ khi bạn bật: quốc gia của bạn gửi tới Epic Games Store (`store-site-backend-static.ak.epicgames.com`), SteamID64 và ID ứng dụng trong danh sách mong muốn của bạn gửi tới Steam (`api.steampowered.com`, `store.steampowered.com`) |
-| [PhoneBox FGO](https://github.com/Rontaro/phonebox-fgo) | Một trang Fate/Grand Order (NA hoặc JP) và ô trên Trang chủ: các sự kiện và chiến dịch đang chạy, các banner triệu hồi kèm thư viện ảnh các servant được giới thiệu, lần đặt lại hằng ngày và các nhiệm vụ master hằng tuần. Hai widget HTML tùy chỉnh đọc API công khai của Atlas Academy từ điện thoại; trình cài đặt tùy chọn thêm một trang, một ô và một phím tắt | Không có gì từ PC; điện thoại hỏi `api.atlasacademy.io` để lấy dữ liệu trò chơi và `static.atlasacademy.io` để lấy hình ảnh, các yêu cầu giống nhau cho mọi người, không cần tài khoản hay khóa. Các banner và hình ảnh nhỏ đi qua trình đổi kích thước ảnh công khai `wsrv.nl`, mà URL của nó chứa địa chỉ hình ảnh của Atlas Academy (`--no-proxy` sẽ tắt) |
+Các tiện ích do người khác viết mở rộng PhoneBox: một applet cho thanh trên cùng của GNOME, một màn hình cảm ứng ESP32,
+một ứng dụng iPhone, một trang homelab, phím tắt bàn phím, radar máy bay, các trang trò chơi và nhiều hơn nữa.
+[Xem tất cả, kèm những gì mỗi tiện ích gửi ra ngoài máy tính của bạn →](COMMUNITY-ADDONS.md) (tiếng Anh)
 
 ## Bảo mật & quyền riêng tư
 

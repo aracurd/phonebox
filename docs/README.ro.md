@@ -36,7 +36,8 @@ Windows, Linux și macOS. Fără root, fără cont PhoneBox și fără serviciu 
 
 <p align="center">
   <a href="https://ersinkoc.github.io/phonebox/"><b>Încearcă demo-ul interactiv</b></a> ·
-  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Descarcă</b></a> ·
+  <a href="#windows-installer"><b>Descarcă pentru Windows</b></a> ·
+  <a href="https://github.com/ersinkoc/phonebox/releases/latest"><b>Toate descărcările</b></a> ·
   <a href="#pornire-rapidă"><b>Pornire rapidă</b></a>
 </p>
 
@@ -81,6 +82,24 @@ cablu de date și depanarea USB; asocierea prin Wi-Fi funcționează fără ele.
 să instalezi mediul de rulare.
 
 ### 1. Instalează agentul desktop
+
+<a id="windows-installer"></a>
+
+#### Program de instalare pentru Windows
+
+Pentru **Windows 10/11 x64**, fără terminal:
+
+1. Deschide [ultima versiune](https://github.com/ersinkoc/phonebox/releases/latest) și, la **Assets**, descarcă `PhoneBox-<version>-win-x64-setup.exe`.
+2. Rulează-l. Nu are nevoie de drepturi de administrator. La final, lasă bifat **Start PhoneBox now**.
+3. Dă dublu clic pe pictograma PhoneBox de lângă ceas pentru a deschide setările (implicit <http://127.0.0.1:8765>).
+
+> **Windows poate afișa un avertisment:** programul de instalare nu este încă semnat, așa că SmartScreen te poate avertiza. Dacă l-ai descărcat de pe pagina de versiuni a acestui depozit, alege **Mai multe informații → Se execută oricum** (*More info → Run anyway*). Dacă îl blochează Smart App Control, această opțiune nu există: păstrează protecția activată și vezi [avertismentele de instalare](SETUP.md#quick-start).
+
+Programul de instalare nu include adb, necesar pentru conexiunea **USB**: rulează `winget install Google.PlatformTools` într-un terminal sau folosește scriptul de instalare de mai jos, care se oferă să îl instaleze. Prin **Wi-Fi** nu ai nevoie de adb.
+
+Programul de instalare nu instalează nici aplicația pe telefon: cu telefonul conectat prin USB, alege **General → Instalează aplicația pe telefon** în setări.
+
+#### Script de instalare
 
 **Windows 10/11 x64 sau Windows 11 ARM64** — lipește într-o fereastră PowerShell obișnuită:
 
@@ -195,16 +214,9 @@ Linux cu musl (de exemplu Alpine) nu are build publicat. Vezi [tabelul complet d
 
 ## Extensii din comunitate
 
-Extensiile sunt scrise și întreținute de autorii lor. PhoneBox nu le verifică și nu le distribuie. Ele rulează cu propriile tale
-drepturi pe computer și pot modifica setările PhoneBox prin `PUT /api/settings`, așa că citește ce face o extensie
-înainte să o instalezi.
-
-| Extensie                                                                                       | Ce face                                                                                                                                           | Ce trimite în afara PC-ului                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [PhoneBox Games Tab](https://github.com/lucasaz/phonebox-games-tab) (Windows)                  | O pagină Games cu FPS în timp real, coperți și timp de joc, prin API-ul push și un widget Custom HTML                                                     | Numele pachetelor aplicațiilor Store / Xbox, împreună cu limba de afișare și regiunea Windows, către catalogul Microsoft Store (`displaycatalog.mp.microsoft.com`); ID-urile aplicațiilor jocurilor Steam către magazinul Steam (`store.steampowered.com`), pentru adresa copertei; telefonul încarcă imaginile copertelor de pe serverele de imagini Microsoft și Steam, al căror URL conține ID-ul aplicației Steam a jocului |
-| [PhoneBox for GNOME](https://github.com/Gabrielmororo180/phonebox-gnome) (Linux, GNOME)        | CPU și cota sesiunii Claude în bara de sus GNOME; un clic deschide panoul, cu file de pagini, chiar sub ea. Funcționează și ca widget de desktop  | Nimic propriu; panoul pe care îl deschide face aceleași cereri ca pe telefon, de exemplu vremea de la `api.open-meteo.com` (vezi [PRIVACY.md](../PRIVACY.md))                                                                                                                                                                                                                                        |
-| [Phonebox Keyboard Addon](https://github.com/Ultraalmir/Keyboard-Addon-for-PhoneBox) (Windows) | Scurtături globale de tastatură pentru navigarea directă între pagini, plus comenzi Următoarea / Anterioara și un panou de setări în bara de sistem | Nimic; apelează doar agentul local pe `127.0.0.1`                                                                                                                                                                                                                                                                                                                                                 |
-| [PhoneBox Spellbox](https://github.com/OtosanX/phonebox-spellbox) (Windows) | O aplicație însoțitoare și un add-on WoW Forever: vrăji, bare de acțiuni, macrocomenzi, obiecte și comenzi pentru animale pe panou, prin API-ul push și un widget Custom HTML | Datele personajului și ale barelor de acțiuni, etichetele lansatorului și imaginile adăugate de tine, doar către panourile PhoneBox asociate; niciun alt server |
+Extensiile scrise de alți oameni extind PhoneBox: un applet pentru bara de sus GNOME, un ecran tactil ESP32, o aplicație
+pentru iPhone, o pagină homelab, scurtături de tastatură, un radar de avioane, pagini pentru jocuri și altele.
+[Vezi-le pe toate, cu ce trimite fiecare în afara computerului →](COMMUNITY-ADDONS.md) (în engleză)
 
 ## Securitate și confidențialitate
 

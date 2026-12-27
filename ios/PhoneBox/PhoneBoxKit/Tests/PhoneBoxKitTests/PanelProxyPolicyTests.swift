@@ -71,6 +71,15 @@ final class PanelProxyPolicyTests: XCTestCase {
         XCTAssertNil(PanelProxyPolicy.agentRequest(method: "GET", pathAndQuery: "/agent/api/a\\b", hasPanelHeader: true))
     }
 
+    func testOnlyAPasteMayCarryALongBody() {
+        // 100,000 characters, each as long as JSON makes one
+        XCTAssertGreaterThan(PanelProxyPolicy.bodyLimit(for: "/api/dictate/clipboard?widget=cams%2Fcam"), 600_000)
+        XCTAssertGreaterThan(PanelProxyPolicy.bodyLimit(for: "/api/dictate/clipboard"), 600_000)
+        XCTAssertEqual(PanelProxyPolicy.bodyLimit(for: "/api/dictate?widget=/api/dictate/clipboard"), 64 * 1024)
+        XCTAssertEqual(PanelProxyPolicy.bodyLimit(for: "/api/dictate/clipboard/more"), 64 * 1024)
+        XCTAssertEqual(PanelProxyPolicy.bodyLimit(for: "/api/trackpad"), 64 * 1024)
+    }
+
     func testControlCharactersAreRefused() {
         XCTAssertNil(PanelProxyPolicy.agentRequest(method: "GET", pathAndQuery: "/agent/api/state\r\nX-Bad: 1", hasPanelHeader: true))
     }

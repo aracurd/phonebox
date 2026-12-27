@@ -150,7 +150,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
       "s.display.finishVibrationStrength": "세션 완료 진동 강도",
       "s.display.finishVibrationSingle": "한 번 진동",
       "s.display.finishVibrationLong": "길게 진동",
-      "s.display.finishVibrationHint": "진동 강도를 조절하려면 호환되는 Android 휴대전화가 필요합니다."
+      "s.display.finishVibrationHint": "진동 강도를 조절하려면 호환되는 Android 핸드폰이 필요합니다."
     }
   },
   "id": {

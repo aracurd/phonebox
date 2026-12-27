@@ -180,6 +180,8 @@ for each attached USB device when the pool has room, and favors the last working
   options sheet shows the real USB state.
 - **No live event stream.** The panel falls back to polling (`/agent/api/state`), so updates are slower than
   the Android stream, and features that rely on the stream (some spectrums, push events) update less often.
+- **The controlled screen shows as pictures, not video.** The bridge hands the panel whole answers only, and the Camera
+  widget's screen video never ends. Pointer and keys work the same.
 - **Android bridge compatibility is selective.** The iOS panel exposes the app version, system 12/24-hour preference,
   paired-computer switching, trackpad input and the phone's own battery (level and charging; iOS reports no
   temperature or charger type) through a keyed native bridge. Features without exact public iOS equivalents remain

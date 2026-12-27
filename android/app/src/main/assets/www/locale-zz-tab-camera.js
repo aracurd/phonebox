@@ -1,19 +1,6 @@
 // PhoneBox interface translations for a browser tab shown in the Camera widget (the /cast page). See docs/DEVELOPMENT.md
 // for the locale checks. Merged deeply into the other packs: a plain top-level assign would replace whole language entries.
-function pbTabCameraMerge(prev, extra) {
-  const next = { ...prev };
-  for (const [lang, pack] of Object.entries(extra)) {
-    const old = next[lang] || {};
-    next[lang] = {
-      ...old,
-      ...(pack.strings && { strings: { ...old.strings, ...pack.strings } }),
-      ...(pack.catalog && { catalog: { ...old.catalog, ...pack.catalog } }),
-      ...(pack.panel && { panel: { ...old.panel, ...pack.panel } }),
-    };
-  }
-  return next;
-}
-window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocaleData || {}, {
+window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData || {}, {
   "en": {
     "strings": {
       "w.camera.tabWaiting": "No tab is being shared. On the computer: Settings › General › Cameras › Share a tab…",
@@ -455,7 +442,7 @@ window.PhoneBoxLocaleData = Object.assign(pbTabCameraMerge(window.PhoneBoxLocale
       "s.camera.share": "탭 공유…",
       "s.camera.shareDemo": "웹 데모에서는 탭을 공유할 수 없습니다. ‘탭 공유’ 페이지는 컴퓨터에 설치한 PhoneBox에 들어 있습니다.",
       "s.camera.extensions": "탭 전송을 허용할 브라우저 확장 프로그램 (한 줄에 ID 하나)",
-      "s.camera.extensionsHint": "직접 추가하지 않으면 비어 있습니다. ID(chrome://extensions에 표시되는 값)로 등록한 확장 프로그램은 이 컴퓨터에서만 브라우저 탭 카메라에 사진을 보내고 그 이름을 읽을 수 있으며, 그 밖의 것에는 접근할 수 없습니다. 설정, 다른 카메라, 휴대폰 모두 해당합니다. 직접 설치하고 신뢰하는 확장 프로그램만 등록하고, 줄을 지우면 바로 차단됩니다.",
+      "s.camera.extensionsHint": "직접 추가하지 않으면 비어 있습니다. ID(chrome://extensions에 표시되는 값)로 등록한 확장 프로그램은 이 컴퓨터에서만 브라우저 탭 카메라에 사진을 보내고 그 이름을 읽을 수 있으며, 그 밖의 것에는 접근할 수 없습니다. 설정, 다른 카메라, 핸드폰 모두 해당합니다. 직접 설치하고 신뢰하는 확장 프로그램만 등록하고, 줄을 지우면 바로 차단됩니다.",
       "cast.title": "PhoneBox와 탭 공유",
       "cast.lead": "카메라 위젯에 보여 줄 탭을 고르세요. 이 페이지는 열어 두세요(백그라운드에 있어도 됩니다). 탭은 이 컴퓨터에서 소리와 함께 계속 재생됩니다.",
       "cast.choose": "탭 선택…",

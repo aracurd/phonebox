@@ -1,0 +1,3 @@
+[
+  {"type": "numpad", "category": "Computer", "name": "Numpad", "icon": "🔢", "desc": "The 17 keys of a PC keypad, sent to the app in front: for spreadsheets, calculators and games with keypad bindings.", "w": 4, "h": 5, "minW": 2, "minH": 3, "options": [{"key": "control", "label": "Send keypad keys to the computer", "type": "bool", "default": false}]}
+]

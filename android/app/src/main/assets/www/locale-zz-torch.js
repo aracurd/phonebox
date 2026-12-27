@@ -181,7 +181,7 @@ window.PhoneBoxLocaleData = Object.assign(pbNightMerge(window.PhoneBoxLocaleData
     "strings": {
       "s.night.torch": "야간 화면의 손전등",
       "s.night.torch.off": "끄기",
-      "s.night.torch.flash": "휴대폰 플래시 (없으면 흰 화면)",
+      "s.night.torch.flash": "핸드폰 플래시 (없으면 흰 화면)",
       "s.night.torch.screen": "흰 화면",
       "s.night.torchMin": "자동으로 끄기까지 (분)",
       "panel.torch": "손전등",
